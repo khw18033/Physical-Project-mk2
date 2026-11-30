@@ -109,7 +109,7 @@ function producerWord(producer: string): string {
   return t('utter.badge.idle');
 }
 
-const STEP_MARK: Record<StepState, string> = { idle: '·', active: '…', done: '✓', failed: '✕' };
+const STEP_MARK: Record<StepState, string> = { idle: '/', active: '…', done: '✓', failed: '✕' };
 /** **상수가 아니라 함수다** — 최상위 상수에서 `t()` 를 부르면 로드 시점에 굳는다 (지시서 §2 ②). */
 const mockSteps = () => [t('utter.step.intent'), t('utter.step.milestones'), t('utter.step.tasks')];
 
@@ -291,7 +291,7 @@ function LevelMeter({ levels, live }: { levels: number[]; live: boolean }) {
 function Numbers({ result, decision }: { result: SttResult; decision: ConfidenceDecision }) {
   // 같은 파일 안이어도 별개 컴포넌트는 자기 훅이 필요하다 (지시서 §2 ①).
   useLang();
-  const show = (value: number | null, digits = 3) => (value === null ? '—' : value.toFixed(digits));
+  const show = (value: number | null, digits = 3) => (value === null ? '-' : value.toFixed(digits));
   return (
     <details className="stt-numbers">
       <summary>{t('num.title')}</summary>
@@ -596,7 +596,7 @@ export function UtterancePanel({ fallbackText }: { fallbackText: string }) {
         // 곧 측정값이고, 화면에서 감추면 그 사실이 사라진다.
         setGenError({
           message: t('utter.notMission'),
-          detail: provenance.schemaErrors.join(' · ') || undefined,
+          detail: provenance.schemaErrors.join(', ') || undefined,
         });
         setGenPhase('failed');
         return;
@@ -809,7 +809,7 @@ export function UtterancePanel({ fallbackText }: { fallbackText: string }) {
               거부하고(「아무거나 고르면 무엇을 쟀는지 알 수 없습니다」), 그 규칙은 화면에도
               그대로 걸린다 — 어느 모델이 냈는지 모르는 제안에는 근거가 없다.
               목록은 서비스가 준다: 여기에 이름을 박지 않는다. */}
-          <label className="gen-model">
+          <label className="gen-model" title={t('gen.weightsHint')}>
             {t('gen.weights')}
             <select value={genModel ?? ''} disabled={genPhase === 'running' || genModels.length === 0}
               onChange={(event) => setGenModel(event.target.value)}>
@@ -820,20 +820,19 @@ export function UtterancePanel({ fallbackText }: { fallbackText: string }) {
                 </option>
               ))}
             </select>
-            <small>{t('gen.weightsHint')}</small>
           </label>
           {/* 태스크까지 낼 것인가 — `VZ-G-02` 의 모델 쪽 절반. 끌 수 있어야 하는 이유는
               시간이다: 켜면 6.4 → 26초다(10단계 실측). 의존은 어느 쪽이든 규칙이 만든다. */}
-          <label className="gen-model">
+          <label className="gen-model" title={t('gen.withTasksHint', { sec: GENERATE_MAX_SEC_TASKS })}>
             <input type="checkbox" checked={genTasks} disabled={genPhase === 'running'}
               onChange={(event) => setGenTasks(event.target.checked)} />
-            {t('gen.withTasks')} <small>{t('gen.withTasksHint', { sec: GENERATE_MAX_SEC_TASKS })}</small>
+            {t('gen.withTasks')}
           </label>
           {/* 액션 아이템까지 (261123). 켜야 승인 뒤 로봇에 걸음이 나간다 — 값은 승인 칸에서 사람이 채운다. */}
-          <label className="gen-model">
+          <label className="gen-model" title={t('gen.withActionsHint')}>
             <input type="checkbox" checked={genTasks && genActions} disabled={genPhase === 'running' || !genTasks}
               onChange={(event) => setGenActions(event.target.checked)} />
-            {t('gen.withActions')} <small>{t('gen.withActionsHint')}</small>
+            {t('gen.withActions')}
           </label>
         </p>
       )}
@@ -842,7 +841,7 @@ export function UtterancePanel({ fallbackText }: { fallbackText: string }) {
       )}
       {genPhase === 'running' && (
         <p className="gen-progress" role="status">
-          <b>{t('gen.running')}</b> {t('gen.elapsedRunning', { sec: genElapsed.toFixed(1) })} <small>{t('gen.runningHint', { sec: generateMaxSec })}</small>
+          <b>{t('gen.running')}</b> {t('gen.elapsedRunning', { sec: genElapsed.toFixed(1) })}
           <progress max={generateMaxSec} value={Math.min(genElapsed, generateMaxSec)} />
           {/* 상한을 넘으면 **넘었다고 적는다.** 막대가 끝에 붙은 채로 멈춰 있으면
               사람은 화면이 죽었다고 읽는다. */}
@@ -855,7 +854,6 @@ export function UtterancePanel({ fallbackText }: { fallbackText: string }) {
       {scriptMatch?.kind === 'matched' && (
         <p className="script-match">
           {matchParts[0]}<code>{scriptMatch.entry.missionId}</code>{matchParts[1]} {scriptMatch.keywords.map((k) => <b key={k}>{k}</b>)}
-          <small>{t('gen.scriptHint')}</small>
         </p>
       )}
       {(scriptMatch?.kind === 'none' || scriptMatch?.kind === 'ambiguous') && (
@@ -874,7 +872,7 @@ export function UtterancePanel({ fallbackText }: { fallbackText: string }) {
             {genOutcome.view.milestones.map((milestone) => (
               <li key={milestone.id}>
                 <b>{milestone.id}</b> {milestone.title}
-                <small>{milestone.assignedTargets.join(' · ') || t('plan.unassigned')}</small>
+                <small>{milestone.assignedTargets.join(', ') || t('plan.unassigned')}</small>
               </li>
             ))}
           </ol>
@@ -885,7 +883,7 @@ export function UtterancePanel({ fallbackText }: { fallbackText: string }) {
           {genOutcome.provenance.shapeWarnings.map((note) => (
             <p key={note.kind} className="gen-shape-warning">
               <b>{note.kind === 'loop' ? t('plan.repeat') : t('plan.branch')}</b> {note.message}
-              <small>{t('utter.markers', { list: note.markers.map((m) => `「${m}」`).join(' · ') })}</small>
+              <small>{t('utter.markers', { list: note.markers.map((m) => `「${m}」`).join(', ') })}</small>
             </p>
           ))}
           {/* 문법이 값의 범위는 못 잡는다 (7단계 §5 — confidence 5 가 문법을 통과했다).
@@ -893,7 +891,7 @@ export function UtterancePanel({ fallbackText }: { fallbackText: string }) {
           {genOutcome.provenance.schemaErrors.length > 0 && (
             <p className="stt-error">
               {t('gen.schemaErrors', { n: genOutcome.provenance.schemaErrors.length })}
-              <small>{genOutcome.provenance.schemaErrors.join(' · ')}</small>
+              <small>{genOutcome.provenance.schemaErrors.join(', ')}</small>
             </p>
           )}
           {/* 모델이 규칙을 어기고 적은 의존은 **버렸다는 사실을 적는다.** 조용히 버리면
@@ -901,27 +899,25 @@ export function UtterancePanel({ fallbackText }: { fallbackText: string }) {
           {genOutcome.modelDeps > 0 && (
             <p className="gen-note">
               {depsParts[0]}<code>solveDeps</code>{depsParts[1]}
-              <small>{t('gen.droppedDepsWhy')}</small>
             </p>
           )}
           {genOutcome.provenance.overwritten.length > 0 && (
             <p className="gen-note">
-              {t('gen.overwritten', { n: genOutcome.provenance.overwritten.length, fields: genOutcome.provenance.overwritten.map((entry) => entry.field).join(' · ') })}
-              <small>{t('gen.overwrittenWhy')}</small>
+              {t('gen.overwritten', { n: genOutcome.provenance.overwritten.length, fields: genOutcome.provenance.overwritten.map((entry) => entry.field).join(', ') })}
             </p>
           )}
           {!genOutcome.proposed && (
-            <button type="button" className="gen-switch" onClick={switchToGenerated}>
-              {t('gen.switchTo')} <small>{t('gen.switchToWhy')}</small>
+            <button type="button" className="gen-switch" onClick={switchToGenerated} title={t('gen.switchToWhy')}>
+              {t('gen.switchTo')}
             </button>
           )}
           <details className="gen-provenance">
             <summary>{t('gen.provenance')}</summary>
             <dl>
-              <dt>{t('gen.author')}</dt><dd>produced_by=ai · {genOutcome.provenance.engine}{genOutcome.provenance.stub ? t('gen.stubNote') : ''}</dd>
+              <dt>{t('gen.author')}</dt><dd>produced_by=ai, {genOutcome.provenance.engine}{genOutcome.provenance.stub ? t('gen.stubNote') : ''}</dd>
               <dt>{t('gen.model')}</dt><dd><code>{genOutcome.provenance.model}</code></dd>
               <dt>{t('gen.promptDigest')}</dt><dd><code>{genOutcome.provenance.promptDigest ?? t('gen.noPrompt')}</code>{genOutcome.provenance.promptChars !== null ? <small>{t('gen.promptChars', { n: genOutcome.provenance.promptChars })}</small> : null}</dd>
-              <dt>{t('gen.grammar')}</dt><dd>{genOutcome.provenance.grammar ? <><code>{genOutcome.provenance.grammar.digest}</code> <small>{genOutcome.provenance.grammar.source} · {genOutcome.provenance.grammar.bytes}B</small></> : t('gen.none')}</dd>
+              <dt>{t('gen.grammar')}</dt><dd>{genOutcome.provenance.grammar ? <><code>{genOutcome.provenance.grammar.digest}</code> <small>{genOutcome.provenance.grammar.source}, {genOutcome.provenance.grammar.bytes}B</small></> : t('gen.none')}</dd>
               <dt>{t('gen.materials')}</dt><dd>{t('gen.materialsValue', { places: genOutcome.provenance.placesGiven ? t('gen.given') : t('gen.none'), equipment: genOutcome.provenance.equipmentGiven, examples: genOutcome.provenance.examplesGiven, nodeKinds: genOutcome.provenance.nodeKindsGiven ? t('gen.attached') : t('gen.none') })}</dd>
               <dt>{t('gen.elapsed')}</dt><dd>{t('gen.elapsedSec', { sec: genOutcome.provenance.elapsedSec.toFixed(2) })}</dd>
             </dl>
@@ -947,20 +943,20 @@ export function UtterancePanel({ fallbackText }: { fallbackText: string }) {
             <textarea value={edited} rows={2} onChange={(event) => { setEdited(event.target.value); setConfirmed(false); }} />
           </label>
           {edited.trim() !== result.text && (
-            <p className="transcript-original">{t('stt.original', { text: result.text })} <small>{t('stt.originalKept')}</small></p>
+            <p className="transcript-original">{t('stt.original', { text: result.text })}</p>
           )}
           <dl>
-            <dt>{t('stt.engine')}</dt><dd>{result.engine} · {result.model}</dd>
+            <dt>{t('stt.engine')}</dt><dd>{result.engine}, {result.model}</dd>
             <dt>{t('stt.verdict')}</dt>
             <dd className={`verdict-${decision.verdict}`}>
-              {t(VERDICT_LABEL_KEY[decision.verdict])} <small>{t('stt.provisionalNote')}</small>
+              {t(VERDICT_LABEL_KEY[decision.verdict])}
             </dd>
             <dt>{t('stt.hotwords')}</dt>
             <dd>
               {useHotwords ? t('stt.hotwordsApplied', { n: appliedHotwords }) : t('stt.hotwordsOff')}
               {useHotwords && appliedHotwords === 0 ? <small>{t('stt.hotwordsIgnored')}</small> : null}
             </dd>
-            <dt>{t('stt.author')}</dt><dd>produced_by=human · input_modality=voice</dd>
+            <dt>{t('stt.author')}</dt><dd>produced_by=human, input_modality=voice</dd>
           </dl>
           <Numbers result={result} decision={decision} />
           {decision.verdict === 'confirm' && (
@@ -975,14 +971,14 @@ export function UtterancePanel({ fallbackText }: { fallbackText: string }) {
           </button>
         </>
       ) : (
-        <blockquote>“{fallbackText}”<small>{t('stt.mockSentence')}</small></blockquote>
+        fallbackText.trim() ? <blockquote>“{fallbackText}”</blockquote> : null
       )}
 
       {/* 시연 문장 — 대본 라이브러리의 기준 문장. 보고 말하거나(녹음), 누르면 아래 입력창에 채워진다.
           이 문장이 그대로일 필요는 없다 — 매칭은 키워드 대조라 「월류방어벽 가동해」도 통한다. */}
       <details className="script-sentences" open={sentencesOpen}
         onToggle={(event) => setSentencesOpen((event.target as HTMLDetailsElement).open)}>
-        <summary>{t('stt.examples')} <small>{t('stt.examplesHint')}</small></summary>
+        <summary title={t('stt.examplesHint')}>{t('stt.examples')}</summary>
         <ul>
           {DEMO_SENTENCES.map((demo) => (
             <li key={demo.missionId}>
@@ -990,7 +986,7 @@ export function UtterancePanel({ fallbackText }: { fallbackText: string }) {
                 onClick={() => { setManual(demo.text); setManualOpen(true); }}>
                 “{demo.text}”
               </button>
-              <small>{demo.missionId} · {demo.title}</small>
+              <small>{demo.missionId}, {demo.title}</small>
             </li>
           ))}
         </ul>

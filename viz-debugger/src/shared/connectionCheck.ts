@@ -305,12 +305,12 @@ export async function checkAutodrive(probe: NavProbe | null, waitMs = 6000): Pro
     const latest = probe.latest();
     if (latest !== null && latest.receivedAtMs >= askedAt) {
       const words = [
-        [latest.nodeId, latest.entityId].filter((v) => v !== '').join(' · '),
+        [latest.nodeId, latest.entityId].filter((v) => v !== '').join(', '),
         latest.batteryPct === null ? t('check.feed.batteryUnknown') : t('check.feed.battery', { pct: latest.batteryPct }),
         latest.yawDeg === null ? t('check.feed.yawUnknown') : // `yawSource` 는 null 일 수 있다. 옛 템플릿이 `${…}` 로 찍어 「null」이 그대로 보였고,
         // 한국어 화면이 한 글자도 달라지면 안 되므로 그 모양을 그대로 둔다.
         t('check.feed.yaw', { deg: latest.yawDeg.toFixed(1), source: String(latest.yawSource) }),
-      ].filter((v) => v !== '').join(' · ');
+      ].filter((v) => v !== '').join(', ');
       return [broker, line('feed', 'check.line.feed', true, { roundTripMs: latest.receivedAtMs - askedAt, reason: words })];
     }
     if (Date.now() >= deadline) break;
@@ -373,7 +373,7 @@ export async function checkVisionStream(fetcher?: VisionFetchLike): Promise<read
       const h = got.health;
       rows.push(line('health', 'check.line.visionServer', true, {
         roundTripMs: ms,
-        reason: t('check.reason.visionServer', { source: h.source ?? '?', frames: h.frames ?? '—', video: h.video ?? '—' })
+        reason: t('check.reason.visionServer', { source: h.source ?? '?', frames: h.frames ?? '-', video: h.video ?? '-' })
           + (got.via === 'direct' ? t('check.reason.viaDirect') : ''),
       }));
       const live = h.models.filter(modelLive);
@@ -382,7 +382,7 @@ export async function checkVisionStream(fetcher?: VisionFetchLike): Promise<read
         : live.length === 0
           ? line('vision', 'check.line.visionResult', null, { reason: t('check.reason.visionNone') })
           : line('vision', 'check.line.visionResult', true, {
-              reason: live.map((m) => t('check.reason.visionModel', { model: m.model, n: m.n ?? '—', age: m.ageS ?? '—' })).join(' · '),
+              reason: live.map((m) => t('check.reason.visionModel', { model: m.model, n: m.n ?? '-', age: m.ageS ?? '-' })).join(', '),
             }));
     }
     for (const row of rows) out.push(bases.length > 1 ? { ...row, id: `${row.id}@${base}`, scope: got.ok && got.health.source !== null ? `${got.health.source} ${base}` : base } : row);
@@ -434,7 +434,7 @@ export async function checkGateway(waitMs = 6000): Promise<readonly HealthLine[]
   const zone = connectionAddress('gateway', 'zone').trim();
   const before = gatewayFeed();
   const socket = line('socket', 'check.line.gatewaySocket', before.socket === 'open' ? true : before.socket === 'closed' ? false : null, {
-    reason: t(`srv.socket.${before.socket}`) + ' · ' + maskToken(url),
+    reason: t(`srv.socket.${before.socket}`) + ', ' + maskToken(url),
   });
   const startedAt = Date.now();
   const startCount = before.count;

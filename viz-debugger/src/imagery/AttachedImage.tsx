@@ -60,6 +60,7 @@ export function AttachedImage({ target, zoom = false }: { target: ImageTarget; z
   return <figure className="attached-img attached-img--zoom">
     <div
       className={`attached-img__stage${drag !== null ? ' is-dragging' : ''}`}
+      title={t('img.zoomHint')}
       onWheel={onWheel}
       onMouseDown={onDown}
       onMouseMove={onMove}
@@ -75,6 +76,6 @@ export function AttachedImage({ target, zoom = false }: { target: ImageTarget; z
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
       />
     </div>
-    <figcaption className="attached-img__caption">{caption} · {t('img.zoomHint')}</figcaption>
+    <figcaption className="attached-img__caption">{caption}</figcaption>
   </figure>;
 }

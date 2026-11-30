@@ -37,8 +37,6 @@ import { useScenarioAxes, useScenarioRender } from '../shared/renderMode.ts';
 type CardProps = {
   /** 「이 대본은 …을 쓰지 않습니다」의 목적어. */
   what: string;
-  /** 왜 이 편에 없는가 — 한 줄씩. */
-  why: string[];
   /** 이 자리가 살아나는 대본들. */
   elsewhere: Array<{ missionId: string; title: string }>;
   /** 노드 카드 전체를 대체하는 한 장인가 (패널 하나가 아니라). */
@@ -50,7 +48,7 @@ type CardProps = {
   card?: boolean;
 };
 
-function NotInScriptCard({ what, why, elsewhere, wide, card }: CardProps) {
+function NotInScriptCard({ what, elsewhere, wide, card }: CardProps) {
   useLang();
   const scenario = useScenarioRender();
   return (
@@ -59,10 +57,7 @@ function NotInScriptCard({ what, why, elsewhere, wide, card }: CardProps) {
         {/* 한 문장이다 — 「이 대본은」과 「을 쓰지 않습니다」를 따로 담으면 영어에서 못 잇는다. */}
         <Rich id="sgt.notUsed" vars={{ id: scenario === null ? '' : `(${scenario.missionId})`, what: String(what) }} />
       </h2>
-      {why.map((line) => <p key={line} className="tabskip__why">{line}</p>)}
-      {elsewhere.length === 0 ? (
-        <p className="tabskip__where"><Rich id="sgt.noScriptDrives" /></p>
-      ) : card === true ? (
+      {elsewhere.length === 0 ? null : card === true ? (
         <details className="tabskip__more" onPointerDown={(event) => event.stopPropagation()}>
           <summary>{t('sgt.otherScripts', { n: elsewhere.length })}</summary>
           <ul className="tabskip__list">
@@ -85,7 +80,6 @@ function NotInScriptCard({ what, why, elsewhere, wide, card }: CardProps) {
           ))}
         </ul>
       )}
-      {card !== true && <p className="tabskip__back">{t('sgt.2')}</p>}
     </section>
   );
 }
@@ -101,7 +95,7 @@ export function PanelGate({ id, children }: { id: string; children: ReactNode })
   const spec = scenarioPanel(id);
   if (axes === null) return <>{children}</>;
   if (panelAlive(spec, axes)) return <>{children}</>;
-  return <NotInScriptCard what={t(spec.titleKey)} why={[t(spec.whyKey)]} elsewhere={scriptsUsingPanel(spec)} />;
+  return <NotInScriptCard what={t(spec.titleKey)} elsewhere={scriptsUsingPanel(spec)} />;
 }
 
 /**
@@ -125,7 +119,6 @@ export function NodeGate({ kind, card, children }: { kind: ViewNodeKindId; card?
       wide
       card={card}
       what={viewNodeLabel(kind)}
-      why={panels.map((spec) => t(spec.whyKey))}
       elsewhere={scriptsUsingNode(kind)}
     />
   );

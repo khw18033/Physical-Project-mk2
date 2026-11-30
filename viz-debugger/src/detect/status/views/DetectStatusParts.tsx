@@ -12,9 +12,9 @@ import type { TargetInfo } from '../targets.ts';
 import type { DetectSourceRow } from '../summary.ts';
 import { cpuPlacementOf, placementOf, planEnded, type CpuAmount, type CpuPlacement, type NodeSummary, type Placement, type PlacementState } from '../placement.ts';
 
-const gb = (mb: number | null | undefined) => (mb === null || mb === undefined ? '—' : (mb / 1024).toFixed(1));
-const pct = (value: number | null | undefined) => (value === null || value === undefined ? '—' : String(Math.round(value)));
-const hhmm = (atMs: number | null) => (atMs === null ? '—' : new Date(atMs).toLocaleTimeString([], { hour12: false }));
+const gb = (mb: number | null | undefined) => (mb === null || mb === undefined ? '-' : (mb / 1024).toFixed(1));
+const pct = (value: number | null | undefined) => (value === null || value === undefined ? '-' : String(Math.round(value)));
+const hhmm = (atMs: number | null) => (atMs === null ? '-' : new Date(atMs).toLocaleTimeString([], { hour12: false }));
 
 function deviceName(placement: Placement): string {
   if (placement.kind === 'laptop') return t('dms.pl.laptopName');
@@ -26,14 +26,14 @@ function cpuDeviceName(placement: CpuPlacement): string {
   return deviceName({ from: placement.from === 'stream' ? 'plan' : 'dataStream', node: placement.node, unit: null, info: placement.info, kind: placement.kind });
 }
 
-const amount = (value: CpuAmount | null, key: keyof CpuAmount) => value?.[key] ?? '—';
+const amount = (value: CpuAmount | null, key: keyof CpuAmount) => value?.[key] ?? '-';
 
 function hardwareText(info: NodeSummary | null): { gpu: string | null; cpu: string | null; model: string | null } | null {
   const b = info?.baseline ?? null;
   if (b === null) return null;
   const gpus = b.gpus.filter((g) => g.name !== null).map((g) => (g.memTotalMb === null ? g.name : `${g.name} ${gb(g.memTotalMb)} GB`));
   return {
-    gpu: gpus.length === 0 ? null : gpus.join(' · '),
+    gpu: gpus.length === 0 ? null : gpus.join(', '),
     cpu: t('dms.pl.hwCpu', { arch: b.arch ?? '?', threads: b.cpuCount ?? '?', ram: gb(b.memTotalMb) }),
     model: b.cpuModel,
   };
@@ -44,7 +44,7 @@ function usageText(info: NodeSummary | null): string | null {
   const parts: string[] = [];
   for (const g of info.gpu) parts.push(t('dms.pl.nowGpu', { used: gb(g.memUsedMb), total: gb(g.memTotalMb), util: pct(g.utilPct), temp: pct(g.tempC) }));
   if (info.cpuPct !== null || info.memPct !== null) parts.push(t('dms.pl.nowCpu', { cpu: pct(info.cpuPct), mem: pct(info.memPct) }));
-  return parts.length === 0 ? null : `${parts.join(' · ')} (${hhmm(info.atMs)})`;
+  return parts.length === 0 ? null : `${parts.join(', ')} (${hhmm(info.atMs)})`;
 }
 
 /**
@@ -78,32 +78,30 @@ export function PlacementSection({ row, state }: { row: DetectSourceRow | null; 
           <span className="dms-badge">{t(placement.from === 'plan' ? 'dms.pl.badgePlan' : 'dms.pl.badgeDs')}</span>
         </p>
         <dl className="dms-kv">
-          <dt>{t('dms.pl.models')}</dt><dd>{models.join(' · ')}</dd>
+          <dt>{t('dms.pl.models')}</dt><dd>{models.join(', ')}</dd>
           <dt>{t('dms.pl.node')}</dt>
           <dd>{placement.node === null
-            ? <span className="vn-dim">{t('dms.pl.nodeUnknown', { host: row?.host ?? '—' })}</span>
-            : <><code>{placement.node}</code>{placement.info?.role != null && ` · role=${placement.info.role}`}{placement.info?.source != null && ` · ${placement.info.source}`}</>}</dd>
+            ? <span className="vn-dim">{t('dms.pl.nodeUnknown', { host: row?.host ?? '-' })}</span>
+            : <><code>{placement.node}</code>{placement.info?.role != null && `, role=${placement.info.role}`}{placement.info?.source != null && `, ${placement.info.source}`}</>}</dd>
           <dt>{t('dms.pl.hardware')}</dt>
           <dd>{hw === null
             ? <span className="vn-dim">{t('dms.pl.hwUnknown')}</span>
             : <>{hw.gpu !== null && <>{hw.gpu}<br /></>}{hw.cpu}{hw.model !== null && <><br /><small className="vn-dim">{hw.model}</small></>}</>}</dd>
           {usage !== null && <><dt>{t('dms.pl.now')}</dt><dd>{usage}</dd></>}
-          <dt>{t('dms.pl.why')}</dt>
-          <dd>{placement.from === 'plan'
-            ? placement.cpuTask != null
-              ? t('dms.pl.whyCpu', { time: hhmm(plan?.atMs ?? null), task: placement.cpuTask, node: placement.node ?? '?' })
-              : t('dms.pl.whyPlan', { time: hhmm(plan?.atMs ?? null), node: placement.node ?? '?' })
-            : t('dms.pl.whyDs')}</dd>
+          {placement.from === 'plan' && <><dt>{t('dms.pl.why')}</dt>
+          <dd>{placement.cpuTask != null
+            ? t('dms.pl.whyCpu', { time: hhmm(plan?.atMs ?? null), task: placement.cpuTask, node: placement.node ?? '?' })
+            : t('dms.pl.whyPlan', { time: hhmm(plan?.atMs ?? null), node: placement.node ?? '?' })}</dd></>}
           {unit !== null && <><dt>{t('dms.pl.share')}</dt>
-            <dd>{t('dms.pl.shareText', { mb: unit.needMb ?? '—', basis: unit.needBasis ?? '—', fps: fps === undefined ? '—' : fps })}</dd></>}
+            <dd>{t('dms.pl.shareText', { mb: unit.needMb ?? '-', basis: unit.needBasis ?? '-', fps: fps === undefined ? '-' : fps })}</dd></>}
           {placement.from === 'plan' && unit !== null && plan !== null && placement.node !== null && plan.where?.[placement.node] !== undefined && <>
             <dt>{t('dms.pl.runsAt')}</dt><dd>{plan.where[placement.node]}</dd></>}
           {placement.from === 'plan' && plan !== null && <><dt>{t('dms.pl.mode')}</dt>
-            <dd>{t('dms.pl.modeText', { mode: plan.mode ?? '—', basis: plan.basis ?? '—' })}</dd>
+            <dd>{t('dms.pl.modeText', { mode: plan.mode ?? '-', basis: plan.basis ?? '-' })}</dd>
             <dt>{t('dms.pl.plan')}</dt>
-            <dd><code>{plan.requestId ?? '—'}</code>{plan.last !== null && ` · ${t('dms.pl.last', { event: plan.last.event ?? '—', time: hhmm(plan.last.atMs) })}`}</dd></>}
+            <dd><code>{plan.requestId ?? '-'}</code>{plan.last !== null && `, ${t('dms.pl.last', { event: plan.last.event ?? '-', time: hhmm(plan.last.atMs) })}`}</dd></>}
           {placement.from === 'dataStream' && plan !== null && planEnded(plan) && <><dt>{t('dms.pl.plan')}</dt>
-            <dd className="vn-dim">{t('dms.pl.endedPlan', { request: plan.requestId ?? '—', time: hhmm(plan.last?.atMs ?? null) })}</dd></>}
+            <dd className="vn-dim">{t('dms.pl.endedPlan', { request: plan.requestId ?? '-', time: hhmm(plan.last?.atMs ?? null) })}</dd></>}
         </dl>
       </div>;
     })}
@@ -134,60 +132,57 @@ export function CpuTaskSection({ row, state }: { row: DetectSourceRow | null; st
         <span className="dms-badge">{t(placement.from === 'stream' ? 'dms.mk.badgeStream' : 'dms.mk.badgeDs')}</span>
       </p>
       <dl className="dms-kv">
-        <dt>{t('dms.mk.task')}</dt><dd>{t('dms.mk.taskText', { task: placement.task })}</dd>
+        <dt>{t('dms.mk.task')}</dt><dd>{placement.task}</dd>
         <dt>{t('dms.pl.node')}</dt>
         <dd>{placement.node === null
-          ? <span className="vn-dim">{t('dms.pl.nodeUnknown', { host: row?.host ?? '—' })}</span>
-          : <><code>{placement.node}</code>{placement.info?.role != null && ` · role=${placement.info.role}`}{placement.info?.source != null && ` · ${placement.info.source}`}</>}</dd>
+          ? <span className="vn-dim">{t('dms.pl.nodeUnknown', { host: row?.host ?? '-' })}</span>
+          : <><code>{placement.node}</code>{placement.info?.role != null && `, role=${placement.info.role}`}{placement.info?.source != null && `, ${placement.info.source}`}</>}</dd>
         <dt>{t('dms.pl.hardware')}</dt>
         <dd>{hw === null
           ? <span className="vn-dim">{t('dms.pl.hwUnknown')}</span>
           : <>{hw.cpu}{hw.model !== null && <><br /><small className="vn-dim">{hw.model}</small></>}</>}</dd>
         {usage !== null && <><dt>{t('dms.pl.now')}</dt><dd>{usage}</dd></>}
         {record !== null && <>
-          <dt>{t('dms.mk.unit')}</dt><dd><code>{record.unitId ?? '—'}</code> · <code>{record.requestId ?? '—'}</code></dd>
+          <dt>{t('dms.mk.unit')}</dt><dd><code>{record.unitId ?? '-'}</code>, <code>{record.requestId ?? '-'}</code></dd>
           <dt>{t('dms.mk.state')}</dt>
           <dd>{record.lost
-            ? <span className="vn-warn">{t('dms.mk.lost', { state: record.state, why: record.reason ?? '—' })}</span>
-            : `${record.state} · ${hhmm(record.atMs)}`}</dd>
+            ? <span className="vn-warn">{t('dms.mk.lost', { state: record.state, why: record.reason ?? '-' })}</span>
+            : `${record.state}, ${hhmm(record.atMs)}`}</dd>
           {(record.requests !== null || record.limits !== null) && <><dt>{t('dms.mk.amount')}</dt>
             <dd>{t('dms.mk.amountText', { reqCpu: amount(record.requests, 'cpuM'), limCpu: amount(record.limits, 'cpuM'), reqMem: amount(record.requests, 'memMb'), limMem: amount(record.limits, 'memMb') })}</dd></>}
         </>}
-        <dt>{t('dms.pl.why')}</dt>
-        <dd>{record !== null
-          ? t('dms.mk.whyStream', { time: hhmm(record.atMs), reason: lastMove?.reason ?? record.reason ?? record.state })
-          : t('dms.mk.whyDs')}</dd>
+        {record !== null && <><dt>{t('dms.pl.why')}</dt>
+        <dd>{t('dms.mk.whyStream', { time: hhmm(record.atMs), reason: lastMove?.reason ?? record.reason ?? record.state })}</dd></>}
         <dt>{t('dms.mk.alive')}</dt>
         <dd>{alive
-          ? <><em className="dms-dot dms-dot--ok" aria-hidden="true" />{t('dms.mk.aliveYes', { rate: row?.frameRate?.toFixed(1) ?? '—' })}</>
+          ? <><em className="dms-dot dms-dot--ok" aria-hidden="true" />{t('dms.mk.aliveYes', { rate: row?.frameRate?.toFixed(1) ?? '-' })}</>
           : <span className="vn-warn">{t('dms.mk.aliveNo')}</span>}</dd>
         {record !== null && record.moves.length > 0 && <><dt>{t('dms.mk.moves')}</dt>
           <dd>{record.moves.map((move) => <div key={`${move.from ?? ''}>${move.to}`}>{t('dms.mk.move', { time: hhmm(move.tsMs ?? move.atMs), from: move.fromNode ?? '?', to: move.toNode ?? '?' })}</div>)}</dd></>}
         {ended !== null && <><dt>{t('dms.pl.plan')}</dt>
           <dd className="vn-dim">{t('dms.mk.ended', { task: ended.task, node: ended.node ?? '?', state: ended.state, time: hhmm(ended.atMs) })}</dd></>}
       </dl>
-      <p className="vn-line vn-dim dms-place__src">{t(record !== null ? 'dms.mk.src' : 'dms.mk.srcDs')}</p>
     </div>
     {state.error !== null && <p className="vn-line vn-warn">{t('dms.pl.readError', { why: state.error })}</p>}
   </section>;
 }
 
 const seenText = (seen: Readonly<Record<string, number>> | null) =>
-  seen === null ? null : Object.keys(seen).length === 0 ? t('dms.seenNone') : Object.entries(seen).map(([label, n]) => `${label} ${n}`).join(' · ');
+  seen === null ? null : Object.keys(seen).length === 0 ? t('dms.seenNone') : Object.entries(seen).map(([label, n]) => `${label} ${n}`).join(', ');
 
-const whyText = (why: string | null) => (why === null ? '—' : why === 'empty' ? t('dms.whyEmpty') : why);
+const whyText = (why: string | null) => (why === null ? '-' : why === 'empty' ? t('dms.whyEmpty') : why);
 
 /** 지정 탐지 — `compact` 면 카드 안의 한 줄, 아니면 상세 창의 칸. 출처를 늘 같이 적는다. */
 export function TargetLine({ info, compact = false }: { info: TargetInfo; compact?: boolean }) {
   useLang();
   // 빈 목록 = 이 장비는 아무것도 안 찾는다(장비별 대상을 비움, 261126) — 「모름」과 가른다.
-  const targets = info.targets === null ? null : info.targets.length === 0 ? t('dms.tg.noTargets') : info.targets.join(' · ');
+  const targets = info.targets === null ? null : info.targets.length === 0 ? t('dms.tg.noTargets') : info.targets.join(', ');
   const line = info.source === 'mission'
-    ? <Rich id="dms.tg.mission" vars={{ targets: targets ?? '—', mission: info.missionId ?? '—', c: info.angles?.captured ?? 0, n: info.angles?.total ?? 0 }} />
+    ? <Rich id="dms.tg.mission" vars={{ targets: targets ?? '-', mission: info.missionId ?? '-', c: info.angles?.captured ?? 0, n: info.angles?.total ?? 0 }} />
     : info.source === 'otherScan'
-    ? <Rich id="dms.tg.otherScan" vars={{ targets: targets ?? t('dms.tg.unknownTargets'), scan: info.scanId ?? '—' }} />
+    ? <Rich id="dms.tg.otherScan" vars={{ targets: targets ?? t('dms.tg.unknownTargets'), scan: info.scanId ?? '-' }} />
     : info.source === 'profile'
-    ? <Rich id="dms.tg.profile" vars={{ targets: targets ?? '—', version: info.profileVersion ?? '?', label: info.profileLabel ?? '—' }} />
+    ? <Rich id="dms.tg.profile" vars={{ targets: targets ?? '-', version: info.profileVersion ?? '?', label: info.profileLabel ?? '-' }} />
     : <Rich id="dms.tg.unknown" vars={{ why: whyText(info.why) }} />;
   if (compact) return <p className={`dms-target dms-target--${info.source}`}>{line}</p>;
   const seen = seenText(info.seen);
@@ -197,12 +192,12 @@ export function TargetLine({ info, compact = false }: { info: TargetInfo; compac
       <dt>{t('dms.tg.targets')}</dt><dd>{targets === null ? <span className="vn-dim">{t('dms.tg.unknownTargets')}</span>
         : info.targets?.length === 0 ? <span className="vn-warn">{targets}</span>
         : info.targets?.map((name) => <span key={name} className="dms-chip dms-chip--target">{name}</span>)}</dd>
-      {info.processTargets !== null && <><dt>{t('dms.tg.processTargets')}</dt><dd className="vn-dim">{info.processTargets.join(' · ')}</dd></>}
+      {info.processTargets !== null && <><dt>{t('dms.tg.processTargets')}</dt><dd className="vn-dim">{info.processTargets.join(', ')}</dd></>}
       <dt>{t('dms.tg.source')}</dt><dd>{line}</dd>
       {info.query !== null && <><dt>{t('dms.tg.query')}</dt><dd>{info.query}</dd></>}
       {info.scanId !== null && <><dt>{t('dms.tg.scan')}</dt><dd><code>{info.scanId}</code></dd></>}
-      {info.profileVersion !== null && <><dt>{t('dms.tg.profileRow')}</dt><dd>{`v${info.profileVersion}${info.profileLabel === null ? '' : ` · ${info.profileLabel}`}`}</dd></>}
-      {info.provisional !== null && info.provisional.length > 0 && <><dt>{t('dms.tg.provisional')}</dt><dd>{info.provisional.join(' · ')}</dd></>}
+      {info.profileVersion !== null && <><dt>{t('dms.tg.profileRow')}</dt><dd>{`v${info.profileVersion}${info.profileLabel === null ? '' : `, ${info.profileLabel}`}`}</dd></>}
+      {info.provisional !== null && info.provisional.length > 0 && <><dt>{t('dms.tg.provisional')}</dt><dd>{info.provisional.join(', ')}</dd></>}
       <dt>{t('dms.tg.seen')}</dt><dd>{seen ?? <span className="vn-dim">{t('dms.tg.seenUnknown')}</span>}</dd>
     </dl>
     {info.why !== null && info.source !== 'unknown' && <p className="vn-line vn-dim">{t('dms.tg.redisNote', { why: whyText(info.why) })}</p>}
@@ -214,7 +209,7 @@ function eventLine(event: DetectEvent): { text: string; sub: string | null; tone
   switch (event.kind) {
     case 'start': return { text: t('dms.ev.start', { source: name, models: event.after || t('dms.ev.noModels') }), sub: event.before === undefined ? null : t('dms.ev.startTargets', { targets: event.before }), tone: 'plain' };
     case 'modelUp': return { text: t('dms.ev.modelUp', { source: name, model: event.model ?? '' }), sub: event.after === undefined ? null : `run ${event.after}`, tone: 'add' };
-    case 'modelDown': return { text: t('dms.ev.modelDown', { source: name, model: event.model ?? '' }), sub: t('dms.ev.modelDownWhy'), tone: 'remove' };
+    case 'modelDown': return { text: t('dms.ev.modelDown', { source: name, model: event.model ?? '' }), sub: null, tone: 'remove' };
     case 'modelRestart': return { text: t('dms.ev.modelRestart', { source: name, model: event.model ?? '' }), sub: `run ${event.before ?? '?'} → ${event.after ?? '?'}`, tone: 'add' };
     case 'targets': return { text: t('dms.ev.targets', { source: name, before: event.before ?? '', after: event.after ?? '' }), sub: event.detail ?? null, tone: 'target' };
     case 'profile': return { text: t('dms.ev.profile', { source: name, before: event.before ?? '', after: event.after ?? '' }), sub: null, tone: 'target' };
@@ -234,7 +229,7 @@ export function DetectHistoryList({ history, base }: { history: DetectHistorySta
   const events = history.events.filter((event) => base === null || event.base === base).slice().reverse();
   return <section className="dms-sec dms-history">
     <h3>{t('dms.ev.title')} <span className="dms-badge">{t('dms.ev.count', { n: events.length })}</span></h3>
-    <p className="vn-line vn-dim">{t(history.recorded !== null ? 'dms.ev.recorded' : history.recording ? 'dms.ev.recording' : 'dms.ev.onlyMission')}</p>
+    {events.length === 0 && <p className="vn-line vn-dim">{t(history.recorded !== null ? 'dms.ev.recorded' : history.recording ? 'dms.ev.recording' : 'dms.ev.onlyMission')}</p>}
     {events.length > 0 && <ul className="dms-timeline">
       {events.map((event, index) => {
         const line = eventLine(event);

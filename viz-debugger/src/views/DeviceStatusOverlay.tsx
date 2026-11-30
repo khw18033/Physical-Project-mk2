@@ -132,7 +132,7 @@ export function DeviceStatusOverlay({ deviceId, device, source, onClose }: {
       <header>
         <div>
           <h2>{t('dso.title', { id: deviceId })}</h2>
-          <small>{device ? `${device.kind} · ` : ''}{t('dso.source', { source })}</small>
+          {device && <small>{device.kind}</small>}
         </div>
         {tabs.length > 0 && <nav className="drone-modal__tabs" role="tablist" aria-label={t('dso.drone.tabs', { id: deviceId })}>
           {tabs.map((item) => <button key={item} type="button" role="tab" aria-selected={tab === item}
@@ -166,9 +166,6 @@ export function DeviceStatusOverlay({ deviceId, device, source, onClose }: {
         ? <MediaSection deviceId={deviceId} />
         : <details className="media-section__fold"><summary>{t('dso.mediaFold')}</summary><MediaSection deviceId={deviceId} /></details>}
       </>}
-      <footer>
-        <span>{t('dso.2')}</span>
-      </footer>
     </section>
   </div>;
 }

@@ -83,7 +83,7 @@ function Track({ telemetry }: { telemetry: Telemetry }) {
   const r = span * 0.025;
   return <figure className="ctl-track">
     <figcaption>
-      <b>{t('ctl.tel.track')}</b> <small>{t(geo ? 'ctl.tel.trackGeo' : 'ctl.tel.trackMap')} · {t('ctl.tel.trackSpan', { m: span.toFixed(1) })}</small>
+      <b>{t('ctl.tel.track')}</b> <small>{t(geo ? 'ctl.tel.trackGeo' : 'ctl.tel.trackMap')}, {t('ctl.tel.trackSpan', { m: span.toFixed(1) })}</small>
       <span className="ctl-track__legend"><i className="is-start" />{t('ctl.tel.start')} <i className="is-end" />{t('ctl.tel.end')}</span>
     </figcaption>
     <svg viewBox={`0 0 ${w.toFixed(3)} ${h.toFixed(3)}`} role="img" aria-label={t('ctl.tel.track')}>
@@ -109,19 +109,18 @@ export function ControlTelemetrySection({ summary, progress, events }: {
   // 유지 신호(teleop 반복)는 점선이 빽빽해져 아무것도 못 읽는다 — 사람이 낸 명령만.
   const marks = events.filter((e) => e.kind === 'commanded').map((e) => e.atMs);
   const s = summary.telemetry ?? null;
-  const fmt = (v: number | undefined, digits: number) => (v === undefined ? '—' : v.toFixed(digits));
+  const fmt = (v: number | undefined, digits: number) => (v === undefined ? '-' : v.toFixed(digits));
   return <section className="ctl-telemetry">
     <h3>{t('ctl.tel.title')}</h3>
     {s !== null && <p className="ctl-pad ctl-telemetry__summary">
-      {t('ctl.tel.summary', { n: s.samples, start: s.batteryStart ?? '—', end: s.batteryEnd ?? '—', min: s.batteryMin ?? '—', age: s.maxRxAgeS ?? '—' })}
-      {s.modes.length > 0 && <> · {t('ctl.tel.modes', { modes: s.modes.join(' → ') })}</>}
-      {s.truncated && <> · <b>{t('ctl.tel.truncated')}</b></>}
+      {t('ctl.tel.summary', { n: s.samples, start: s.batteryStart ?? '-', end: s.batteryEnd ?? '-', min: s.batteryMin ?? '-', age: s.maxRxAgeS ?? '-' })}
+      {s.modes.length > 0 && <>, {t('ctl.tel.modes', { modes: s.modes.join(' → ') })}</>}
+      {s.truncated && <>, <b>{t('ctl.tel.truncated')}</b></>}
     </p>}
-    <p className="ctl-pad ctl-telemetry__hint">{t('ctl.tel.marks')}</p>
     <GraphGrid axis={[clockWords(startMs), clockWords(endMs)]}>
       {LINES.filter((spec) => columnOf(telemetry, spec.key) >= 0).map((spec) => {
         const points = numbers(telemetry, spec.key);
-        const value = points.length === 0 ? '—'
+        const value = points.length === 0 ? '-'
           : `${fmt(points[0]?.v, spec.digits)} → ${fmt(points.at(-1)?.v, spec.digits)} ${spec.unit}`;
         return <GraphStat key={spec.key} now={endMs} windowMs={windowMs} marks={marks} live={false}
           level={points.length === 0 ? 'unknown' : 'good'} label={t(`ctl.tel.col.${spec.key}`)} value={value}
@@ -133,7 +132,7 @@ export function ControlTelemetrySection({ summary, progress, events }: {
         const labelOf = (code: string) => (key === 'armed' ? t(code === 'true' ? 'dash.armed' : 'dash.disarmed') : code);
         return <GraphStat key={key} now={endMs} windowMs={windowMs} marks={marks} live={false}
           level={points.length === 0 ? 'unknown' : 'good'} label={t(`ctl.tel.col.${key}`)}
-          value={points.length === 0 ? '—' : labelOf(points.at(-1)!.code)}
+          value={points.length === 0 ? '-' : labelOf(points.at(-1)!.code)}
           graph={{ kind: 'lane', points, labelOf }} />;
       })}
     </GraphGrid>

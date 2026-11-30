@@ -422,7 +422,7 @@ function logApproachPlan(plan: Extract<ApproachPlan, { ok: true }>): void {
       vars: {
         // 회전 방향과 걸음 설명도 **그 자체로 옮겨야 하는 말**이라 키로 담는다.
         turn: turnPhrase(plan.detectionTurnDeg),
-        steps: plan.steps.map(stepWords).join(' · '),
+        steps: plan.steps.map(stepWords).join(', '),
       },
     },
     sayDetail: [
@@ -443,7 +443,7 @@ const turnPhrase = (deg: number): LogPhrase => ({
 function stepWords(step: TaskCommand): string {
   if (step.action === 'turn') return `turn ${step.parameters?.deg}°`;
   if (step.action === 'move_forward') return `move_forward ${step.parameters?.distance_m} m @ ${step.parameters?.vx ?? t('rcm.defaultSpeed')} m/s`;
-  if (step.action === MOVE_RELATIVE_ACTION) return `move_relative dx ${step.parameters?.dx_m} · dy ${step.parameters?.dy_m} m @ ${step.parameters?.v_mps ?? t('rcm.defaultSpeed')} m/s`;
+  if (step.action === MOVE_RELATIVE_ACTION) return `move_relative dx ${step.parameters?.dx_m}, dy ${step.parameters?.dy_m} m @ ${step.parameters?.v_mps ?? t('rcm.defaultSpeed')} m/s`;
   return t('rcm.arriveStop', { action: step.action });
 }
 
@@ -503,7 +503,7 @@ export function approachWords(): string | null {
     return planned !== null && Math.abs(planned - issued) > 0.005
       ? words + t('robot.forwardTestSuffix', { m: issued.toFixed(2) })
       : words;
-  }).join(' · ');
+  }).join(', ');
 }
 
 /**

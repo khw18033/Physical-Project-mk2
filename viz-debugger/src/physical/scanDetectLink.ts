@@ -174,7 +174,7 @@ async function launch(missionId: string, runKey: number, typedQuery: string | nu
         query = checked.query;
       } else {
         // 번역을 못 믿는다 — 보내지 않는다. 사유는 T-A0 에 남기고, query_ko 만으로 준비를 청한다.
-        const why = !named.ok ? named.reason : `${JSON.stringify(named.nameEn)} — ${checked !== null && !checked.ok ? t(checked.key, checked.vars) : ''}`;
+        const why = !named.ok ? named.reason : `${JSON.stringify(named.nameEn)} - ${checked !== null && !checked.ok ? t(checked.key, checked.vars) : ''}`;
         emit(missionId, 'T-A0', 'running', { query_ko: queryKo, translate_dropped: why });
         translateNote = why;
       }

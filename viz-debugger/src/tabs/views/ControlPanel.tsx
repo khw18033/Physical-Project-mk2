@@ -125,9 +125,6 @@ export function ControlPanel() {
             <Rich id="cp.sub" />
           </Explain>
         </div>
-        <div className="board__meta">
-          <span>VZ-O-01 · VZ-O-02 · VZ-O-05 · VZ-C-04 · VZ-I-05</span>
-        </div>
       </header>
 
       <section className="targetbar">
@@ -146,9 +143,9 @@ export function ControlPanel() {
         ))}
         {targets.length === 0 && <span className="muted">{t('cp.4')}</span>}
         <span className="targetbar__role">
-          {t('cp.rolePrefix')} <strong>{role?.display_name ?? t('cp.5')}</strong> · {describeScope(role)}
-          <button type="button" className="btn btn--tiny" onClick={refreshRole}>
-            {t('cp.refreshRole')} <em>{t('cp.6')}</em>
+          {t('cp.rolePrefix')} <strong>{role?.display_name ?? t('cp.5')}</strong>, {describeScope(role)}
+          <button type="button" className="btn btn--tiny" onClick={refreshRole} title={t('cp.6')}>
+            {t('cp.refreshRole')}
           </button>
         </span>
       </section>
@@ -158,7 +155,6 @@ export function ControlPanel() {
         <section className="panel">
           <header className="panel__head">
             <h2 className="panel__title">{t('cp.gateControl', { name: record?.registry?.display_name ?? target })}</h2>
-            <span className="panel__tag">VZ-O-01</span>
           </header>
 
           <ControlGateBar gate={gate} />
@@ -198,13 +194,7 @@ export function ControlPanel() {
             </dd>
             <dt>{t('cp.11')}</dt>
             <dd>
-              <code>action={actions[0]?.action ?? '—'}</code>
-            </dd>
-            <dt>{t('cp.12')}</dt>
-            <dd className="muted">
-              <Rich id="cp.auditFields" />
-              <br />
-              <em>{t('cp.13')}</em>
+              <code>action={actions[0]?.action ?? '-'}</code>
             </dd>
           </dl>
 
@@ -221,14 +211,14 @@ export function ControlPanel() {
           <div className="devpanel devpanel--inline">
             <h3 className="devpanel__title">{t('cp.15')}</h3>
 
-            <label className="check">
+            <label className="check" title={t('cp.16')}>
               <input type="checkbox" checked={forceExpired} onChange={(e) => setForceExpired(e.target.checked)} />
-              {t('cp.sendExpired')} <em>{t('cp.16')}</em>
+              {t('cp.sendExpired')}
             </label>
 
-            <label className="check">
+            <label className="check" title={t('cp.expireNoAckNote', { sec: SHORT_TTL_MS / 1000 })}>
               <input type="checkbox" checked={dropAck} onChange={(e) => setDropAck(e.target.checked)} />
-              {t('cp.expireNoAck')} <em>{t('cp.expireNoAckNote', { sec: SHORT_TTL_MS / 1000 })}</em>
+              {t('cp.expireNoAck')}
             </label>
 
             <div className="devpanel__row">
@@ -288,9 +278,10 @@ export function ControlPanel() {
                 // **화면 잠금을 우회한다.** 화면 차단이 방어선이 아니라는 것을 보이기 위한 경로로,
                 // 서버가 out_of_scope로 거부해야 정상이다.
                 disabled={actions.length === 0}
+                title={t('cp.17')}
                 onClick={() => actions[0] && void issue(actions[0], { bypassUiLock: true })}
               >
-                {t('cp.bypassLock')} <em>{t('cp.17')}</em>
+                {t('cp.bypassLock')}
               </button>
             </div>
             <Explain id="ctl-3" className="note note--dim">
@@ -303,7 +294,6 @@ export function ControlPanel() {
         <section className="panel">
           <header className="panel__head">
             <h2 className="panel__title">{t('cp.19')}</h2>
-            <span className="panel__tag">VZ-O-02</span>
           </header>
 
           {/* scenario 모드: 대본의 명령(3편 close/open_gate)이 이 엔진 이력에 4단계로 뜬다.
@@ -324,16 +314,12 @@ export function ControlPanel() {
         {/* ── 3. 마지막 조작자 (VZ-I-05) ───────────────────────────────── */}
         <LastOperatorPanel entity={target} command={latest} refreshKey={latest?.stages.length ?? 0} />
       </div>
-
-      <p className="footnote">
-        <Rich id="cp.auditNote" />
-      </p>
     </main>
   );
 }
 
 function describePosition(pct: number | null): string {
-  if (pct === null) return '—';
+  if (pct === null) return '-';
   if (pct === 100) return 'open';
   if (pct === 0) return 'closed';
   return t('cp.openPct', { pct });
@@ -406,7 +392,7 @@ function CommandTimeline({ command }: { command: TrackedCommand }) {
               {s.absorbed === true && <span className="chip chip--absorbed">{t('cp.23')}</span>}
               <div className="timeline__sub">
                 {s.detail}
-                {s.progressPct !== null && ' · ' + s.progressPct + '%'}
+                {s.progressPct !== null && ', ' + s.progressPct + '%'}
                 {s.reasonCode !== null && t('cp.reasonCode', { code: s.reasonCode })}
               </div>
             </div>
@@ -481,14 +467,11 @@ function LastOperatorPanel({
     <section className="panel">
       <header className="panel__head">
         <h2 className="panel__title">{t('cp.26')}</h2>
-        <span className="panel__tag">VZ-I-05</span>
       </header>
 
       <button type="button" className="btn btn--small" onClick={() => setOpen((v) => !v)}>
         {open ? t('cp.27') : t('cp.28')}
       </button>
-
-      {!open && <p className="muted">{t('cp.29')}</p>}
 
       {open && queryLabel !== null && (
         <p className={'querykey' + (result?.queriedBy === 'command_id' ? ' querykey--chain' : '')}>{queryLabel}</p>
@@ -513,7 +496,7 @@ function LastOperatorPanel({
           <dl className="kv">
             <dt>{t('cp.32')}</dt>
             <dd>
-              <strong>{last.occurredAt === null ? '—' : timeOf(last.occurredAt)}</strong>
+              <strong>{last.occurredAt === null ? '-' : timeOf(last.occurredAt)}</strong>
             </dd>
             {last.rows.map((row, i) => (
               <FragmentRow key={i} label={row.label} value={row.value} muted={row.muted} />
@@ -521,9 +504,9 @@ function LastOperatorPanel({
           </dl>
 
           <Explain id="ctl-6" className="note note--dim">
-            {t('cp.correlationKey', { key: last.commandId ?? '—' })}
+            {t('cp.correlationKey', { key: last.commandId ?? '-' })}
             <br />
-            {t('cp.writtenBy', { who: last.writtenBy ?? '—' })}
+            {t('cp.writtenBy', { who: last.writtenBy ?? '-' })}
             <br />
             {t('cp.injectedFrom')}
           </Explain>

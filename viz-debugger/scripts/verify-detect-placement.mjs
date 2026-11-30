@@ -249,7 +249,7 @@ const snapA = reader.summarizePlacement(orchNewestFirst.slice(4), []);
   const s = place.placementState();
   expect('창구를 부른다', asked.startsWith('/vision-stream/placement?redis=redis%3A%2F%2F'), asked);
   expect('받아 합친다', s.plan?.requestId === 'req-B' && s.planFrom === 'live' && s.receivedAtMs === 42 && s.error === null, JSON.stringify({ planFrom: s.planFrom, error: s.error }));
-  place.resetPlacementStore(async () => ({ ok: false, status: 502, json: async () => ({ error: 'Redis 를 못 읽었습니다 — ECONNREFUSED' }) }));
+  place.resetPlacementStore(async () => ({ ok: false, status: 502, json: async () => ({ error: 'Redis 를 못 읽었습니다: ECONNREFUSED' }) }));
   // localStorage 가 없는 node 라 저장본은 비어 시작한다 — 받은 값을 넣고 실패시킨다.
   await place.pollPlacement();
   expect('실패는 사유만', /ECONNREFUSED/.test(place.placementState().error ?? '') && place.placementState().plan === null);

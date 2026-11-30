@@ -33,7 +33,7 @@ const MAX_FRAME_READ = 8 * 1024 * 1024;
 export function droneCamTarget(url) {
   const [path, query = ''] = String(url).split('?');
   const health = path === `${DRONE_CAM_RELAY_URL}/health`;
-  if (path !== `${DRONE_CAM_RELAY_URL}/frame` && !health) return path.startsWith(`${DRONE_CAM_RELAY_URL}/`) ? { error: '열린 경로는 frame · health 둘뿐입니다' } : null;
+  if (path !== `${DRONE_CAM_RELAY_URL}/frame` && !health) return path.startsWith(`${DRONE_CAM_RELAY_URL}/`) ? { error: '열린 경로는 frame, health 둘뿐입니다' } : null;
   const params = new URLSearchParams(query);
   const cam = params.get('cam') ?? '0';
   if (!health && !/^\d{1,2}$/.test(cam)) return { error: '카메라 번호 형식이 아닙니다' };
@@ -41,7 +41,7 @@ export function droneCamTarget(url) {
   try { base = new URL(params.get('base') ?? ''); } catch { return { error: 'base 가 주소가 아닙니다' }; }
   if (base.protocol !== 'http:') return { error: 'base 는 http 만 받습니다' };
   if (base.username !== '' || base.password !== '' || (base.pathname !== '/' && base.pathname !== '') || base.search !== '' || base.hash !== '') {
-    return { error: 'base 는 경로·쿼리 없는 주소(http://host:port)여야 합니다' };
+    return { error: 'base 는 경로/쿼리 없는 주소(http://host:port)여야 합니다' };
   }
   if (health) return { upstream: `${base.origin}/api/health`, health: true };
   // `since` 를 안 싣는다 — 늘 최신 한 장이다. 새 것이 없을 때의 204 롱폴링은 화면이 한 장씩 당기는 데 필요 없다.
@@ -89,7 +89,7 @@ export async function handleDroneCam(req, res, next, fetcher = globalThis.fetch)
     if (jpeg === null) { fail(res, 502, '응답에서 JPEG 를 못 찾았습니다'); return undefined; }
     send(res, 200, Buffer.from(jpeg), 'image/jpeg');
   } catch (error) {
-    fail(res, 502, `드론 영상 말단에 닿지 못했습니다 — ${error instanceof Error ? error.message : String(error)}`);
+    fail(res, 502, `드론 영상 말단에 닿지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     clearTimeout(timer);
   }

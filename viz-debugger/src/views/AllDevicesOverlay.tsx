@@ -109,9 +109,9 @@ function streamLabel(stream: Stream): string {
     case 'twin': return t('v3d.title');
     case 'fixed': return t('fcam.title');
     case 'direct': return stream.source.label !== null
-      ? `${t('dso.robotCamera')} · ${stream.source.label}`
-      : stream.source.kind === 'stream' ? `${t('dso.robotCamera')} · ${stream.position}` : t('dso.robotCamera');
-    default: return `${t('vis.sectionTitle')} · ${stream.model ?? t('vis.raw')}`;
+      ? `${t('dso.robotCamera')}, ${stream.source.label}`
+      : stream.source.kind === 'stream' ? `${t('dso.robotCamera')}, ${stream.position}` : t('dso.robotCamera');
+    default: return `${t('vis.sectionTitle')}, ${stream.model ?? t('vis.raw')}`;
   }
 }
 
@@ -220,7 +220,7 @@ function CameraDeviceText({ id }: { id: string }) {
   const last = seen === null ? t('fcam.notReceived') : t('hl.secondsAgo', { sec: Math.round((Date.now() - seen.lastSeenMs) / 1000) });
   const rows: Array<[string, string]> = [];
   if (isTwinDevice(id)) {
-    rows.push([t('twin.factUrl'), facts?.url ?? '—']);
+    rows.push([t('twin.factUrl'), facts?.url ?? '-']);
     rows.push([t('twin.factKind'), facts?.kind === 'topcam' ? t('twin.kindTopcam') : t('twin.kindPage')]);
   } else {
     const url = fixedCameraUrl(id);
@@ -231,7 +231,7 @@ function CameraDeviceText({ id }: { id: string }) {
     const live = (state?.health?.models ?? []).filter(modelLive).map((m) => m.model);
     rows.push([t('adev.visionPort'), binding.base === null
       ? binding.how === 'ambiguous' ? t('adev.visionAmbiguous', { n: binding.candidates.length }) : t('adev.visionNone')
-      : t('adev.visionLine', { name: state?.health?.source ?? binding.base, models: live.length === 0 ? '—' : live.join(', ') })]);
+      : t('adev.visionLine', { name: state?.health?.source ?? binding.base, models: live.length === 0 ? '-' : live.join(', ') })]);
   }
   rows.push([t('fcam.factLast'), last]);
   return <dl className="adev-facts">

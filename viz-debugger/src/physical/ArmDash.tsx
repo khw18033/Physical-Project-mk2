@@ -19,7 +19,7 @@ import { Panel, Row, type Level } from '../dronedash/DroneDash.tsx';
 import { useTick } from '../sar/useTick.ts';
 import { armView, isAlarm, isHold, JOINTS, CART_AXES } from './armControl.ts';
 
-const fmt = (value: number | undefined | null, digits = 1) => (value === undefined || value === null ? '—' : value.toFixed(digits));
+const fmt = (value: number | undefined | null, digits = 1) => (value === undefined || value === null ? '-' : value.toFixed(digits));
 const num = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
 /** GRBL 상태 → 색. Idle 초록, Run 진행(노랑), Hold 노랑, Alarm 빨강, 모름 회색. */
@@ -51,16 +51,16 @@ export function ArmStatusGraphs({ entityId, report, lastSeenMs, compact }: {
   const ago = Math.max(0, Math.round((Date.now() - lastSeenMs) / 1000));
 
   return <GraphGrid compact={compact}>
-    <GraphStat now={now} level={held(armStateLevel(view.armState))} label={t('arm.dash.state')} value={view.armState ?? '—'}
+    <GraphStat now={now} level={held(armStateLevel(view.armState))} label={t('arm.dash.state')} value={view.armState ?? '-'}
       graph={lane('arm_state', (code) => code, armStateLevel)} />
     <GraphStat now={now} level={held(view.homed === true ? 'good' : view.homed === false ? 'bad' : 'unknown')} label={t('arm.dash.homed')}
       value={t(view.homed === true ? 'arm.homed.yes' : view.homed === false ? 'arm.homed.no' : 'arm.homed.unknown')}
       graph={lane('homed', (code) => t(code === 'true' ? 'arm.homed.yes' : 'arm.homed.no'), boolCode('good', 'bad'))} />
     <GraphStat now={now} level={held(health === null ? 'unknown' : health === 'ok' ? 'good' : health === 'degraded' ? 'warn' : 'bad')}
-      label={t('dt.deviceStatus')} value={health ?? '—'}
+      label={t('dt.deviceStatus')} value={health ?? '-'}
       graph={lane('device_status', (code) => code, (code) => (code === 'ok' ? 'good' : code === 'degraded' ? 'warn' : 'bad'))} />
     {!compact && <GraphStat now={now} level={held(view.serialOk === true ? 'good' : view.serialOk === false ? 'bad' : 'unknown')} label={t('arm.dash.serial')}
-      value={view.serialOk === null ? '—' : t(view.serialOk ? 'arm.dash.ok' : 'arm.serial.lost')}
+      value={view.serialOk === null ? '-' : t(view.serialOk ? 'arm.dash.ok' : 'arm.serial.lost')}
       graph={lane('serial_ok', (code) => t(code === 'true' ? 'arm.dash.ok' : 'arm.serial.lost'), boolCode('good', 'bad'))} />}
     {!compact && <GraphStat now={now} level={held(view.locked ? 'warn' : 'good')} label={t('arm.dash.lock')}
       value={view.locked ? (view.lockReason ?? t('arm.dash.locked')) : t('arm.dash.unlocked')}
@@ -89,7 +89,7 @@ export function ArmInfoPanel({ entityId }: { entityId: string }) {
   const dropped = num(v('buffer.dropped'));
   const age = num(v('state_age_s'));
   const linkText = links !== null && typeof links === 'object' && !Array.isArray(links)
-    ? Object.entries(links as Record<string, unknown>).filter(([, value]) => num(value) !== null).map(([key, value]) => `${key} ${value}`).join(' · ')
+    ? Object.entries(links as Record<string, unknown>).filter(([, value]) => num(value) !== null).map(([key, value]) => `${key} ${value}`).join(', ')
     : null;
   return <Panel title={t('gdash.device')}>
     <dl className="dash-rows">
@@ -97,11 +97,11 @@ export function ArmInfoPanel({ entityId }: { entityId: string }) {
       {str('arm_info.firmware') !== null && <Row k={t('df.12')} v={str('arm_info.firmware')} />}
       {str('arm_info.port') !== null && <Row k={t('arm.dash.port')} v={str('arm_info.port')} />}
       {linkText !== null && linkText !== '' && <Row k={t('arm.dash.links')} v={linkText} />}
-      {ranges !== null && <Row k={t('arm.dash.ranges')} v={Object.entries(ranges).map(([key, range]) => `${key} ${range?.[0]}~${range?.[1]}°`).join(' · ')} />}
+      {ranges !== null && <Row k={t('arm.dash.ranges')} v={Object.entries(ranges).map(([key, range]) => `${key} ${range?.[0]}~${range?.[1]}°`).join(', ')} />}
       {age !== null && <Row k={t('arm.dash.stateAge')} v={`${Math.round(age * 1000)} ms`} level={age > 1 ? 'warn' : undefined} />}
       {uptime !== null && <Row k={t('arm.dash.uptime')} v={`${Math.round(uptime)} s`} />}
       {failures !== null && <Row k={t('arm.dash.publishFailures')} v={String(failures)} level={failures > 0 ? 'warn' : undefined} />}
-      {(pending !== null || dropped !== null) && <Row k={t('arm.dash.buffer')} v={t('arm.dash.bufferValue', { pending: pending ?? '—', dropped: dropped ?? '—' })}
+      {(pending !== null || dropped !== null) && <Row k={t('arm.dash.buffer')} v={t('arm.dash.bufferValue', { pending: pending ?? '-', dropped: dropped ?? '-' })}
         level={(dropped ?? 0) > 0 ? 'warn' : undefined} />}
     </dl>
   </Panel>;

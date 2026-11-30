@@ -68,8 +68,8 @@ export function PrepFacts({ taskId }: { taskId: string }) {
       <h3>{t('dlog.1')}</h3>
       <dl>
         <div><dt>{t('dlog.state')}</dt><dd>{t(STEP_WORDS_KEY[map.step])}{map.reason !== null && `: ${map.reason}`}</dd></div>
-        <div><dt>{t('dlog.5')}</dt><dd>{map.url === null ? t('dlog.2') : <>{map.bundled ? t('dlog.3') : t('dlog.4')} · <code>{map.url}</code></>}</dd></div>
-        <div><dt>{t('dlog.6')}</dt><dd>({map.doorCm.x.toFixed(1)}, {map.doorCm.y.toFixed(1)}) cm · px ({map.doorPx.x}, {map.doorPx.y}) <small>{t('dlog.7')}</small></dd></div>
+        <div><dt>{t('dlog.5')}</dt><dd>{map.url === null ? t('dlog.2') : <>{map.bundled ? t('dlog.3') : t('dlog.4')}, <code>{map.url}</code></>}</dd></div>
+        <div><dt>{t('dlog.6')}</dt><dd>({map.doorCm.x.toFixed(1)}, {map.doorCm.y.toFixed(1)}) cm, px ({map.doorPx.x}, {map.doorPx.y})</dd></div>
         {map.atIso !== null && <div><dt>{t('dlog.8')}</dt><dd>{map.atIso.slice(11, 23)}</dd></div>}
       </dl>
     </section>;
@@ -91,7 +91,7 @@ export function PrepFacts({ taskId }: { taskId: string }) {
           ? t('dlog.11')
           : live === null
           ? t('dlog.12')
-          : <><b>{live.headingDeg.toFixed(1)}°</b> · x {live.x.toFixed(2)} m · y {live.y.toFixed(2)} m
+          : <><b>{live.headingDeg.toFixed(1)}°</b>, x {live.x.toFixed(2)} m, y {live.y.toFixed(2)} m
             <small> {t('dlog.liveMeta', { ago: ago(now, device?.positionAtMs ?? null), clock: device?.timestamp?.slice(11, 19) ?? t('dlog.13') })}</small></>}
         </dd>
       </div>
@@ -99,7 +99,7 @@ export function PrepFacts({ taskId }: { taskId: string }) {
         <dt>{t('dlog.14')}</dt>
         <dd>{caught === null
           ? <>{t(STEP_WORDS_KEY[prep.pose.step])}{prep.pose.reason !== null && `: ${prep.pose.reason}`}</>
-          : <><b>{caught.headingDeg.toFixed(1)}°</b> · x {caught.xM.toFixed(2)} m · y {caught.yM.toFixed(2)} m
+          : <><b>{caught.headingDeg.toFixed(1)}°</b>, x {caught.xM.toFixed(2)} m, y {caught.yM.toFixed(2)} m
             <small> {t('dlog.caughtMeta', { clock: caught.receivedAtIso.slice(11, 19) })}</small></>}
         </dd>
       </div>
@@ -107,8 +107,7 @@ export function PrepFacts({ taskId }: { taskId: string }) {
         <dt>{t('dlog.15')}</dt>
         <dd>{loc?.current_heading_map_deg === undefined
           ? t('dlog.16')
-          : <><b>{loc.current_heading_map_deg}°</b> {t('dlog.positionCm', { xy: loc.robot_position_cm?.map((n) => n.toFixed(1)).join(', ') ?? '' })}
-            <small> {t('dlog.17')}</small></>}
+          : <><b>{loc.current_heading_map_deg}°</b> {t('dlog.positionCm', { xy: loc.robot_position_cm?.map((n) => n.toFixed(1)).join(', ') ?? '' })}</>}
         </dd>
       </div>
     </dl>
@@ -145,22 +144,22 @@ export function SweepFacts() {
       <div>
         <dt>{t('dlog.19')}</dt>
         <dd>{start === null ? t('dlog.20')
-          : <><b>{start.toFixed(1)}°</b> <small>{startCapture !== undefined ? t('dlog.21') : t('dlog.14')}</small></>}</dd>
+          : <b>{start.toFixed(1)}°</b>}</dd>
       </div>
       <div className="prep-facts__live">
         <dt>{t('dlog.22')}</dt>
         <dd>{back === null
           ? (session.scanIssued ? t('dlog.23') : t('dlog.24'))
-          : <><b>{back.toFixed(1)}°</b> <small>{t('dlog.25')}</small></>}</dd>
+          : <b>{back.toFixed(1)}°</b>}</dd>
       </div>
       <div>
         <dt>{t('dlog.26')}</dt>
-        <dd>{drift === null ? t('dlog.27') : <><b>{drift >= 0 ? '+' : ''}{drift.toFixed(1)}°</b> <small>{t('dlog.28')}</small></>}</dd>
+        <dd>{drift === null ? t('dlog.27') : <b>{drift >= 0 ? '+' : ''}{drift.toFixed(1)}°</b>}</dd>
       </div>
-      {typeof resultYaw === 'number' && <div><dt>{t('dlog.29')}</dt><dd>{resultYaw.toFixed(1)}° <small>{t('dlog.30')}</small></dd></div>}
+      {typeof resultYaw === 'number' && <div><dt>{t('dlog.29')}</dt><dd>{resultYaw.toFixed(1)}°</dd></div>}
       {turns.length > 0 && <div>
         <dt>{t('dlog.31')}</dt>
-        <dd>{turns.map(([index, yaw]) => t('dlog.turnAt', { index, yaw: yaw.toFixed(1) })).join(' · ')}{back !== null && t('dlog.turnBack', { yaw: back.toFixed(1) })}</dd>
+        <dd>{turns.map(([index, yaw]) => t('dlog.turnAt', { index, yaw: yaw.toFixed(1) })).join(', ')}{back !== null && t('dlog.turnBack', { yaw: back.toFixed(1) })}</dd>
       </div>}
     </dl>
   </section>;
@@ -207,12 +206,12 @@ export function PathFacts() {
     </ol>}
     {distance !== null && <>
       <h4>{t('dlog.41')}</h4>
-      <p className="path-note"><code>{distance.formula}</code>{distance.substituted !== undefined && <> → {distance.substituted}</>}{distance.reason !== undefined && <> · <span className="detect-map__failed">{distance.reason}</span></>}</p>
+      <p className="path-note"><code>{distance.formula}</code>{distance.substituted !== undefined && <> → {distance.substituted}</>}{distance.reason !== undefined && <>, <span className="detect-map__failed">{distance.reason}</span></>}</p>
       <table className="path-table"><thead><tr><th>{t('dlog.42')}</th><th>{t('dlog.43')}</th><th>{t('dlog.44')}</th><th>{t('dlog.45')}</th><th>{t('dlog.46')}</th><th>{t('dlog.47')}</th></tr></thead>
         <tbody>{distance.per_frame.map((row) => <tr key={row.frame}>
           <td>{row.frame}</td><td>{row.rotation_deg}°</td>
           <td>{row.box_w_px}{row.width_clipped ? t('dlog.48') : ''}</td><td>{row.box_h_px}{row.height_clipped ? t('dlog.48') : ''}</td>
-          <td>{row.distance_from_width_cm ?? '—'}</td><td>{row.distance_from_height_cm ?? row.skipped_reason ?? '—'}</td>
+          <td>{row.distance_from_width_cm ?? '-'}</td><td>{row.distance_from_height_cm ?? row.skipped_reason ?? '-'}</td>
         </tr>)}</tbody>
       </table>
     </>}
@@ -226,9 +225,7 @@ export function PathFacts() {
       </ol>
     </>}
     {command !== null && <p className="path-note">
-      <Rich id="dlog.issuedCommand" vars={{ deg: command.turn.deg, m: command.move_forward.distance_m }} />
-      <small> {t('dlog.50')}</small>
-      {command.warning !== undefined && <> · <span className="detect-map__failed">{command.warning}</span></>}
+      <Rich id="dlog.issuedCommand" vars={{ deg: command.turn.deg, m: command.move_forward.distance_m }} />      {command.warning !== undefined && <>, <span className="detect-map__failed">{command.warning}</span></>}
     </p>}
   </section>;
 }
@@ -248,11 +245,11 @@ export function ApproachFacts() {
     {!plan.ok
       ? <p className="robot-log__empty">{plan.reason}</p>
       : <dl>
-        <div><dt>{t('dlog.52')}</dt><dd>{turnWords(plan.detectionTurnDeg)} <small>{t('dlog.53')}</small></dd></div>
+        <div><dt>{t('dlog.52')}</dt><dd>{turnWords(plan.detectionTurnDeg)}</dd></div>
         <div className="prep-facts__live"><dt>{t('dlog.54')}</dt><dd><b>{plan.steps.map((step) => step.action === 'turn'
           ? `turn ${step.parameters?.deg}°`
           : step.action === 'move_forward' ? `move_forward ${step.parameters?.distance_m} m` : t('dlog.arriveStop', { action: step.action })).join(' → ')}</b></dd></div>
-        <div><dt>{t('dlog.55')}</dt><dd>{t('dlog.plannedPath', { m: plan.plannedForwardM.toFixed(3) })}{Math.abs(plan.plannedForwardM - plan.issuedForwardM) > 0.0005 && t('dlog.testOnly', { m: plan.issuedForwardM.toFixed(3) })} {t('dlog.speed', { vx: plan.forwardVx })} <small>{t('dlog.56')}</small></dd></div>
+        <div><dt>{t('dlog.55')}</dt><dd>{t('dlog.plannedPath', { m: plan.plannedForwardM.toFixed(3) })}{Math.abs(plan.plannedForwardM - plan.issuedForwardM) > 0.0005 && t('dlog.testOnly', { m: plan.issuedForwardM.toFixed(3) })} {t('dlog.speed', { vx: plan.forwardVx })}</dd></div>
         {plan.notes.map((note) => <div key={note}><dt>{t('dlog.57')}</dt><dd>{note}</dd></div>)}
       </dl>}
   </section>;

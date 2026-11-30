@@ -353,12 +353,12 @@ export function uplinkWords(message: UplinkMessage): string {
   if (message.kind === 'result') {
     const values = Object.entries(message.result).map(([key, value]) => `${key}=${value}`).join(' ');
     const why = [message.code, message.message].filter((v) => v !== null && v !== '').join(' ');
-    return [message.status, values, why].filter((part) => part !== '').join(' · ');
+    return [message.status, values, why].filter((part) => part !== '').join(', ');
   }
   const detail = message.detail;
   if (detail === null) {
     // 임무 ACK 가 아니면 단계 보고다 — `sdk_starting` 이 여기로 온다.
-    return message.raw.trim() === '' ? message.state : `${message.state} · ${message.raw.trim()}`;
+    return message.raw.trim() === '' ? message.state : `${message.state}, ${message.raw.trim()}`;
   }
   if (detail.event === 'scan_hold' || detail.event === 'scan_release') {
     const rotation = holdRotationOf(detail);
@@ -370,7 +370,7 @@ export function uplinkWords(message: UplinkMessage): string {
       detail.by != null ? `by ${detail.by}` : '',
       detail.waited_s != null ? t('up.waited', { sec: detail.waited_s }) : '',
       detail.note !== 'ok' && detail.note !== '' ? detail.note : '',
-    ].filter((part) => part !== '').join(' · ');
+    ].filter((part) => part !== '').join(', ');
   }
   const parts = [
     `ack ${detail.ack}/${detail.of}`,
@@ -380,5 +380,5 @@ export function uplinkWords(message: UplinkMessage): string {
   // **모를 수 있는 값은 빈칸으로 둔다.** 0 으로 채우면 북쪽을 보고 있다는 거짓이 된다.
   if (detail.yaw_deg !== null) parts.push(`yaw ${detail.yaw_deg}`);
   if (detail.note !== '') parts.push(detail.note);
-  return parts.join(' · ');
+  return parts.join(', ');
 }

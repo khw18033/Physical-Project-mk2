@@ -250,7 +250,7 @@ export function SatMap({
       </svg>
       {hover && <div className="satmap-tip" style={{ left: Math.min(hover.x + 12, W - 190), top: Math.max(hover.y - 70, 4) }}>
         <b>{new Date(hover.p.t).toLocaleTimeString(undefined, { hour12: false })}</b>
-        <span>{t('map.tip', { alt: hover.p.alt == null ? '—' : hover.p.alt.toFixed(1), spd: hover.p.speed == null ? '—' : hover.p.speed.toFixed(2), fix: hover.p.fix ?? '—' })}</span>
+        <span>{t('map.tip', { alt: hover.p.alt == null ? '-' : hover.p.alt.toFixed(1), spd: hover.p.speed == null ? '-' : hover.p.speed.toFixed(2), fix: hover.p.fix ?? '-' })}</span>
         <small>{hover.p.lat.toFixed(7)}, {hover.p.lon.toFixed(7)}</small>
       </div>}
       {layer === 'satellite' && <small className="satmap-attr">{t('map.attrSat')}</small>}

@@ -27,7 +27,7 @@ import {
 } from '../physical/missionRunFeed.ts';
 import { anyFlightRunning, issueSeqStart, issueSeqStop, seqGate, seqLink, type SeqGate } from '../physical/seqMissionCommands.ts';
 import {
-  LANDS, missionFingerprint, missionKey, MOVE_KINDS, newStep, previewOf, SEQ_ABORTS, SEQ_DEFAULTS, SEQ_LIMITS, SEQ_SCRIPT, seqProblems,
+  LANDS, missionFingerprint, missionKey, newStep, previewOf, SEQ_ABORTS, SEQ_DEFAULTS, SEQ_LIMITS, SEQ_SCRIPT, seqProblems,
   STEP_KINDS, stepClass, withKind, type BodyPoint, type SeqMission, type SeqProblem, type SeqStep, type StepKind,
 } from '../physical/seqPlan.ts';
 import { NumberField } from './ManualControlTab.tsx';
@@ -61,7 +61,7 @@ const UNIT: Readonly<Record<ReturnType<typeof stepClass>, string>> = { move: 'm'
 /** `오른쪽 3m` · `시계 90°` · `대기 5s` (+ 속도 · 캡처). */
 function stepLabel(step: SeqStep): string {
   const cls = stepClass(step.kind);
-  const extra = [step.speedMps !== null ? `${step.speedMps}m/s` : '', step.capture ? t('seq.step.capShort') : ''].filter(Boolean).join(' · ');
+  const extra = [step.speedMps !== null ? `${step.speedMps}m/s` : '', step.capture ? t('seq.step.capShort') : ''].filter(Boolean).join(', ');
   return `${t(`seq.kind.${step.kind}`)} ${step.value}${UNIT[cls]}${extra ? ` (${extra})` : ''}`;
 }
 
@@ -154,12 +154,12 @@ function SeqPreview({ mission, plan, live, activeStep }: {
     {mission.land === 'home' && <line className="seq-map__path seq-map__path--home" x1={X(vertices.at(-1)!)} y1={Y(vertices.at(-1)!)} x2="0" y2="0" />}
     {/* 이륙 지점 — 처음 기수 */}
     <Arrow x={0} y={0} yaw={atL?.yaw ?? 0} size={9} className="seq-map__nose" />
-    <text x="0" y="20" className="seq-map__label">L{atL !== undefined ? ` · ${atL.ks.join('·')}` : ''}</text>
+    <text x="0" y="20" className="seq-map__label">L{atL !== undefined ? `, ${atL.ks.join('/')}` : ''}</text>
     {groups.filter((g) => g !== atL).map((g) => {
       const active = activeStep !== null && g.ks.includes(activeStep);
       return <g key={g.ks.join('-')} className={active ? 'seq-map__pt seq-map__pt--active' : 'seq-map__pt'}>
         <Arrow x={X(g)} y={Y(g)} yaw={g.yaw} size={7} className="seq-map__heading" />
-        <text x={X(g) + 10} y={Y(g) - 8} className="seq-map__num">{g.ks.join('·')}</text>
+        <text x={X(g) + 10} y={Y(g) - 8} className="seq-map__num">{g.ks.join('/')}</text>
       </g>;
     })}
     {/* 착륙점 */}
@@ -200,7 +200,7 @@ function StepRow({ step, k, count, disabled, onChange, onMove, onCopy, onDelete,
     <td className="seq-steps__num">{cls === 'move'
       ? <><OptionalNumberField value={step.speedMps} {...SEQ_LIMITS.speedMps} step={0.1} placeholder={t('seq.step.speedDefault')}
         onCommit={(value) => onChange({ ...step, speedMps: value })} /> m/s</>
-      : <span className="seq-steps__none">—</span>}</td>
+      : <span className="seq-steps__none">-</span>}</td>
     <td><input type="checkbox" checked={step.capture} disabled={disabled} aria-label={t('seq.col.capture')}
       onChange={(event) => onChange({ ...step, capture: event.target.checked })} /></td>
     <td className="seq-steps__tools">
@@ -236,10 +236,10 @@ function StepProgress({ process, progress, mission }: { process: MissionProcess;
       return <tr key={row.k} className={`seq-row--${state}${bad ? ' seq-row--warn' : ''}`}>
         <td className="seq-steps__k">{row.k}</td>
         <td>{row.label}{row.cap && <span className={capturing ? 'seq-cap seq-cap--on' : 'seq-cap'}>{capturing ? t('seq.progress.capOn') : 'CAP'}</span>}</td>
-        <td>{dry ? '—' : t(`seq.state.${state}`)}</td>
-        <td>{result?.posErrM != null ? `${result.posErrM} m` : '—'}</td>
-        <td>{result?.yawErrDeg != null ? `${result.yawErrDeg}°` : '—'}</td>
-        <td>{result?.durS != null ? `${result.durS} s` : '—'}</td>
+        <td>{dry ? '-' : t(`seq.state.${state}`)}</td>
+        <td>{result?.posErrM != null ? `${result.posErrM} m` : '-'}</td>
+        <td>{result?.yawErrDeg != null ? `${result.yawErrDeg}°` : '-'}</td>
+        <td>{result?.durS != null ? `${result.durS} s` : '-'}</td>
       </tr>;
     })}</tbody>
   </table>;
@@ -251,7 +251,7 @@ function PlanCheck({ plan, mission }: { plan: SeqPlanReport; mission: SeqMission
   const preview = previewOf(mission);
   const sameKey = plan.key === missionKey(mission);
   const matches = sameKey ? planMatches(preview.ends, plan) : [];
-  const ll = (p: { lat: number | null; lon: number | null } | null) => (p?.lat != null && p.lon != null ? `${p.lat.toFixed(7)}, ${p.lon.toFixed(7)}` : '—');
+  const ll = (p: { lat: number | null; lon: number | null } | null) => (p?.lat != null && p.lon != null ? `${p.lat.toFixed(7)}, ${p.lon.toFixed(7)}` : '-');
   return <>
     <dl className="flight-facts">
       <div><dt>{t('seq.plan.h0')}</dt><dd>{plan.h0 !== null ? `${plan.h0.toFixed(1)}°` : '?'}</dd></div>
@@ -259,7 +259,7 @@ function PlanCheck({ plan, mission }: { plan: SeqPlanReport; mission: SeqMission
       <div><dt>{t('seq.plan.est')}</dt><dd>{plan.estS !== null ? t('flight.route.minutes', { min: (plan.estS / 60).toFixed(1) }) : '?'}</dd></div>
       <div><dt>{t('seq.plan.timeout')}</dt><dd>{plan.timeoutS !== null ? t('flight.route.minutes', { min: (plan.timeoutS / 60).toFixed(1) }) : '?'}</dd></div>
       <div><dt>{t('seq.plan.maxR')}</dt><dd>{plan.maxR ?? '?'} m</dd></div>
-      <div><dt>{t('seq.plan.path')}</dt><dd>{plan.pathM ?? '?'} m · {t('seq.plan.items', { n: plan.nItems ?? '?' })}</dd></div>
+      <div><dt>{t('seq.plan.path')}</dt><dd>{plan.pathM ?? '?'} m, {t('seq.plan.items', { n: plan.nItems ?? '?' })}</dd></div>
     </dl>
     {!sameKey && <p className="manual-warn">{t('seq.plan.otherMission')}</p>}
     <table className="seq-progress">
@@ -268,15 +268,15 @@ function PlanCheck({ plan, mission }: { plan: SeqPlanReport; mission: SeqMission
         {plan.steps.map((step, index) => <tr key={step.k} className={matches[index] === false ? 'seq-row--warn' : ''}>
           <td className="seq-steps__k">{step.k}</td>
           <td>{step.label || step.text}</td>
-          <td>{step.to !== null ? t('seq.plan.fr', { fwd: fmtM(step.to.fwd), right: fmtM(step.to.right) }) : '—'}</td>
-          <td>{step.yaw !== null ? `${step.yaw.toFixed(1)}°` : '—'}</td>
+          <td>{step.to !== null ? t('seq.plan.fr', { fwd: fmtM(step.to.fwd), right: fmtM(step.to.right) }) : '-'}</td>
+          <td>{step.yaw !== null ? `${step.yaw.toFixed(1)}°` : '-'}</td>
           <td className="seq-mono">{ll(step.to)}</td>
-          {sameKey && <td>{matches[index] === null ? '—' : matches[index] ? '✔' : t('seq.plan.mismatch')}</td>}
+          {sameKey && <td>{matches[index] === null ? '-' : matches[index] ? '✔' : t('seq.plan.mismatch')}</td>}
         </tr>)}
         <tr>
           <td className="seq-steps__k">⬛</td><td>{t(`seq.land.${plan.land === 'home' ? 'home' : 'here'}`)}</td>
-          <td>{plan.landPt !== null ? t('seq.plan.fr', { fwd: fmtM(plan.landPt.fwd), right: fmtM(plan.landPt.right) }) : '—'}</td>
-          <td>—</td><td className="seq-mono">{ll(plan.landPt)}</td>{sameKey && <td />}
+          <td>{plan.landPt !== null ? t('seq.plan.fr', { fwd: fmtM(plan.landPt.fwd), right: fmtM(plan.landPt.right) }) : '-'}</td>
+          <td>-</td><td className="seq-mono">{ll(plan.landPt)}</td>{sameKey && <td />}
         </tr>
       </tbody>
     </table>
@@ -348,7 +348,6 @@ export function SeqMissionPanel({ deviceId }: { deviceId: string }) {
     <section className="manual-tab__head">
       <div>
         <b>{t('seq.head.title')}</b>
-        <small>{t('seq.head.why')}</small>
       </div>
       <div className="flight-support">
         {supportChip(actions, 'seq_mission_start')}
@@ -396,7 +395,6 @@ export function SeqMissionPanel({ deviceId }: { deviceId: string }) {
             {STEP_KINDS.map((kind) => <button key={kind} type="button" disabled={mission.steps.length >= SEQ_LIMITS.steps.max}
               onClick={(event) => { setSteps([...mission.steps, newStep(kind)]); event.currentTarget.blur(); }}>+ {t(`seq.kind.${kind}`)}</button>)}
           </div>
-          <p className="manual-note">{t('seq.edit.why', { moves: MOVE_KINDS.map((kind) => t(`seq.kind.${kind}`)).join(' · ') })}</p>
           <details className="flight-advanced">
             <summary>{t('flight.advanced.title')}</summary>
             <div className="manual-steps">
@@ -444,7 +442,7 @@ export function SeqMissionPanel({ deviceId }: { deviceId: string }) {
 
     <section className="manual-tab__section">
       <header><h3>{t('flight.run.title')}</h3></header>
-      <p className="flight-script"><span className="manual-support manual-support--yes">{SEQ_SCRIPT}</span> {t('seq.run.script')}</p>
+      <p className="flight-script"><span className="manual-support manual-support--yes">{SEQ_SCRIPT}</span></p>
       <div className="flight-actions">
         <button type="button" className="manual-switch" disabled={busy || startBlock !== null}
           onClick={(event) => { event.currentTarget.blur(); void send(true); }}>{t('flight.btn.dry')}</button>
@@ -494,13 +492,12 @@ export function SeqMissionPanel({ deviceId }: { deviceId: string }) {
             onFire={() => { void issueFlightEmergency(link, emergencyMode).then((outcome) => setNote(outcome.message)); }} />
         </span>
       </div>
-      <p className="manual-note">{t('seq.run.stopWhy')}</p>
       {note !== '' && <p className="manual-tab__last">{note}</p>}
     </section>
 
     <section className="manual-tab__section">
       <header><h3>{t('flight.progress.title')}</h3>
-        {run !== null && <small className="flight-run-id">{runSummary(run, progress)} · {run.script ?? SEQ_SCRIPT} · {run.runId}</small>}
+        {run !== null && <small className="flight-run-id">{runSummary(run, progress)}, {run.script ?? SEQ_SCRIPT}, {run.runId}</small>}
         {entry !== undefined && running && isFlightRunStale({ ...entry, emergency: null }) && <span className="manual-support manual-support--unknown">{t('flight.progress.stale', { sec: Math.round((Date.now() - entry.receivedAtMs) / 1000) })}</span>}
       </header>
       {run === null || progress === null
@@ -513,7 +510,7 @@ export function SeqMissionPanel({ deviceId }: { deviceId: string }) {
           {run.dryRun !== true && <StepProgress process={run} progress={progress} mission={mission} />}
           <dl className="flight-facts">
             {progress.live !== null && <div className="flight-facts__wide"><dt>{t('flight.progress.live')}</dt><dd>{progress.live}</dd></div>}
-            {run.missionKey !== null && <div className="flight-facts__wide"><dt>{t('seq.progress.key')}</dt><dd>{run.missionKey}{run.missionHash !== null ? ` · ${run.missionHash}` : ''}</dd></div>}
+            {run.missionKey !== null && <div className="flight-facts__wide"><dt>{t('seq.progress.key')}</dt><dd>{run.missionKey}{run.missionHash !== null ? `, ${run.missionHash}` : ''}</dd></div>}
             {run.argv.length > 0 && <div className="flight-facts__wide"><dt>{t('seq.progress.argv')}</dt><dd>{run.argv.join(' ')}</dd></div>}
             {run.rtk !== null && <div><dt>RTK</dt><dd>{run.rtk ? t('seq.progress.rtkOn') : t('seq.progress.rtkOff')}</dd></div>}
             {run.state === 'exited' && <div className={runOutcome(run) === 'ok' ? 'flight-facts--ok' : 'flight-facts--bad'}><dt>{t('seq.progress.exit')}</dt>

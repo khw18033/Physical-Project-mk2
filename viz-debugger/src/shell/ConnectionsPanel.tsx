@@ -224,7 +224,6 @@ export function ConnectionsPanel({ onClose, physical }: { onClose(): void; physi
   const renderBody = (target: ConnectionTarget) => <>
       {/* 설명이 없는 대상도 있다 (260913 지시 — 로봇·객체 탐지). 늘 쓰는 둘이라
           매번 읽을 문장이 아니다. 자리도 그만큼 줄어든다. */}
-      {target.whatKey !== undefined && <p>{t(target.whatKey)}</p>}
       {target.pendingKey !== undefined && <p className="conn-target__pending">{t(target.pendingKey)}</p>}
       {target.fields.map((field) => {
         const key = connectionKey(target.id, field.key);
@@ -366,12 +365,12 @@ export function ConnectionsPanel({ onClose, physical }: { onClose(): void; physi
     {CONNECTION_TARGETS.map((target) => target.id === 'detect' || target.hidden === true ? null : <section key={target.id} className={`conn-target${target.live ? '' : ' conn-target--pending'}`}>
       {/* 대상 이름·설명은 `shared/connections.ts` 가 **키로** 들고 있다 — 여기서 푼다.
           그 파일에서 t() 를 부르면 모듈 최상위 상수라 언어가 로드 시점에 굳는다 (260918). */}
-      <h3>{t(target.labelKey)}{target.live ? null : <em>{t('conn.pendingBadge')}</em>}</h3>
+      <h3 title={target.whatKey === undefined ? undefined : t(target.whatKey)}>{t(target.labelKey)}{target.live ? null : <em>{t('conn.pendingBadge')}</em>}</h3>
       {target.id === 'vision' && <DetectSourceSwitch />}
       {renderBody(target)}
       {/* 옛 탐지기 묶음은 탐지 방식이 「옛 탐지기」일 때만 그린다(261123 지시 — data_stream 이면 아예 안 보인다). */}
       {target.id === 'vision' && legacyDetect !== undefined && detectMode === 'legacy' && <div className="conn-sub">
-        <h4>{t('sd.legacyBlock')}</h4>
+        <h4 title={legacyDetect.whatKey === undefined ? undefined : t(legacyDetect.whatKey)}>{t('sd.legacyBlock')}</h4>
         {renderBody(legacyDetect)}
       </div>}
     </section>)}

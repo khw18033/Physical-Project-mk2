@@ -245,7 +245,7 @@ export function ApproachButton() {
     {busy
       ? <>{t('stop.busy')}</>
       : failure === null
-        ? <>{t('stop.approach')}{words !== null && <small> · {words}</small>}</>
+        ? <>{t('stop.approach')}{words !== null && <small>, {words}</small>}</>
         : <>{t('stop.sendFailed', { reason: failure })}</>}
   </button>;
 }

@@ -72,10 +72,10 @@ export function deriveDisplayStatus(layers: StateLayers | null): DisplayStatus {
 
 /** 3층을 사람이 읽는 한 줄로. 값이 없는 층은 목업처럼 '—'. */
 export function formatLayers(layers: StateLayers | null): string {
-  if (layers === null) return '— · — · —';
-  const dev = layers.device_status === null ? '—' : 'device ' + layers.device_status;
-  const avail = layers.availability ?? '—';
-  return dev + ' · ' + avail + ' · ' + layers.deployment;
+  if (layers === null) return '/:, -';
+  const dev = layers.device_status === null ? '-' : 'device ' + layers.device_status;
+  const avail = layers.availability ?? '-';
+  return dev + ', ' + avail + ', ' + layers.deployment;
 }
 
 /**

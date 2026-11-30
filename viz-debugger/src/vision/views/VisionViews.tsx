@@ -57,8 +57,8 @@ import { VisionToolStack } from './VisionToolStack.tsx';
 /** 접힌 카드가 새 한 장을 받는 주기 — 탐지 영상 노드와 같다. */
 export const VISION_STILL_MS = 2000;
 
-const sec = (value: number | null) => (value === null ? '—' : `${value.toFixed(1)}s`);
-const ms = (value: number | null) => (value === null ? '—' : `${Math.round(value)}ms`);
+const sec = (value: number | null) => (value === null ? '-' : `${value.toFixed(1)}s`);
+const ms = (value: number | null) => (value === null ? '-' : `${Math.round(value)}ms`);
 
 /** 포트 이름 — 서버가 밝힌 소스 이름, 아직 모르면 주소. */
 function sourceName(base: string, sources: Readonly<Record<string, VisionSourceState>>): string {
@@ -97,11 +97,11 @@ function SummaryLine({ summary, rate, framesNow }: { summary: VisionModelSummary
   if (summary === null) return <span className="vn-dim">{t('vis.noResultYet')}</span>;
   return <span className={modelStale(summary) ? 'vn-warn' : undefined}>
     {t('vis.summary', {
-      n: summary.n ?? '—',
-      det: summary.detections ?? '—',
+      n: summary.n ?? '-',
+      det: summary.detections ?? '-',
       lag: ms(summary.lagMs),
       infer: ms(summary.inferMs),
-      rate: rate === undefined ? '—' : rate.toFixed(1),
+      rate: rate === undefined ? '-' : rate.toFixed(1),
       age: sec(summary.ageS),
     })}
     {frameGap(framesNow, summary) === null ? '' : t('vis.behindFrames', { gap: frameGap(framesNow, summary) ?? 0 })}
@@ -140,9 +140,9 @@ function VisionCell({ base, model, summary, rate, zoom, lagMs, framesNow, gapFra
     <figcaption>
       <b>{model ?? t('vis.raw')}</b>
       {model === null
-        ? <small>{gapFrames !== null && framesNow !== null
-            ? t('vis.rawAheadFrames', { frames: framesNow, gap: gapFrames, lag: ms(lagMs) })
-            : lagMs === null ? t('vis.rawAhead') : t('vis.rawAheadBy', { lag: ms(lagMs) })}</small>
+        ? (gapFrames !== null && framesNow !== null
+            ? <small>{t('vis.rawAheadFrames', { frames: framesNow, gap: gapFrames, lag: ms(lagMs) })}</small>
+            : lagMs === null ? null : <small>{t('vis.rawAheadBy', { lag: ms(lagMs) })}</small>)
         : <small><SummaryLine summary={summary} rate={rate} framesNow={framesNow} /></small>}
     </figcaption>
     {!available
@@ -179,7 +179,7 @@ function SourcePicker({ nodeId, autoBase, autoWhy }: { nodeId: string; autoBase:
     <span>{t('vis.sourcePick')}</span>
     <select value={chosen ?? ''} onChange={(event) => setVisionNodeChoice(nodeId, { base: event.target.value === '' ? undefined : event.target.value })}>
       <option value="">{t('vis.sourceAuto', { name: autoBase === null ? t('vis.sourceNone') : sourceName(autoBase, sources), why: autoWhy })}</option>
-      {bases.map((base) => <option key={base} value={base}>{`${sourceName(base, sources)} · ${base}`}</option>)}
+      {bases.map((base) => <option key={base} value={base}>{`${sourceName(base, sources)}, ${base}`}</option>)}
       {missing && <option value={chosen}>{t('vis.sourceMissing', { url: chosen })}</option>}
     </select>
   </label>;
@@ -215,34 +215,32 @@ function ModelPicker({ nodeId, models }: { nodeId: string; models: readonly Visi
 }
 
 /** 확대 아래의 요약 표 — 모델마다 한 줄. 서버가 준 값 그대로다. */
-function SummaryTable({ state, base }: { state: VisionSourceState; base: string }) {
+function SummaryTable({ state }: { state: VisionSourceState }) {
   useLang();
   const health = state.health;
   if (health === null) return null;
   return <>
     <dl className="device-facts">
-      <div><dt>{t('vis.factSource')}</dt><dd>{health.source}{health.port === null ? '' : ` :${health.port}`}{health.host === null ? '' : ` · ${health.host}`}</dd></div>
-      <div><dt>{t('vis.factFrames')}</dt><dd>{t('vis.framesLine', { frames: health.frames ?? '—', states: health.states ?? '—' })}</dd></div>
+      <div><dt>{t('vis.factSource')}</dt><dd>{health.source}{health.port === null ? '' : ` :${health.port}`}{health.host === null ? '' : `, ${health.host}`}</dd></div>
+      <div><dt>{t('vis.factFrames')}</dt><dd>{t('vis.framesLine', { frames: health.frames ?? '-', states: health.states ?? '-' })}</dd></div>
       {health.video !== null && <div><dt>{t('vis.factVideo')}</dt><dd>{health.video}</dd></div>}
       {health.state !== null && <div><dt>{t('vis.factState')}</dt><dd>{health.state}</dd></div>}
       {health.visionError !== null && <div><dt>{t('vis.factVisionError')}</dt><dd className="vn-warn">{health.visionError}</dd></div>}
     </dl>
-    {(health.video !== null || health.state !== null) && <p className="vn-line vn-dim">{t('vis.upstreamNote', { base })}</p>}
     {health.models.length > 0 && <table className="obstacle-table">
       <thead><tr><th>{t('vis.colModel')}</th><th>{t('vis.colN')}</th><th>{t('vis.colGap')}</th><th>{t('vis.colDet')}</th><th>lag_ms</th><th>infer_ms</th><th>{t('vis.colRate')}</th><th>{t('vis.colAge')}</th><th>{t('vis.colResults')}</th></tr></thead>
       <tbody>{health.models.map((m) => <tr key={m.model} className={modelStale(m) ? 'is-near' : undefined}>
         <td><b>{m.model}</b>{m.run === null ? null : <small>{m.run}</small>}</td>
-        <td>{m.n ?? '—'}</td>
-        <td>{frameGap(health.frames, m) ?? '—'}</td>
-        <td>{m.detections ?? '—'}</td>
+        <td>{m.n ?? '-'}</td>
+        <td>{frameGap(health.frames, m) ?? '-'}</td>
+        <td>{m.detections ?? '-'}</td>
         <td>{ms(m.lagMs)}</td>
         <td>{ms(m.inferMs)}</td>
-        <td>{state.rate[m.model] === undefined ? '—' : state.rate[m.model].toFixed(1)}</td>
+        <td>{state.rate[m.model] === undefined ? '-' : state.rate[m.model].toFixed(1)}</td>
         <td>{sec(m.ageS)}</td>
-        <td>{m.results ?? '—'}</td>
+        <td>{m.results ?? '-'}</td>
       </tr>)}</tbody>
     </table>}
-    <p className="vn-line vn-dim">{t('vis.summaryOnly')}</p>
     <details className="obstacle-raw">
       <summary>{t('vis.rawHealth')}</summary>
       <pre>{JSON.stringify(health.raw, null, 2)}</pre>
@@ -362,10 +360,9 @@ export function VisionCam({ nodeId, taskDeviceId = null, zoom = false, lockSourc
               </div>}
           <p className="detect-cam__at">
             {sourceName(base, sources)}
-            {!zoom && <small className="ai-source__at"> · {t('vis.stillMeta', { sec: VISION_STILL_MS / 1000 })}</small>}
-            {zoom && <small className="ai-source__at"> · <code>{base}</code></small>}
+            {zoom && <small className="ai-source__at">, <code>{base}</code></small>}
           </p>
-          {zoom && !compact && state !== null && <SummaryTable state={state} base={base} />}
+          {zoom && !compact && state !== null && <SummaryTable state={state} />}
         </>}
   </div>;
 }
@@ -389,7 +386,7 @@ export function VisionCardLine({ entityId }: { entityId: string }) {
     <em className={`hw-dot ${live.length > 0 ? 'hw-dot--ok' : state?.error != null ? 'hw-dot--bad' : 'hw-dot--unknown'}`}
       title={binding.base}>{t('vis.cardSource', { name: sourceName(binding.base, sources) })}</em>
     {live.map((m) => <em key={m.model} className={`hw-dot ${modelStale(m) ? 'hw-dot--warn' : 'hw-dot--plain'}`}>
-      {t('vis.cardModel', { model: m.model, rate: state?.rate[m.model] === undefined ? '—' : state.rate[m.model].toFixed(1), lag: ms(m.lagMs) })}
+      {t('vis.cardModel', { model: m.model, rate: state?.rate[m.model] === undefined ? '-' : state.rate[m.model].toFixed(1), lag: ms(m.lagMs) })}
     </em>)}
     {live.length === 0 && <em className="hw-dot hw-dot--plain">{state?.error != null ? t('vis.cardFailed') : t('vis.cardNoResult')}</em>}
     {first !== null && <Still base={binding.base} model={first.model} className="hw-vision__thumb" />}
@@ -398,12 +395,13 @@ export function VisionCardLine({ entityId }: { entityId: string }) {
 
 /** 묶음이 어떻게 정해졌는가 — 한 줄. */
 /** 고정 카메라(261002)는 브로커가 아니라 이미지 주소로 맞춘다 — 같은 갈래라도 「브로커 주소」라고 적지 않는다. */
-function bindingWhy(binding: VisionBinding, host: string | null, sources: Readonly<Record<string, VisionSourceState>>, camera = false): string {
+/** 묶인 경우(고름 · 자동 맞춤)는 적지 않는다 — 못 묶은 까닭만 한 줄. */
+function bindingWhy(binding: VisionBinding, host: string | null, sources: Readonly<Record<string, VisionSourceState>>, camera = false): string | null {
   switch (binding.how) {
-    case 'chosen': return t('vis.bindChosen');
-    case 'unbound': return t('vis.bindUnbound');
-    case 'same': return t('vis.bindSame', { name: sourceName(binding.base ?? '', sources), base: binding.base ?? '' });
-    case 'matched': return t(camera ? 'vis.bindMatchedCamera' : 'vis.bindMatched', { host: host ?? '', name: sourceName(binding.base ?? '', sources) });
+    case 'chosen':
+    case 'unbound':
+    case 'same':
+    case 'matched': return null;
     case 'ambiguous': return t(camera ? 'vis.bindAmbiguousCamera' : 'vis.bindAmbiguous', { host: host ?? '', list: binding.candidates.map((b) => sourceName(b, sources)).join(', ') });
     default: return host === null ? t(camera ? 'vis.bindNoHostCamera' : 'vis.bindNoHost') : t(camera ? 'vis.bindNoMatchCamera' : 'vis.bindNoMatch', { host });
   }
@@ -420,12 +418,13 @@ export function VisionDeviceSection({ entityId, compact = false }: { entityId: s
   const binding = useVisionBinding(entityId);
   const sources = useVisionSources();
   const host = deviceBrokerHost(entityId);
+  const why = bindingWhy(binding, host, sources, isFixedCamera(entityId));
   return <section className="media-section vision-section">
     <header className="media-section__head">
       <h3>{t('vis.sectionTitle')}</h3>
       <VisionBindPicker entityId={entityId} />
     </header>
-    <p className="vn-line vn-dim">{bindingWhy(binding, host, sources, isFixedCamera(entityId))}</p>
+    {why !== null && <p className="vn-line vn-dim">{why}</p>}
     {binding.base !== null && <VisionCam nodeId={`hw:${entityId}`} taskDeviceId={entityId} zoom lockSource compact={compact} />}
   </section>;
 }
@@ -446,7 +445,7 @@ function VisionBindPicker({ entityId }: { entityId: string }) {
         const health = sources[base]?.health ?? null;
         const models = (health?.models ?? []).filter(modelLive).map((m) => m.model);
         return <option key={base} value={base}>
-          {`${sourceName(base, sources)} · ${base}${health === null ? '' : ` · ${health.upstreamHosts.join(', ') || '—'}`}${models.length === 0 ? '' : ` · ${models.join(', ')}`}`}
+          {`${sourceName(base, sources)}, ${base}${health === null ? '' : `, ${health.upstreamHosts.join(', ') || '-'}`}${models.length === 0 ? '' : `, ${models.join(', ')}`}`}
         </option>;
       })}
       {missing && <option value={chosen}>{t('vis.sourceMissing', { url: chosen })}</option>}
@@ -465,9 +464,10 @@ export function VisionDeviceControls({ entityId }: { entityId: string }) {
   const sources = useVisionSources();
   const host = deviceBrokerHost(entityId);
   const models = binding.base === null ? [] : (sources[binding.base]?.health?.models ?? []);
+  const why = bindingWhy(binding, host, sources, isFixedCamera(entityId));
   return <div className="vision-controls">
     <VisionBindPicker entityId={entityId} />
-    <small className="vn-dim">{bindingWhy(binding, host, sources, isFixedCamera(entityId))}</small>
+    {why !== null && <small className="vn-dim">{why}</small>}
     {binding.base !== null && <ModelPicker nodeId={`hw:${entityId}`} models={models} />}
   </div>;
 }

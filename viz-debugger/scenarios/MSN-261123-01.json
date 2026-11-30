@@ -121,7 +121,7 @@
       "actionItems": [
         {
           "id": "AI-1123-01-01-A3-1",
-          "label": "45° 회전 · 각도 표시",
+          "label": "45° 회전, 각도 표시",
           "params": {
             "deg": 45,
             "times": 8
@@ -142,7 +142,7 @@
               {
                 "atSec": 7,
                 "kind": "result",
-                "text": "SUCCEEDED · 45°",
+                "text": "SUCCEEDED, 45°",
                 "outcome": "done"
               }
             ]
@@ -315,7 +315,7 @@
               {
                 "atSec": 32,
                 "kind": "result",
-                "text": "SUCCEEDED · yaw_deg=45",
+                "text": "SUCCEEDED, yaw_deg=45",
                 "outcome": "done"
               }
             ]
@@ -345,12 +345,12 @@
               {
                 "atSec": 35,
                 "kind": "status",
-                "text": "MOVING · travelled_m=0.6"
+                "text": "MOVING, travelled_m=0.6"
               },
               {
                 "atSec": 38,
                 "kind": "result",
-                "text": "SUCCEEDED · travelled_m=1",
+                "text": "SUCCEEDED, travelled_m=1",
                 "outcome": "done"
               }
             ]

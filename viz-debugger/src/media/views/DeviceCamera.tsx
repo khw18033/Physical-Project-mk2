@@ -504,7 +504,7 @@ export function DeviceCamera({ nodeId, taskDeviceId, zoom = false, useDirectSour
   }
 
   return <div className={`device-cam${zoom ? ' device-cam--zoom' : ''}`}>
-    {!zoom && <p className="vn-line"><b>{deviceId ?? '—'}</b>{cameraKey === null ? null : <small> · {position}</small>}</p>}
+    {!zoom && <p className="vn-line"><b>{deviceId ?? '-'}</b>{cameraKey === null ? null : <small>, {position}</small>}</p>}
     {picker}
     {body}
   </div>;

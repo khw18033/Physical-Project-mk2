@@ -39,7 +39,7 @@ function FillRow({ view, slot, value, problem }: { view: MissionView; slot: Fill
   const range = fillRange(slot.param);
   return <li className="grun-fill">
     <label>
-      <span>{taskLabel(view, slot.taskId)} · <code>{slot.action}</code> · {t(slot.param === 'deg' ? 'grun.fillTurn' : 'grun.fillForward')}</span>
+      <span>{taskLabel(view, slot.taskId)}, <code>{slot.action}</code>, {t(slot.param === 'deg' ? 'grun.fillTurn' : 'grun.fillForward')}</span>
       <input
         type="number"
         step={slot.param === 'deg' ? 1 : 0.05}
@@ -72,7 +72,7 @@ export function GeneratedRunProposal({ view }: { view: MissionView }) {
       <h4>{t('grun.rejected')}</h4>
       <ul className="grun-rejected">
         {plan.rejected.map((rejection, index) => <li key={`${rejection.taskId}-${rejection.itemId ?? index}`}>
-          {taskLabel(view, rejection.taskId)}{rejection.action !== '' && <> · <code>{rejection.action}</code></>} · {t(`grun.reason.${rejection.reason}`, { target: rejection.target ?? '' })}
+          {taskLabel(view, rejection.taskId)}{rejection.action !== '' && <>, <code>{rejection.action}</code></>}, {t(`grun.reason.${rejection.reason}`, { target: rejection.target ?? '' })}
         </li>)}
       </ul>
     </>}
@@ -83,7 +83,6 @@ export function GeneratedRunProposal({ view }: { view: MissionView }) {
       </ul>
       {problems.size > 0 && <p className="grun-problem">{t('grun.fillMissing')}</p>}
     </>}
-    {plan.runnable && <p className="grun-note">{t('grun.approveRunNote')}</p>}
   </div>;
 }
 

@@ -168,7 +168,7 @@ export function toAuditEntry(raw: unknown): AuditEntry {
   }
   const sttEngine = str(pick(record, FIELD_CANDIDATES.sttEngine));
   const sttModel = str(pick(record, FIELD_CANDIDATES.sttModel));
-  if (sttEngine !== null) rows.push({ label: t('af.21'), value: sttModel === null ? sttEngine : sttEngine + ' · ' + sttModel });
+  if (sttEngine !== null) rows.push({ label: t('af.21'), value: sttModel === null ? sttEngine : sttEngine + ', ' + sttModel });
   const audioRef = str(pick(record, FIELD_CANDIDATES.audioRef));
   if (audioRef !== null) rows.push({ label: t('af.22'), value: audioRef });
   if (llmModel !== null) rows.push({ label: 'LLM', value: llmModel });

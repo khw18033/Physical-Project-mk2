@@ -44,7 +44,7 @@ export function pickMissionRobot(action: string): MissionRobotPick {
   if (chosen.length > 0) {
     const hits = robots.filter((id) => chosen.includes(id));
     if (hits.length === 1) return { ok: true, deviceId: hits[0], how: 'assigned' };
-    if (hits.length > 1) return { ok: false, how: 'manyAssigned', reason: t('mr.manyAssigned', { list: hits.join(' · ') }) };
+    if (hits.length > 1) return { ok: false, how: 'manyAssigned', reason: t('mr.manyAssigned', { list: hits.join(', ') }) };
     // 끌어 놓은 것 가운데 로봇으로 아는 것이 있는데 지금 받을 수 없다 — 다른 로봇으로 물러서지 않는다.
     const away = deviceCandidates().find((c) => chosen.includes(c.deviceId) && c.kind !== 'sensor'
       && (c.actions !== null ? c.actions.includes(action) : c.kind === 'robot'));
@@ -53,7 +53,7 @@ export function pickMissionRobot(action: string): MissionRobotPick {
   }
   if (robots.length === 1) return { ok: true, deviceId: robots[0], how: 'only' };
   if (robots.length === 0) return { ok: false, how: 'none', reason: t('mr.none') };
-  return { ok: false, how: 'many', reason: t('mr.many', { list: robots.join(' · ') }) };
+  return { ok: false, how: 'many', reason: t('mr.many', { list: robots.join(', ') }) };
 }
 
 /**

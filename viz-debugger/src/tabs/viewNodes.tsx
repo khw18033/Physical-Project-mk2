@@ -114,7 +114,7 @@ function DeviceRiskBody({ scope }: { scope: ViewScope }) {
     // 전역 — 구역 넷의 집계가 「이상함을 알아챌 수 있는 값」이다.
     return <>
       <p className="vn-line">{t('vn.deviceTally', { ok: zone.counts.normal, bad: zone.counts.fault, unknown: zone.counts.unknown, pending: zone.counts.not_deployed })}</p>
-      <p className="vn-line">{t('vn.zoneCount', { n: zone.total })} · {riskLine}</p>
+      <p className="vn-line">{t('vn.zoneCount', { n: zone.total })}, {riskLine}</p>
     </>;
   }
   if (record === null) {
@@ -151,10 +151,10 @@ function ControlBody({ scope }: { scope: ViewScope }) {
   // 않게 둔다 — 카드 한 장 때문에 캔버스 전체가 멎으면 안 된다.
   const stage = last.stages.length === 0 ? null : last.stages[last.stages.length - 1];
   return <>
-    <p className="vn-line">{t('vn.commandCountPrefix')} <b>{mine.length}</b>{t('vn.commandCountSuffix')} · <b className={`vn-cmd vn-cmd--${last.display}`}>{t(COMMAND_DISPLAY_LABEL_KEY[last.display])}</b></p>
+    <p className="vn-line">{t('vn.commandCountPrefix')} <b>{mine.length}</b>{t('vn.commandCountSuffix')}, <b className={`vn-cmd vn-cmd--${last.display}`}>{t(COMMAND_DISPLAY_LABEL_KEY[last.display])}</b></p>
     {/* 4단계 중 어디인지가 이 카드의 핵심이다 — 「발행했는데 ACK 가 안 왔다」가 여기서 보인다. */}
     <p className="vn-line vn-mono">{stage === null ? t('vn.noStageHistory') : t(COMMAND_STAGE_LABEL_KEY[stage.stage]) ?? stage.stage}</p>
-    <p className="vn-line vn-dim">{last.actionLabel}{last.progressPct === null ? '' : ` · ${last.progressPct}%`}</p>
+    <p className="vn-line vn-dim">{last.actionLabel}{last.progressPct === null ? '' : `, ${last.progressPct}%`}</p>
   </>;
 }
 
@@ -188,7 +188,7 @@ function MetricsBody({ scope }: { scope: ViewScope }) {
   if (series === null) return <p className="vn-line vn-dim">{loading ? t('vn.querying') : t('vn.noValueYet')}</p>;
   const { last } = seriesExtent(series.points);
   return <>
-    <p className="vn-line">{t(metric.labelKey)} <b>{last === null ? '—' : last.toFixed(1)}</b> {metric.unit}</p>
+    <p className="vn-line">{t(metric.labelKey)} <b>{last === null ? '-' : last.toFixed(1)}</b> {metric.unit}</p>
     <Sparkline points={series.points} />
     {/* **이 화면이 존재하는 이유** — 지금 보는 값이 요약인지 원본인지가 보여야 한다 (VZ-C-03). */}
     <p className="vn-line vn-mono" title={series.badge.title}>{series.badge.short}</p>
@@ -251,7 +251,7 @@ function VideoStill() {
     <canvas ref={canvasRef} className="vn-still" width={164} height={34} />
     {snap === null
       ? <p className="vn-line vn-dim">{t('vn.waitingFrame')}</p>
-      : <p className="vn-line">#{snap.frameSeq} · {snap.fps}fps · {t('vn.detectPrefix')} <b>{snap.detections}</b>{t('vn.detectSuffix')} · {snap.referenceMissing ? <b className="vn-warn">{t('vn.refMissing')}</b> : t('vn.refPresent')}</p>}
+      : <p className="vn-line">#{snap.frameSeq}, {snap.fps}fps, {t('vn.detectPrefix')} <b>{snap.detections}</b>{t('vn.detectSuffix')}, {snap.referenceMissing ? <b className="vn-warn">{t('vn.refMissing')}</b> : t('vn.refPresent')}</p>}
     {/* 정지 프레임이라는 사실과, 다시 받는 길을 함께 적는다. 재생은 확대에서만 돈다. */}
     <p className="vn-line vn-dim">{t('vn.stillFrame')} <button type="button" className="vn-refresh" onPointerDown={(event) => event.stopPropagation()} onClick={() => setNonce((value) => value + 1)}>{t('vn.fetchAgain')}</button></p>
   </>;

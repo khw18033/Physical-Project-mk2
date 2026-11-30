@@ -125,7 +125,7 @@ export class ScriptEngine {
   }
 
   describe(): string {
-    return '대본 ' + this.library.length + '편 (registry ' + SCRIPT_IDS.length + ' + legacy 1) · ' + SPEED + '배속';
+    return '대본 ' + this.library.length + '편 (registry ' + SCRIPT_IDS.length + ' + legacy 1), ' + SPEED + '배속';
   }
 
   /** 이 엔진이 접수하는 액션인가. server.ts 의 명령 분기가 묻는다. */
@@ -231,11 +231,11 @@ export class ScriptEngine {
 
     const detail = say('scr.matched', {
       id: entry.missionId, title: seed.title,
-      keywords: outcome.keywords.join(' · '), plan: plan.plan_id,
+      keywords: outcome.keywords.join(', '), plan: plan.plan_id,
     });
     this.emitResult(req, commandId, { status: 'completed', reason_code: null, detail });
     commands.recordExternal(req, commandId, 'completed', detail);
-    log('발화 매칭 — 「' + text + '」 → ' + entry.missionId + ' [' + outcome.keywords.join(', ') + ']');
+    log('발화 매칭: 「' + text + '」 → ' + entry.missionId + ' [' + outcome.keywords.join(', ') + ']');
     return { clientRequestId: req.client_request_id, commandId, accepted: true, reasonCode: null, message: detail };
   }
 
@@ -281,7 +281,7 @@ export class ScriptEngine {
   private reject(req: CommandRequest, commandId: string, reasonCode: string, detail: Text): SubmitOutcome {
     this.emitResult(req, commandId, { status: 'rejected', reason_code: reasonCode, detail });
     this.deps.commands.recordExternal(req, commandId, 'rejected', detail);
-    this.deps.log('발화 거부 — ' + detail);
+    this.deps.log('발화 거부: ' + detail);
     return { clientRequestId: req.client_request_id, commandId, accepted: false, reasonCode, message: detail };
   }
 
@@ -394,7 +394,7 @@ export class ScriptEngine {
           const outcome = commands.submit(req);
           log(
             '대본 명령 [' + String(c.atSec) + 's] ' + c.entity + '/' + c.action + ' → ' +
-              (outcome.accepted ? '접수 (' + outcome.commandId + ')' : '거부 — ' + outcome.message),
+              (outcome.accepted ? '접수 (' + outcome.commandId + ')' : '거부: ' + outcome.message),
           );
         });
       }
@@ -481,13 +481,13 @@ export class ScriptEngine {
       //    「대본 닫기」까지 마지막 구동 값에 얼려 둔다 — 8/31 점검에서 잡힌 결함.
       // 탭⑤의 시야 상태도 「대본 닫기」까지 유지한다(끝났다고 합성 대상이 돌아오면 안 된다).
       this.releaseDevices(entry?.script ?? null, { robots: false });
-      log('대본 재생 끝 — ' + info.mission_id + ' (' + String(durationSec) + 's × ' + SPEED + '배속) · 로봇은 마지막 위치 유지');
+      log('대본 재생 끝: ' + info.mission_id + ' (' + String(durationSec) + 's × ' + SPEED + '배속), 로봇은 마지막 위치 유지');
     });
 
     log(
-      '대본 재생 시작 — ' + info.mission_id + ' · 사건 ' + events.length + '건 · 세계 채널 ' +
-        (entry?.script?.worldTimeline?.length ?? 0) + '건 · 명령 ' + (entry?.script?.commands?.length ?? 0) +
-        '건 · ' + SPEED + '배속',
+      '대본 재생 시작: ' + info.mission_id + ', 사건 ' + events.length + '건, 세계 채널 ' +
+        (entry?.script?.worldTimeline?.length ?? 0) + '건, 명령 ' + (entry?.script?.commands?.length ?? 0) +
+        '건, ' + SPEED + '배속',
     );
   }
 
@@ -508,7 +508,7 @@ export class ScriptEngine {
       const physical = typeof state.physical_state === 'string' ? state.physical_state : null;
       if (pct !== null && physical !== null) {
         const ok = commands.primeState(entityId, pct, physical);
-        log('대본 초기 조건 — ' + entityId + ' ' + physical + ' ' + pct + '%' + (ok ? '' : ' (수행 중이라 거부)'));
+        log('대본 초기 조건: ' + entityId + ' ' + physical + ' ' + pct + '%' + (ok ? '' : ' (수행 중이라 거부)'));
       }
     }
   }
@@ -583,7 +583,7 @@ export class ScriptEngine {
     const entry = this.library.find((e) => e.missionId === playback.missionId) ?? null;
     this.releaseDevices(entry?.script ?? null);
     this.playback = null;
-    this.deps.log('대본 재생 중지 — ' + playback.missionId + ' (' + reason + ')');
+    this.deps.log('대본 재생 중지: ' + playback.missionId + ' (' + reason + ')');
   }
 }
 

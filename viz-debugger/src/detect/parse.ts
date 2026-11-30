@@ -140,13 +140,13 @@ export function reasonOf(
    * 문이 두 방향에서 잡히는 것은 측정값이다(시료의 270·315). 그때 「문 없음」이라고
    * 적는 것도 거짓이다 — 문은 거기 있었고 우리가 다른 쪽을 골랐을 뿐이다.
    */
-  if (!chosen) return t('dps.candidateNotChosen') + (score === null ? '' : ` · ${score}`);
+  if (!chosen) return t('dps.candidateNotChosen') + (score === null ? '' : `, ${score}`);
 
   if (evidence === null) return t('dps.3');
   const gates = Object.entries(evidence.mandatory_gates ?? {});
   const passed = gates.filter(([, gate]) => gate.passed).map(([name, gate]) => gateWords(name, gate));
   if (passed.length === 0) return t('dps.doorFound', { score: score ?? '' });
-  return t('dps.gatesPassed', { gates: passed.join(' · '), score: score ?? '' });
+  return t('dps.gatesPassed', { gates: passed.join(', '), score: score ?? '' });
 }
 
 export type ReasonOptions = {
@@ -179,13 +179,13 @@ function boxReasonOf(evidence: DetectFrameEvidence | null, found: boolean, chose
     return t('dps.box.none');
   }
   const score = evidence === null ? null : `${t(scoreLabelKey('box'))} ${evidence.final_score.toFixed(2)}`;
-  if (!chosen) return t('dps.box.candidateNotChosen') + (score === null ? '' : ` · ${score}`);
+  if (!chosen) return t('dps.box.candidateNotChosen') + (score === null ? '' : `, ${score}`);
   if (evidence === null) return t('dps.box.noRationale');
   const { verdict, conditions } = splitGates(evidence.mandatory_gates);
   const passed = verdict.filter(([, gate]) => gate.passed).map(([name, gate]) => gateWords(name, gate));
   const failed = [...verdict, ...conditions].filter(([, gate]) => !gate.passed).map(([name, gate]) => `✕ ${gateWords(name, gate)}`);
-  if (passed.length === 0) return [t('dps.box.found', { score: score ?? '' }), ...failed].join(' · ');
-  return t('dps.box.gatesPassed', { gates: passed.join(' · '), failed: failed.map((words) => ` · ${words}`).join(''), score: score ?? '' });
+  if (passed.length === 0) return [t('dps.box.found', { score: score ?? '' }), ...failed].join(', ');
+  return t('dps.box.gatesPassed', { gates: passed.join(', '), failed: failed.map((words) => `, ${words}`).join(''), score: score ?? '' });
 }
 
 /**

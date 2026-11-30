@@ -85,7 +85,7 @@ export function RtkCard() {
     {devices.map((g) => <li key={g.entityId} className={g.stale ? 'is-stale' : ''}>
       <b>{g.entityId}</b>
       <RtkBadge level={g.level} />
-      <span>{t('rtk.sats', { n: g.satellites ?? '—' })}</span>
+      <span>{t('rtk.sats', { n: g.satellites ?? '-' })}</span>
       {g.ephM !== null && <span>eph {g.ephM.toFixed(2)}</span>}
       {g.stale && <em>{t('rtk.stale')}</em>}
       <RtcmLine report={rtcm[g.entityId]} />
@@ -102,7 +102,6 @@ export function RtkZoom({ deviceId }: { deviceId?: string } = {}) {
   const relayOnly = Object.values(rtcm).filter((r) => (deviceId === undefined || r.deviceId === deviceId)
     && !devices.some((g) => g.entityId === r.deviceId));
   return <div className="sar-zoom">
-    <p className="sar-lead">{t('rtk.lead')}</p>
     {devices.length === 0 && <p className="sar-empty">{t('rtk.noDevice')}</p>}
     {devices.map((g) => <section key={g.entityId} className="sar-section">
       <header className="sar-section__head">
@@ -111,11 +110,11 @@ export function RtkZoom({ deviceId }: { deviceId?: string } = {}) {
         {g.stale && <em className="sar-warn">{t('rtk.stale')}</em>}
       </header>
       <dl className="device-facts">
-        <div><dt>{t('rtk.fixRaw')}</dt><dd>{g.fix ?? '—'}{g.fixType === null ? '' : ` (fix_type ${g.fixType})`}</dd></div>
-        <div><dt>{t('dt.satellites')}</dt><dd>{g.satellites ?? '—'}</dd></div>
-        <div><dt>{t('dt.eph')}</dt><dd>{g.ephM === null ? '—' : g.ephM.toFixed(2)}</dd></div>
-        <div><dt>{t('dt.lat')}</dt><dd>{g.lat === null ? '—' : g.lat.toFixed(7)}</dd></div>
-        <div><dt>{t('dt.lon')}</dt><dd>{g.lon === null ? '—' : g.lon.toFixed(7)}</dd></div>
+        <div><dt>{t('rtk.fixRaw')}</dt><dd>{g.fix ?? '-'}{g.fixType === null ? '' : ` (fix_type ${g.fixType})`}</dd></div>
+        <div><dt>{t('dt.satellites')}</dt><dd>{g.satellites ?? '-'}</dd></div>
+        <div><dt>{t('dt.eph')}</dt><dd>{g.ephM === null ? '-' : g.ephM.toFixed(2)}</dd></div>
+        <div><dt>{t('dt.lat')}</dt><dd>{g.lat === null ? '-' : g.lat.toFixed(7)}</dd></div>
+        <div><dt>{t('dt.lon')}</dt><dd>{g.lon === null ? '-' : g.lon.toFixed(7)}</dd></div>
         {g.ageS !== null && <div><dt>{t('rtk.age')}</dt><dd>{t('dt.ageSuffix', { sec: g.ageS.toFixed(1) })}</dd></div>}
         <div><dt>{t('rtcm.title')}</dt><dd><RtcmLine report={rtcm[g.entityId]} /></dd></div>
         <div><dt>{t('rtk.sarReady')}</dt>
@@ -136,7 +135,6 @@ export function RtkZoom({ deviceId }: { deviceId?: string } = {}) {
           <RtkBadge level={level} /> <span>{t(`rtk.legend.${level}`)}</span>
         </li>)}
       </ul>
-      <p className="sar-hint">{t('rtk.rtcmHint')}</p>
     </section>
   </div>;
 }
@@ -146,11 +144,11 @@ function RtcmDetail({ report }: { report: RtcmReport | undefined }) {
   if (report === undefined) return <p className="sar-hint">{t('rtcm.noRelay')}</p>;
   const base = report.base;
   return <dl className="device-facts">
-    <div><dt>{t('rtcm.rate')}</dt><dd>{report.framesPerS?.toFixed(2) ?? '—'} /s · {report.rateBps?.toFixed(0) ?? '—'} B/s</dd></div>
-    <div><dt>{t('rtcm.types')}</dt><dd>{report.types.join(', ') || '—'}</dd></div>
+    <div><dt>{t('rtcm.rate')}</dt><dd>{report.framesPerS?.toFixed(2) ?? '-'} /s, {report.rateBps?.toFixed(0) ?? '-'} B/s</dd></div>
+    <div><dt>{t('rtcm.types')}</dt><dd>{report.types.join(', ') || '-'}</dd></div>
     <div><dt>{t('rtcm.base')}</dt><dd>{base === null ? t('rtcm.baseUnknown')
-      : `#${base.stationId ?? '?'} · ${base.lat?.toFixed(7) ?? '—'}, ${base.lon?.toFixed(7) ?? '—'} · ${base.altM?.toFixed(2) ?? '—'} m`}</dd></div>
-    <div><dt>{t('rtcm.sender')}</dt><dd>{report.sender ?? '—'}</dd></div>
-    <div><dt>{t('rtcm.injected')}</dt><dd>{report.injectedMessages ?? '—'}{report.badCrc ? ` · CRC ${report.badCrc}` : ''}</dd></div>
+      : `#${base.stationId ?? '?'}, ${base.lat?.toFixed(7) ?? '-'}, ${base.lon?.toFixed(7) ?? '-'}, ${base.altM?.toFixed(2) ?? '-'} m`}</dd></div>
+    <div><dt>{t('rtcm.sender')}</dt><dd>{report.sender ?? '-'}</dd></div>
+    <div><dt>{t('rtcm.injected')}</dt><dd>{report.injectedMessages ?? '-'}{report.badCrc ? `, CRC ${report.badCrc}` : ''}</dd></div>
   </dl>;
 }

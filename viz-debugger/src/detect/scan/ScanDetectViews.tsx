@@ -57,10 +57,10 @@ function angleImage(run: ScanRunState, angle: ScanAngle): { url: string | null; 
   if (frame.found) {
     // 한 각도에서만 보인 검출은 흐리게 · 「1각도」 (261124 · 요청 B). 같이 보인 각도가 있으면 그 목록을 붙인다.
     if (frame.isolated === true) {
-      return { url: scanImageUrl(run, angle.deg, 'overlay'), tone: 'found scan-angle--isolated', label: `${t('sd.angle.found', { score: frame.score ?? '–' })} · ${t('sd.angle.isolated')}` };
+      return { url: scanImageUrl(run, angle.deg, 'overlay'), tone: 'found scan-angle--isolated', label: `${t('sd.angle.found', { score: frame.score ?? '–' })}, ${t('sd.angle.isolated')}` };
     }
     const seen = frame.seen_at.filter((deg) => deg !== angle.deg);
-    const also = seen.length > 0 ? ` · ${t('sd.angle.seenAt', { degs: seen.map((deg) => `${deg}°`).join(' ') })}` : '';
+    const also = seen.length > 0 ? `, ${t('sd.angle.seenAt', { degs: seen.map((deg) => `${deg}°`).join(' ') })}` : '';
     return { url: scanImageUrl(run, angle.deg, 'overlay'), tone: 'found', label: `${t('sd.angle.found', { score: frame.score ?? '–' })}${also}` };
   }
   return { url: scanImageUrl(run, angle.deg, 'original'), tone: 'not', label: frame.reason ?? t('sd.angle.notFound') };
@@ -73,7 +73,7 @@ function QueryUsed({ run }: { run: ScanRunState }) {
   useLang();
   const used = run.result?.query_used ?? null;
   if (used === null) return null;
-  return <><dt>{t('sd.f.queryUsed')}</dt><dd><code>{used}</code>{run.result?.query_source ? ` · ${run.result.query_source}` : ''}</dd></>;
+  return <><dt>{t('sd.f.queryUsed')}</dt><dd><code>{used}</code>{run.result?.query_source ? `, ${run.result.query_source}` : ''}</dd></>;
 }
 
 function Prepare({ run }: { run: ScanRunState }) {
@@ -86,7 +86,7 @@ function Prepare({ run }: { run: ScanRunState }) {
       {run.queryKo !== null && <><dt>{t('sd.f.query')}</dt><dd>{run.queryKo} → {run.query ?? (run.queryNote ? t('sd.query.notSent') : '…')}</dd></>}
       {run.queryNote && <><dt>{t('sd.f.queryDropped')}</dt><dd className="scan-facts__bad">{run.queryNote}</dd></>}
       <QueryUsed run={run} />
-      <dt>{t('sd.f.state')}</dt><dd>{run.serverState ?? '…'}{run.profileVersion !== null && ` · profile ${run.profileVersion}`}</dd>
+      <dt>{t('sd.f.state')}</dt><dd>{run.serverState ?? '…'}{run.profileVersion !== null && `, profile ${run.profileVersion}`}</dd>
     </dl>
     {run.target === 'object' && run.failure?.stage === 'prepare' && run.recorded === null && <QueryRetry key={run.scanId} run={run} />}
   </>;
@@ -124,7 +124,7 @@ function Angle({ run, index }: { run: ScanRunState; index: number }) {
   const view = angleImage(run, angle);
   return <figure className={`scan-angle scan-angle--${view.tone}`}>
     {view.url !== null ? <img src={view.url} alt={t('sd.angle.alt', { deg: angle.deg })} /> : <div className="scan-angle__blank" />}
-    <figcaption>{angle.deg}° · {view.label}{angle.frameN !== null && ` · #${angle.frameN}`}</figcaption>
+    <figcaption>{angle.deg}°, {view.label}{angle.frameN !== null && `, #${angle.frameN}`}</figcaption>
   </figure>;
 }
 
@@ -146,11 +146,11 @@ function Evidence({ run }: { run: ScanRunState }) {
       ? <p className="scan-facts__bad">{t('sd.notFound')}</p>
       : <dl className="scan-facts">
         <dt>{t('sd.f.bearing')}</dt><dd>{fmt(best.bearing_deg)}° ({t('sd.f.atAngle', { deg: best.rotation_deg })})</dd>
-        <dt>{t('sd.f.distance')}</dt><dd>{fmt(best.distance_m, 2)} m · {best.distance_source ?? '–'}{!best.distance_valid && ` · ${t('sd.f.distanceInvalid')}`}</dd>
+        <dt>{t('sd.f.distance')}</dt><dd>{fmt(best.distance_m, 2)} m, {best.distance_source ?? '–'}{!best.distance_valid && `, ${t('sd.f.distanceInvalid')}`}</dd>
         {/* 261124 — 거리를 못 믿는 사유는 따로 한 줄. 이 값으로는 전진하지 않는다(요청 A2) */}
         {!best.distance_valid && best.distance_note && <><dt>{t('sd.f.distanceNote')}</dt><dd className="scan-facts__bad">{best.distance_note}</dd></>}
         <dt>{t('sd.f.seenAt')}</dt><dd className={best.isolated ? 'scan-facts__bad' : undefined}>
-          {best.isolated ? t('sd.f.isolated') : best.seen_at.length > 0 ? best.seen_at.map((deg) => `${deg}°`).join(' · ') : '–'}
+          {best.isolated ? t('sd.f.isolated') : best.seen_at.length > 0 ? best.seen_at.map((deg) => `${deg}°`).join(', ') : '–'}
         </dd>
         <QueryUsed run={run} />
         {best.provisional && <><dt>{t('sd.f.threshold')}</dt><dd>{t('sd.f.provisional')}</dd></>}
@@ -214,7 +214,7 @@ function Approach({ missionId }: { missionId: string }) {
     {field}
     <dl className="scan-facts">
       <dt>{t('sd.f.turn')}</dt><dd>{fmt(plan.turnDeg)}° ({t('sd.f.bearing')} {fmt(plan.bearingDeg)}° − {t('sd.f.drift')} {plan.driftDeg === null ? t('sd.f.noDrift') : `${fmt(plan.driftDeg)}°`})</dd>
-      <dt>{t('sd.f.forward')}</dt><dd>{fmt(plan.issuedForwardM, 2)} m{plan.issuedForwardM !== plan.plannedForwardM && ` (${t('sd.f.planned')} ${fmt(plan.plannedForwardM, 2)} m)`} · vx {plan.forwardVx}</dd>
+      <dt>{t('sd.f.forward')}</dt><dd>{fmt(plan.issuedForwardM, 2)} m{plan.issuedForwardM !== plan.plannedForwardM && ` (${t('sd.f.planned')} ${fmt(plan.plannedForwardM, 2)} m)`}, vx {plan.forwardVx}</dd>
     </dl>
     {plan.notes.length > 0 && <ul>{plan.notes.map((note, i) => <li key={i}>{t(note.key, note.vars)}</li>)}</ul>}
     {/* 261124 — 한 각도에서만 보인 검출이면 그 각도의 상자 그림 · 잘라낸 그림을 보이고, 사람이 보고 눌러야 간다(요청 B) */}
@@ -284,7 +284,7 @@ export function ScanSweepNode({ zoom = false }: { zoom?: boolean }) {
       {run.angles.map((angle) => {
         const view = angleImage(run, angle);
         return <button key={angle.index} type="button" className={`scan-strip__cell scan-angle--${view.tone}${focus?.index === angle.index ? ' is-focus' : ''}`}
-          title={`${angle.deg}° · ${view.label}`} onClick={() => setPicked(picked === angle.index ? null : angle.index)}>
+          title={`${angle.deg}°, ${view.label}`} onClick={() => setPicked(picked === angle.index ? null : angle.index)}>
           {view.url !== null ? <img src={view.url} alt={t('sd.angle.alt', { deg: angle.deg })} /> : <span>{angle.deg}°</span>}
         </button>;
       })}

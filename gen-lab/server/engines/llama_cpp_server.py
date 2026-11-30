@@ -161,7 +161,7 @@ class LlamaCppServerEngine:
                 "아무거나 고르면 무엇을 쟀는지 알 수 없습니다."
             )
         if model not in available:
-            raise RuntimeError(f"그런 가중치가 없습니다: {model} — 있는 것: {sorted(available)}")
+            raise RuntimeError(f"그런 가중치가 없습니다: {model}, 있는 것: {sorted(available)}")
         return available[model]
 
     # --- 프로세스 ----------------------------------------------------------

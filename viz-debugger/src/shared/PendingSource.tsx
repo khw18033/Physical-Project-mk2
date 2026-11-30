@@ -68,7 +68,7 @@ function summaryText(spec: ReturnType<typeof pendingSource>): string {
     t(`pending.${spec.id}.title`),
     t('pending.summary.what', { value: t(`pending.${spec.id}.what`) }),
     from,
-    t('pending.summary.ours', { value: spec.ours.join(' · ') }),
+    t('pending.summary.ours', { value: spec.ours.join(', ') }),
     // 시범 키 ④ 열거형 라벨 (영문화 1단계 §4). `PLANE_LABEL` 은 모듈 최상위 상수라
     // 거기서 `t()` 를 부르면 로드 시점에 굳는다 — **읽는 자리에서 부른다.**
     t('pending.summary.path', { label: t('plane.' + spec.plane), note: t(`plane.${spec.plane}.note`) }),
@@ -108,14 +108,13 @@ export function PendingSource({ id, minHeight, fill, inline, entity, axis, child
       <section className="notinscript" data-pending={id} style={minHeight === undefined ? undefined : { minHeight }}>
         <header>
           <span className="notinscript__mark">{t('pending.notInScript')}</span>
-          <h3>{t(AXIS_LABEL_KEY[axis])} · {t(`pending.${spec.id}.title`)}</h3>
+          <h3>{t(AXIS_LABEL_KEY[axis])}, {t(`pending.${spec.id}.title`)}</h3>
         </header>
         <p>
           {elsewhere.length === 0
-            ? <>{t('pending.noScriptDrives', { parts: spec.from.map((sender) => t('part.' + sender.part)).join('·') || t('pending.partsUndecided') })}</>
-            : <>{t('pending.seenIn', { scripts: elsewhere.map((script) => script.missionId).join(' · ') })}</>}
+            ? <>{t('pending.noScriptDrives', { parts: spec.from.map((sender) => t('part.' + sender.part)).join('/') || t('pending.partsUndecided') })}</>
+            : <>{t('pending.seenIn', { scripts: elsewhere.map((script) => script.missionId).join(', ') })}</>}
         </p>
-        <p className="notinscript__why">{t('pending.sizeKept')}</p>
       </section>
     );
   }
@@ -137,7 +136,7 @@ export function PendingSource({ id, minHeight, fill, inline, entity, axis, child
     return (
       <span className="pending pending--inline" data-pending={id} title={summaryText(spec)}>
         <b>{t(`pending.${spec.id}.title`)}</b>
-        <em>{spec.ours.join(' · ')}</em>
+        <em>{spec.ours.join(', ')}</em>
         {noCounterpart && <strong className="pending__missing">{t('pending.noCounterpart')}</strong>}
       </span>
     );
@@ -180,14 +179,12 @@ export function PendingSource({ id, minHeight, fill, inline, entity, axis, child
         <dt>{t('pending.ours')}</dt>
         <dd>
           {spec.ours.map((our) => <code key={our}>{our}</code>)}
-          <span className="pending__why">{t('pending.oursWhy')}</span>
         </dd>
 
         <dt>{t('pending.path')}</dt>
         <dd>
           {/* 시범 키 ④ — 읽는 자리에서 부른다 (위 `summaryText` 주석과 같은 이유). */}
-          <b>{t('plane.' + spec.plane)}</b>
-          <span className="pending__why">{t(`plane.${spec.plane}.note`)}</span>
+          <b title={t(`plane.${spec.plane}.note`)}>{t('plane.' + spec.plane)}</b>
         </dd>
       </dl>
     </section>

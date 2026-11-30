@@ -28,6 +28,6 @@ export function MoveGateButton() {
     onClick={() => { approveMoveGate(); }}
   >
     <b>{t('gate.approve', { device: gate.deviceId ?? gate.slot })}</b>
-    {gate.route !== '' && <small> · {gate.route}</small>}
+    {gate.route !== '' && <small>, {gate.route}</small>}
   </button>;
 }

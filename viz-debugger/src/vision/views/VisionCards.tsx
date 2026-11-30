@@ -75,8 +75,8 @@ function Card({ det, onClose, gone }: { det: Det; onClose?: () => void; gone?: b
       {onClose !== undefined && <button type="button" className="vcard__x" title={t('vis.card.close')} onClick={onClose}>✕</button>}
     </div>
     <div className="vcard__cmp">
-      {names.map((name) => `${shown(name)} ${a.scores[name] === null ? '—' : (a.scores[name] as number).toFixed(1)}`).join(' · ')}
-      {' · '}{t('vis.card.min', { min: a.min_score })}
+      {names.map((name) => `${shown(name)} ${a.scores[name] === null ? '-' : (a.scores[name] as number).toFixed(1)}`).join(', ')}
+      {', '}{t('vis.card.min', { min: a.min_score })}
       {!haz && <> {t('vis.card.notSuspect', { cls: shown(best) })}</>}
     </div>
     {card.rows.map(([key, pct, text]) => (pct === null

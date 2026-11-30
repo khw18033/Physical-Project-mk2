@@ -62,7 +62,7 @@ export function DeviceFacts({ entityId }: { entityId: string }) {
   if (device.speedMps !== null) rows.push([t('df.speed'), `${device.speedMps} m/s`]);
   if (device.firmware !== null) rows.push([t('df.12'), device.firmware]);
   if (device.simulated) rows.push([t('df.13'), t('df.14')]);
-  rows.push([t('df.lastSeen'), t('df.secondsAgo', { sec: Math.round((Date.now() - device.lastSeenMs) / 1000) }) + (device.timestamp === null ? '' : ` · ${device.timestamp}`)]);
+  rows.push([t('df.lastSeen'), t('df.secondsAgo', { sec: Math.round((Date.now() - device.lastSeenMs) / 1000) }) + (device.timestamp === null ? '' : `, ${device.timestamp}`)]);
 
   return <dl className="device-facts">
     {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -111,7 +111,7 @@ function TelemetryFacts({ report }: { report: DeviceTelemetry }) {
     </div>)}
     {/* 장비가 찍은 시각. **우리 시계가 아니다** — 그래서 따로 적는다. */}
     {report.timestamp !== null && <div><dt>{t('dt.reportedAt')}</dt>
-      <dd>{report.timestamp}{report.reason === null ? '' : ` · ${report.reason}`}</dd></div>}
+      <dd>{report.timestamp}{report.reason === null ? '' : `, ${report.reason}`}</dd></div>}
   </dl>;
 }
 

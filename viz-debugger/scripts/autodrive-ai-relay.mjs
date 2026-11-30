@@ -40,7 +40,7 @@ export function relayTarget(url) {
   const [path, query = ''] = String(url).split('?');
   if (!path.startsWith(`${AI_RELAY_URL}/`)) return null;
   const parts = path.slice(AI_RELAY_URL.length + 1).split('/');
-  if (parts.length !== 2 || (parts[0] !== 'control' && parts[0] !== 'frame')) return { error: '열린 경로는 control · frame 둘뿐입니다' };
+  if (parts.length !== 2 || (parts[0] !== 'control' && parts[0] !== 'frame')) return { error: '열린 경로는 control, frame 둘뿐입니다' };
   const camera = decodeURIComponent(parts[1]);
   if (!CAMERA.test(camera)) return { error: '카메라 이름 형식이 아닙니다' };
   const raw = new URLSearchParams(query).get('base') ?? '';
@@ -48,7 +48,7 @@ export function relayTarget(url) {
   try { base = new URL(raw); } catch { return { error: 'base 가 주소가 아닙니다' }; }
   if (base.protocol !== 'http:' && base.protocol !== 'https:') return { error: 'base 는 http(s) 만 받습니다' };
   if (base.username !== '' || base.password !== '' || (base.pathname !== '/' && base.pathname !== '') || base.search !== '' || base.hash !== '') {
-    return { error: 'base 는 경로·쿼리 없는 주소(http://host:port)여야 합니다' };
+    return { error: 'base 는 경로/쿼리 없는 주소(http://host:port)여야 합니다' };
   }
   const origin = base.origin;
   return parts[0] === 'control'
@@ -97,7 +97,7 @@ async function relayControl(res, upstream, fetcher) {
     const body = Buffer.from(await response.arrayBuffer());
     send(res, response.status, body, response.headers.get('content-type') ?? 'application/json');
   } catch (error) {
-    fail(res, 502, `AI 서버에 닿지 못했습니다 — ${error instanceof Error ? error.message : String(error)}`);
+    fail(res, 502, `AI 서버에 닿지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     clearTimeout(timer);
   }
@@ -128,7 +128,7 @@ async function relayFrame(res, upstream, fetcher) {
     }
     fail(res, 502, '스트림에서 JPEG 한 장을 못 찾았습니다');
   } catch (error) {
-    fail(res, 502, `영상을 못 받았습니다 — ${error instanceof Error ? error.message : String(error)}`);
+    fail(res, 502, `영상을 못 받았습니다: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     clearTimeout(timer);
     // **끝나지 않는 응답이다** — 한 장을 받았으면 반드시 끊는다.

@@ -25,7 +25,7 @@ type ImageJson = {
   quicklook?: Quicklook;
 };
 
-const n1 = (v: number | null | undefined, d = 1) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '—');
+const n1 = (v: number | null | undefined, d = 1) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '-');
 
 /** 요청 주소 — 화면에 놓은 리플렉터를 같이 보낸다(없으면 서버의 reflectors.csv). */
 export function imageRequestUrl(base: string, flight: string, pass: number, reflectors: readonly LatLon[], force: boolean): string {
@@ -56,7 +56,7 @@ export function ImageButton({ base, flight, pass, summary, imaging, hasRaw, refl
   };
   return <span className="sar-img-btn">
     {summary !== null && <button type="button" className={`sar-img-chip is-${summary.state ?? 'none'}`} onClick={onOpen}>
-      {summary.state === 'done' ? t('img.view') : t(`img.state.${summary.state ?? 'queued'}`)}{summary.reflectors > 0 && ` · ${t('img.found', { f: summary.found, n: summary.reflectors })}`}
+      {summary.state === 'done' ? t('img.view') : t(`img.state.${summary.state ?? 'queued'}`)}{summary.reflectors > 0 && `, ${t('img.found', { f: summary.found, n: summary.reflectors })}`}
     </button>}
     <button type="button" className={`sar-act${summary === null ? ' is-primary' : ''}`} disabled={!can} title={!hasRaw ? t('img.noRaw') : undefined}
       onClick={() => void make()}>{summary === null ? t('img.make') : t('img.remake')}</button>
@@ -143,7 +143,7 @@ function QuickLook({ dir, v, q }: { dir: string; v: string; q: Quicklook }) {
   const c = q.time_offset.combined;
   const ms = (s: number) => (Math.abs(s) < 5e-5 ? 0 : s * 1000).toFixed(1);
   return <div className="sar-quick">
-    <div className="sar-img-tools"><b>{t('img.quick')}</b><small>{t('img.quickHint')}</small></div>
+    <div className="sar-img-tools"><b title={t('img.quickHint')}>{t('img.quick')}</b></div>
     <a href={`${dir}/${q.png}${v}`} target="_blank" rel="noreferrer"><img className="sar-img-full" src={`${dir}/${q.png}${v}`} alt={t('img.quick')} /></a>
     <p className={c === null ? 'sar-hint' : c.consistent === false ? 'sar-warn' : 'sar-ok'}>
       {c === null ? t('img.dt.none')
@@ -152,7 +152,7 @@ function QuickLook({ dir, v, q }: { dir: string; v: string; q: Quicklook }) {
         : c !== null && Math.abs(c.dt_s) > 0.0015 ? t('img.dt.notApplied') : ''}
     </p>
     {q.time_offset.per_reflector.length > 0 && <small className="sar-hint">
-      {q.time_offset.per_reflector.map((p) => t('img.dt.one', { n: p.name, dt: ms(p.dt_s), g: n1(p.focus_gain_db, 1) })).join(' · ')}
+      {q.time_offset.per_reflector.map((p) => t('img.dt.one', { n: p.name, dt: ms(p.dt_s), g: n1(p.focus_gain_db, 1) })).join(', ')}
     </small>}
   </div>;
 }
@@ -184,14 +184,13 @@ export function ComparePanel({ base, flight, passes }: { base: string; flight: s
       {err !== null && <small className="sar-bad">{err}</small>}
     </div>
     {res !== null && <>
-      <div className="sar-kpis">
+      <div className="sar-kpis" title={t('img.cmp.hint')}>
         <div><small>{t('img.cmp.cohBright')}</small><b>{res.coherence_bright_median.toFixed(2)}</b></div>
         <div><small>{t('img.cmp.cohAll')}</small><b>{res.coherence_all_median.toFixed(2)}</b></div>
         <div><small>{t('img.cmp.baseCross')}</small><b>{res.baseline.cross_mean_m.toFixed(2)} ± {res.baseline.cross_std_m.toFixed(2)} m</b></div>
         <div><small>{t('img.cmp.baseH')}</small><b>{res.baseline.height_mean_m.toFixed(2)} ± {res.baseline.height_std_m.toFixed(2)} m</b></div>
       </div>
       <img className="sar-img-full" src={`${base}/api/flights/${encodeURIComponent(flight)}/images/${res.dir}/${res.png}?v=${a}${b}${Date.now() % 1e6}`} alt={t('img.cmp.title')} />
-      <small className="sar-hint">{t('img.cmp.hint')}</small>
     </>}
   </div>;
 }
@@ -202,8 +201,7 @@ export function ImagingStatus({ imaging, mirror }: { imaging: Imaging; mirror: M
   if (imaging === null || !imaging.ready) {
     return <div className="sar-image-next">
       <b>{t('sar.data.image')}</b>
-      <small>{imaging === null ? t('img.notConfigured') : t('img.notReady', { missing: imaging.missing.join(' · ') })}</small>
-      <small>{t('img.howTo')}</small>
+      <small>{imaging === null ? t('img.notConfigured') : t('img.notReady', { missing: imaging.missing.join(', ') })}</small>
     </div>;
   }
   return <div className="sar-image-next is-ready">

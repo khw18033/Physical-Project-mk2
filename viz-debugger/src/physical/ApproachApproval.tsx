@@ -18,7 +18,7 @@ export function ApproachApprovalToggle({ missionId }: { missionId: string }) {
   const needsApproval = useApproachNeedsApproval(missionId);
   const locked = session.approachIssued;
   return <section className="prep-facts approach-approval">
-    <label title={locked ? t('approval.lockedTitle') : undefined}>
+    <label title={locked ? t('approval.lockedTitle') : t(needsApproval ? 'approval.onNote' : 'approval.offNote')}>
       <input
         type="checkbox"
         checked={needsApproval}
@@ -27,6 +27,5 @@ export function ApproachApprovalToggle({ missionId }: { missionId: string }) {
       />
       <b>{t('approval.label')}</b>
     </label>
-    <small>{needsApproval ? t('approval.onNote') : t('approval.offNote')}</small>
   </section>;
 }

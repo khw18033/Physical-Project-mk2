@@ -34,7 +34,7 @@ const scripts = [script01, script02, script03, script04, script05, script06, scr
   const imported = scripts.map((s) => s.missionId).join(',');
   const listed = SCRIPT_IDS.join(',');
   if (imported !== listed) {
-    throw new Error('대본 라이브러리 불일치 — manifest [' + listed + '] vs import [' + imported + ']');
+    throw new Error('대본 라이브러리 불일치: manifest [' + listed + '] vs import [' + imported + ']');
   }
   if ((legacySidecar as { missionId: string }).missionId !== LEGACY_ID) {
     throw new Error('옛 편 사이드카의 missionId 가 manifest 와 다르다');

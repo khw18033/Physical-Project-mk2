@@ -67,7 +67,6 @@ export function NodeConditions({ node, baseline }: { node: CapNode; baseline: Ca
           </label>;
         })}
       </div>
-      <p className="cap-note cap-note--flush">{t('cap.cond.tagsNote')}</p>
     </div>
 
     <div className="cap-cond__col">
@@ -132,7 +131,6 @@ export function GlobalConditions({ baseline }: { baseline: CapSnapshot }) {
   return <div className="cap-cond cap-cond--global">
     <div className="cap-cond__col">
       <h4>{t('cap.cond.globalTitle')}</h4>
-      <p className="cap-note cap-note--flush">{t('cap.cond.globalNote')}</p>
     </div>
     <div className="cap-cond__col">
       <h4>{t('cap.cond.exclude')}</h4>

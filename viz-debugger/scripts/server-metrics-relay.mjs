@@ -28,7 +28,7 @@ export function metricsRelayTarget(url) {
   let target;
   try { target = new URL(new URLSearchParams(query).get('url') ?? ''); } catch { return { error: 'url 이 주소가 아닙니다' }; }
   if (target.protocol !== 'http:' && target.protocol !== 'https:') return { error: 'url 은 http(s) 만 받습니다' };
-  if (target.username !== '' || target.password !== '' || target.hash !== '') return { error: 'url 에 계정 · 조각을 넣을 수 없습니다' };
+  if (target.username !== '' || target.password !== '' || target.hash !== '') return { error: 'url 에 계정, 조각을 넣을 수 없습니다' };
   if (!target.pathname.endsWith('/metrics')) return { error: '경로가 /metrics 로 끝나는 지표 주소만 받습니다' };
   return { upstream: target.href };
 }
@@ -57,7 +57,7 @@ export async function handleServerMetrics(req, res, next, fetcher = globalThis.f
   } catch (error) {
     fail(502, abort.signal.aborted
       ? `${TIMEOUT_MS / 1000}초 안에 지표 서버가 답하지 않았습니다`
-      : `지표 서버에 닿지 못했습니다 — ${error instanceof Error ? error.message : String(error)}`);
+      : `지표 서버에 닿지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     clearTimeout(timer);
   }

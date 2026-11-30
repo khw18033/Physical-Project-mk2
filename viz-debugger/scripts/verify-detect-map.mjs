@@ -107,7 +107,7 @@ const COUNT = 8;
   // 관문 넷이 다 통과였으니 넷이 다 문장에 있어야 한다.
   const passed = Object.values(found113.mandatory_gates).filter((g) => g.passed).length;
   if (passed !== 4) failures.push(`시료의 통과 관문이 ${passed}개다 — 4개여야 한다 (검사가 헛돈다)`);
-  if (words.split('·').length < passed) failures.push(`문장이 관문 ${passed}개를 다 안 담았다 — ${words}`);
+  if (words.split(', ').length < passed) failures.push(`문장이 관문 ${passed}개를 다 안 담았다 — ${words}`);
   // **퍼센트로 적지 않는다.** 0.2696 을 27% 로 적으면 「거의 못 찾았다」로 읽힌다.
   if (/%/.test(words)) failures.push(`판단 문장이 퍼센트를 쓴다 — ${words}`);
   if (reasonOf(null, false) !== '문 없음') failures.push('못 찾은 각도의 문장이 「문 없음」이 아니다');

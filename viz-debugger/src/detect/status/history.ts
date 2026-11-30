@@ -121,7 +121,7 @@ export function diffDetectSnapshot(prev: DetectSnapshot, next: DetectSnapshot, a
     }
     if (was.targets !== null && now.targets !== null && !sameList(was.targets, now.targets)) {
       events.push({
-        ...at, kind: 'targets', before: was.targets.join(' · '), after: now.targets.join(' · '),
+        ...at, kind: 'targets', before: was.targets.join(', '), after: now.targets.join(', '),
         ...(was.profileVersion !== now.profileVersion && now.profileVersion !== null ? { detail: `v${was.profileVersion ?? '?'} → v${now.profileVersion}` } : {}),
       });
     } else if (was.profileVersion !== null && now.profileVersion !== null && was.profileVersion !== now.profileVersion) {
@@ -139,8 +139,8 @@ export function diffDetectSnapshot(prev: DetectSnapshot, next: DetectSnapshot, a
 export function startEvents(snap: DetectSnapshot, atMs: number): DetectEvent[] {
   return Object.entries(snap).filter(([, s]) => s.reachable).map(([base, s]) => ({
     atMs, base, source: s.source, kind: 'start' as const,
-    after: Object.keys(s.models).sort().join(' · '),
-    ...(s.targets === null ? {} : { before: s.targets.join(' · ') }),
+    after: Object.keys(s.models).sort().join(', '),
+    ...(s.targets === null ? {} : { before: s.targets.join(', ') }),
   }));
 }
 

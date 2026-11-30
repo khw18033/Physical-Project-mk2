@@ -33,7 +33,7 @@ import { NumberField } from './ManualControlTab.tsx';
 const ARM_PANES = ['keys', 'path'] as const;
 type ArmPane = (typeof ARM_PANES)[number];
 
-const fmt = (value: number | undefined, digits = 1) => (value === undefined ? '—' : value.toFixed(digits));
+const fmt = (value: number | undefined, digits = 1) => (value === undefined ? '-' : value.toFixed(digits));
 
 /** 빈 칸은 「안 보낸다」이다. 숫자가 아니면 `NaN` — 보내기 전에 걸러낸다. */
 function parseField(text: string): number | null {
@@ -79,7 +79,6 @@ export function ArmControlTab({ deviceId }: { deviceId: string }) {
     <section className="manual-tab__head">
       <div>
         <b>{t('arm.title')}</b>
-        <small>{t('arm.why')}</small>
       </div>
       <span className={`manual-support manual-support--${stateTone}`}>{view.armState ?? t('arm.state.unknown')}</span>
       <span className={`manual-support manual-support--${view.homed === true ? 'yes' : view.homed === false ? 'no' : 'unknown'}`}>
@@ -88,7 +87,7 @@ export function ArmControlTab({ deviceId }: { deviceId: string }) {
       {view.serialOk === false && <span className="manual-support manual-support--no">{t('arm.serial.lost')}</span>}
     </section>
 
-    {view.locked && <p className="manual-warn">{t('arm.locked', { reason: view.lockReason ?? '—' })}</p>}
+    {view.locked && <p className="manual-warn">{t('arm.locked', { reason: view.lockReason ?? '-' })}</p>}
     {view.homed === false && <p className="manual-warn">{t('arm.needHome')}</p>}
 
     <section className="manual-tab__section">
@@ -99,7 +98,6 @@ export function ArmControlTab({ deviceId }: { deviceId: string }) {
         <button type="button" className="arm-btn" disabled={!can('resume')} onClick={(event) => { event.currentTarget.blur(); void send('resume'); }}>{t('arm.btn.resume')}</button>
         <button type="button" className="arm-btn arm-btn--danger" disabled={!can('reset')} onClick={(event) => { event.currentTarget.blur(); reset(); }}>{t('arm.btn.reset')}</button>
       </div>
-      <p className="manual-note">{t('arm.basic.why')}</p>
       <table className="manual-table arm-table">
         <thead><tr>{JOINTS.map((j) => <th key={j}>j{j} (°)</th>)}{CART_AXES.map((axis) => <th key={axis}>{axis} (mm)</th>)}</tr></thead>
         <tbody><tr>
@@ -120,7 +118,7 @@ export function ArmControlTab({ deviceId }: { deviceId: string }) {
     {note !== '' && <p className="manual-warn">{note}</p>}
     {busy && <p className="manual-note">{t('arm.pending', { action: pending })}</p>}
     {last !== undefined && <p className={`manual-tab__last arm-last arm-last--${last.tone}`}>
-      {new Date(last.atMs).toLocaleTimeString()} · {last.line}
+      {new Date(last.atMs).toLocaleTimeString()}, {last.line}
       {last.result !== null && Object.keys(last.result).length > 0 && <><br />{Object.entries(last.result).map(([key, value]) => `${key}=${Number.isInteger(value) ? value : value.toFixed(2)}`).join('  ')}</>}
     </p>}
   </div>;
@@ -161,13 +159,12 @@ function ArmKeysPane({ deviceId }: { deviceId: string }) {
         onClick={(event) => { setArmKeysEnabled(deviceId, !enabled); event.currentTarget.blur(); }}>
         {enabled ? t('arm.keys.on') : t('arm.keys.off')}
       </button>
-      <div><small>{t('arm.keys.why')}</small></div>
     </section>
 
     {ignored !== null && <p className="manual-warn">{t(`arm.keys.ignored.${ignored}`)}</p>}
 
     {enabled && shared.length > 0 && <p className="manual-warn">{t('arm.keys.shared', {
-      keys: shared.map((item) => `${item.key} (${item.devices.join(', ')})`).join(' · '),
+      keys: shared.map((item) => `${item.key} (${item.devices.join(', ')})`).join(', '),
     })}</p>}
 
     <section className="manual-tab__section">
@@ -205,8 +202,7 @@ function ArmKeysPane({ deviceId }: { deviceId: string }) {
             onClick={(event) => { setArmKeyConfig(deviceId, { mode }); event.currentTarget.blur(); }}>{t(`arm.keys.mode.${mode}`)}</button>)}
         </nav>
       </header>
-      <p className="manual-note">{t(`arm.keys.mode.${config.mode}Why`)}</p>
-      {config.mode === 'jog' && <p className={jogDeclared === 'yes' ? 'manual-note' : 'manual-warn'}>{t(`arm.keys.jog.${jogDeclared}`)}</p>}
+      {config.mode === 'jog' && jogDeclared !== 'yes' && <p className="manual-warn">{t(`arm.keys.jog.${jogDeclared}`)}</p>}
     </section>
 
     {config.mode === 'jog' ? <section className="manual-tab__section">
@@ -221,7 +217,6 @@ function ArmKeysPane({ deviceId }: { deviceId: string }) {
             onCommit={(value) => setArmKeyConfig(deviceId, { jogDegS: value })} /> °/s
         </label>
       </div>
-      <p className="manual-note">{t('arm.keys.jogWhy')}</p>
     </section> : <section className="manual-tab__section">
       <header><h3>{t('arm.keys.stepTitle')}</h3></header>
       <div className="manual-steps">
@@ -237,7 +232,6 @@ function ArmKeysPane({ deviceId }: { deviceId: string }) {
           <SpeedField value={config.speed} onCommit={(value) => setArmKeyConfig(deviceId, { speed: value })} />
         </label>
       </div>
-      <p className="manual-note">{t('arm.keys.stepWhy')}</p>
     </section>}
   </>;
 }
@@ -366,7 +360,6 @@ function ArmPathPane({ view, can, send, setNote }: {
           <button type="button" className="arm-btn" disabled={!can('move_cart')} onClick={moveCart}>{t('arm.btn.moveCart')}</button>
         </div>
       </div>
-      <p className="manual-note">{t('arm.move.why')}</p>
     </section>
 
     <section className="manual-tab__section">

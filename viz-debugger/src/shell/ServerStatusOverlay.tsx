@@ -30,12 +30,12 @@ import { useConnectionHealth } from '../shared/connectionHealth.ts';
 import { checkTarget } from '../shared/connectionCheck.ts';
 import { useServerStatus, type ServerResources } from './serverStatus.ts';
 
-const pct = (value: number | null) => (value === null ? '—' : `${value.toFixed(1)}%`);
-const fixed = (value: number | null) => (value === null ? '—' : value.toFixed(2));
+const pct = (value: number | null) => (value === null ? '-' : `${value.toFixed(1)}%`);
+const fixed = (value: number | null) => (value === null ? '-' : value.toFixed(2));
 
 /** 가동 시간 — 일 · 시 · 분. */
 function uptimeText(seconds: number | null): string {
-  if (seconds === null) return '—';
+  if (seconds === null) return '-';
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
@@ -47,7 +47,7 @@ function ResourceFacts({ res }: { res: ServerResources }) {
   return <dl className="server-modal__facts">
     <div><dt>{t('srvm.cpu')}</dt><dd>{res.cpuPct === null ? t('srvm.cpuMeasuring') : pct(res.cpuPct)}{res.cores === null ? '' : t('srvm.cores', { n: res.cores })}</dd></div>
     <div><dt>{t('srvm.mem')}</dt><dd>{pct(res.memUsedPct)}{res.memTotalBytes === null ? '' : t('srvm.memTotal', { gb: (res.memTotalBytes / 1024 ** 3).toFixed(1) })}</dd></div>
-    <div><dt>{t('srvm.load')}</dt><dd>{`${fixed(res.load1)} · ${fixed(res.load5)} · ${fixed(res.load15)}`}</dd></div>
+    <div><dt>{t('srvm.load')}</dt><dd>{`${fixed(res.load1)}, ${fixed(res.load5)}, ${fixed(res.load15)}`}</dd></div>
     <div><dt>{t('srvm.disk')}</dt><dd>{pct(res.diskUsedPct)}</dd></div>
     <div><dt>{t('srvm.uptime')}</dt><dd>{uptimeText(res.uptimeS)}</dd></div>
   </dl>;
@@ -85,7 +85,7 @@ export function ServerStatusOverlay({ url, host, onClose }: { url: string; host:
         <div>
           <h2>{server.name ?? t('srv.title')}</h2>
           {/* 이름이 어디서 왔는지 적는다 — 게이트웨이 소켓은 이름을 안 준다(`serverStatus.ts`). */}
-          <small>{server.name === null ? host : t(server.nameFrom === 'metrics' ? 'srvm.nameFromMetrics' : 'srvm.nameFromVision', { host })}</small>
+          <small>{host}</small>
         </div>
         <button onClick={onClose}>{t('dso.1')}</button>
       </header>
@@ -104,10 +104,10 @@ export function ServerStatusOverlay({ url, host, onClose }: { url: string; host:
           <h3>{t('srvm.title')}</h3>
           {server.resources !== null
             ? <ResourceFacts res={server.resources} />
-            : <p className="server-modal__none">{server.checkedAtMs === null ? t('srvm.waiting') : t('srvm.unavailable', { reason: server.metricsError ?? '—' })}</p>}
+            : <p className="server-modal__none">{server.checkedAtMs === null ? t('srvm.waiting') : t('srvm.unavailable', { reason: server.metricsError ?? '-' })}</p>}
           {server.metricsUrl !== null && <small className="conn-health__at">
             {t(server.metricsAuto ? 'srvm.sourceAuto' : 'srvm.source', { url: server.metricsUrl })}
-            {server.checkedAtMs === null ? '' : ` · ${new Date(server.checkedAtMs).toLocaleTimeString()}`}
+            {server.checkedAtMs === null ? '' : `, ${new Date(server.checkedAtMs).toLocaleTimeString()}`}
           </small>}
         </section>
         <section>
@@ -136,9 +136,6 @@ export function ServerStatusOverlay({ url, host, onClose }: { url: string; host:
           {health.lines.length > 0 && <small className="conn-health__at">{new Date(health.lines[0].checkedAtIso).toLocaleTimeString()}</small>}
         </section>
       </div>
-      <footer>
-        <span>{t('dso.2')}</span>
-      </footer>
     </section>
   </div>;
 }

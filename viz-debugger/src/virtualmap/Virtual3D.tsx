@@ -40,6 +40,6 @@ export function Virtual3D({ zoom = false, recordPrefix = '3d' }: {
   // 261007 — 확대에서는 녹화 버튼을 얹는다(틀 화면도 보이는 그대로 찍힌다 — `screenRecord.ts`).
   return <div className={`vmap vmap--unity v3d${zoom ? ' vmap--zoom' : ''}`}>
     {zoom ? <RecordFrame label={recordPrefix}>{frame}</RecordFrame> : frame}
-    <p className="vn-line vn-dim">{t('v3d.line', { url })}{zoom ? '' : ` · ${t('v3d.zoomHint')}`}</p>
+    <p className="vn-line vn-dim">{t('v3d.line', { url })}</p>
   </div>;
 }

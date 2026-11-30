@@ -90,7 +90,7 @@ function Chart({ s, xs, cursor, onCursor, capture, length, xMin, xMax }: {
   return <div className="pi-chart">
     <div className="pi-chart-head"><b>{t(s.key)}</b>
       <span className={cv !== null && cv !== undefined && s.tol !== null && Math.abs(cv - s.center) > s.tol ? 'sar-bad' : ''}>
-        {cv === null || cv === undefined ? '—' : cv.toFixed(s.digits)} {s.unit}</span>
+        {cv === null || cv === undefined ? '-' : cv.toFixed(s.digits)} {s.unit}</span>
       {s.tol !== null && <small>{t('pi.tol', { v: s.tol.toFixed(s.digits), u: s.unit })}</small>}
       {over.length > 0 && <small className="sar-bad">{t('pi.over', { n: over.length })}</small>}
     </div>
@@ -205,11 +205,10 @@ export function PassInspector({ base, flight, csvName, metaName }: { base: strin
           <div><dt>{t('pi.beam')}</dt><dd>{beam.lit.size > 0 ? t('pi.beamLit', { list: [...beam.lit].map((i) => `CR${i + 1}`).join(', ') }) : t('pi.beamNone')}</dd></div>
         </dl>
         {meta?.pass && <p className={meta.pass.valid ? 'sar-ok' : 'sar-bad'}>
-          {meta.pass.valid ? `✓ ${t('sar.log.valid')}` : `✕ ${t('sar.log.invalid')} — ${meta.pass.reasons.join(' · ')}`}</p>}
-        <small className="sar-hint">{t('pi.legend')}</small>
+          {meta.pass.valid ? `✓ ${t('sar.log.valid')}` : `✕ ${t('sar.log.invalid')} - ${meta.pass.reasons.join(', ')}`}</p>}
       </div>
     </div>
-    <div className="pi-charts">
+    <div className="pi-charts" title={t('pi.legend')}>
       {derived.series.map((s) => <Chart key={s.key} s={s} xs={derived.xs} cursor={cursor} onCursor={(i) => { setPlaying(false); setCursor(i); }}
         capture={derived.capture} length={derived.length} xMin={derived.xMin} xMax={derived.xMax} />)}
     </div>

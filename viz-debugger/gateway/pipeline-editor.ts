@@ -152,7 +152,7 @@ class ObservationRuntime {
   observe(env: Envelope): void {
     const starts = this.sourcesByEntity.get(env.entity);
     if (!starts || starts.length === 0) return;
-    const summary = env.channel + ' · ' + summarize(env.payload);
+    const summary = env.channel + ', ' + summarize(env.payload);
     const seen = new Set<string>();
     const walk = (id: string, origin: NodeObservation['origin']) => {
       if (seen.has(id)) return;
@@ -174,7 +174,7 @@ class ObservationRuntime {
       version: this.graph?.version ?? null,
       since: this.since,
       executor:
-        '목 실행기 — source 노드는 목 게이트웨이가 실제 발행한 봉투를 세고, 하류 노드는 그 값을 그대로 흘려보낸다. 변환이 실제로 수행되지는 않는다.',
+        '목 실행기: source 노드는 목 게이트웨이가 실제 발행한 봉투를 세고, 하류 노드는 그 값을 그대로 흘려보낸다. 변환이 실제로 수행되지는 않는다.',
       nodes: clone([...this.state.values()]),
     };
   }
@@ -244,7 +244,7 @@ export class PipelineEditorEngine {
       rows: n.kind === 'source' ? 60 : Math.max(1, 60 - i * 4),
       elapsed_ms: 7 + i * 11,
     }));
-    return { ok: true, issues: [], token, outputs, executor: '목 시험 실행 — 행 수와 소요 시간은 지어낸 값이다' };
+    return { ok: true, issues: [], token, outputs, executor: '목 시험 실행: 행 수와 소요 시간은 지어낸 값이다' };
   }
 
   commit(graph: PipelineContract, token: string, layout?: Record<string, NodeLayout>) {

@@ -79,14 +79,14 @@ export function relayTarget(url, method = 'GET') {
   const verb = String(method).toUpperCase();
   const allowed = verb === 'POST' ? CAPABILITY_POST_ENDPOINTS : CAPABILITY_ENDPOINTS;
   if (!allowed.includes(rest)) {
-    return { error: `${verb} 으로 열린 경로는 ${allowed.join(' · ')} 뿐입니다` };
+    return { error: `${verb} 으로 열린 경로는 ${allowed.join(', ')} 뿐입니다` };
   }
   const raw = new URLSearchParams(query).get('base') ?? '';
   let base;
   try { base = new URL(raw); } catch { return { error: 'base 가 주소가 아닙니다' }; }
   if (base.protocol !== 'http:' && base.protocol !== 'https:') return { error: 'base 는 http(s) 만 받습니다' };
   if (base.username !== '' || base.password !== '' || (base.pathname !== '/' && base.pathname !== '') || base.search !== '' || base.hash !== '') {
-    return { error: 'base 는 경로·쿼리 없는 주소(http://host:port)여야 합니다' };
+    return { error: 'base 는 경로/쿼리 없는 주소(http://host:port)여야 합니다' };
   }
   return { endpoint: rest, method: verb, upstream: `${base.origin}/api/${rest}` };
 }
@@ -117,7 +117,7 @@ async function relayOnce(res, upstream, fetcher, body = null) {
     const out = Buffer.from(await response.arrayBuffer());
     send(res, response.status, out, response.headers.get('content-type') ?? 'application/json');
   } catch (error) {
-    fail(res, 502, `기능 상태 서비스에 닿지 못했습니다 — ${error instanceof Error ? error.message : String(error)}`);
+    fail(res, 502, `기능 상태 서비스에 닿지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     clearTimeout(timer);
   }
@@ -150,7 +150,7 @@ export async function handleCapability(req, res, next, fetcher = globalThis.fetc
   const verb = (req.method ?? 'GET').toUpperCase();
   const target = relayTarget(req.url ?? '', verb);
   if (target === null) return next();
-  if (verb !== 'GET' && verb !== 'POST') { fail(res, 405, 'GET · POST 만 받습니다'); return undefined; }
+  if (verb !== 'GET' && verb !== 'POST') { fail(res, 405, 'GET, POST 만 받습니다'); return undefined; }
   if ('error' in target) { fail(res, 400, target.error); return undefined; }
   if (verb === 'GET') return relayOnce(res, target.upstream, fetcher);
   let body;

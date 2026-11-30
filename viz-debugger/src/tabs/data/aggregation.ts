@@ -133,7 +133,7 @@ export function describeAggregation(a: Aggregation): string {
   if (a.level) parts.push(t('ag.layer', { level: t(LEVEL_LABEL_KEY[a.level]) ?? a.level }));
   if (a.method) parts.push(a.method);
   if (a.windowSec) parts.push(t('ag.window', { sec: a.windowSec }));
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 /**

@@ -133,7 +133,7 @@ export function missionRecordsMiddleware(root = recordsDir(), routes = LOCAL_ROU
       if (parts[0] === 'api' && parts[1] === 'runs') {
         if (parts.length === 2 && req.method === 'GET') return send(res, 200, { dir: routes.dir ?? root, runs: listRuns(root) });
         const [, , date, run, ...rest] = parts;
-        if (!DATE.test(date ?? '') || !RUN.test(run ?? '')) return send(res, 400, { error: '날짜·판 이름 형식이 아닙니다' });
+        if (!DATE.test(date ?? '') || !RUN.test(run ?? '')) return send(res, 400, { error: '날짜/판 이름 형식이 아닙니다' });
         const runDir = join(root, date, run);
         if (rest.length === 1 && rest[0] === 'files' && req.method === 'GET') {
           if (!existsSync(runDir)) return send(res, 404, { error: '없는 판입니다' });

@@ -74,7 +74,7 @@ async function call<T>(
     if (!response.ok) {
       const words = [said.error, said.detail, typeof said.stream === 'string' ? `stream ${said.stream}` : undefined]
         .filter((word): word is string => typeof word === 'string' && word !== '');
-      return fail('http', `HTTP ${response.status}${words.length > 0 ? ` ${words.join(' · ')}` : ''}`, response.status);
+      return fail('http', `HTTP ${response.status}${words.length > 0 ? ` ${words.join(', ')}` : ''}`, response.status);
     }
     const value = parse(raw);
     return value === null ? fail('shape', url.replace(/^https?:\/\/[^/]+/, ''), response.status) : { ok: true, value };

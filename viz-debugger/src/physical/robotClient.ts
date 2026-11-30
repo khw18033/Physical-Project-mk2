@@ -239,10 +239,10 @@ function attachDriver(url: string | null): void {
         const tasks = currentMission().tasks;
         const planTargets = generated.filter((item) => item.kind === 'command').map((item) => tasks.find((task) => task.id === item.taskId)?.target);
         const away = walker.deviceId === null ? [] : planTargetsAway(planTargets, walker.deviceId);
-        if (away.length > 0) noteIssue('steps', 'robot', t('grun.targetAway', { plan: away.join(' · '), device: walker.deviceId ?? '' }));
+        if (away.length > 0) noteIssue('steps', 'robot', t('grun.targetAway', { plan: away.join(', '), device: walker.deviceId ?? '' }));
         const missing = undeclaredActions(walker.client, generated);
         if (missing.length > 0) {
-          noteIssue('steps', 'robot', t('grun.undeclared', { actions: missing.join(' · ') }));
+          noteIssue('steps', 'robot', t('grun.undeclared', { actions: missing.join(', ') }));
           return;
         }
         void startGeneratedRun(walker.client, generated).then((outcome) => {

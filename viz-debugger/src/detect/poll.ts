@@ -237,7 +237,7 @@ export async function pollOnce(expected = 8, stepDeg = 45): Promise<void> {
           ? { key: target === 'box' ? 'dpl.box.noneFound' : 'dpl.noneFound', vars: { expected } }
           : { key: target === 'box' ? 'dpl.box.judged' : 'dpl.judged', vars: { deg: chosen.rotation_deg } },
         // 값만 있는 줄 — 각도와 점수다. 옮길 글자가 없다.
-        detail: detectState().frames.filter((f) => f.found).map((f) => `${f.rotation_deg}° ${(detectState().evidence[f.frame]?.final_score ?? 0).toFixed(3)}`).join(' · '),
+        detail: detectState().frames.filter((f) => f.found).map((f) => `${f.rotation_deg}° ${(detectState().evidence[f.frame]?.final_score ?? 0).toFixed(3)}`).join(', '),
         tasks: [DETECT_TASKS.judge],
       });
     }
@@ -275,7 +275,7 @@ export async function pollOnce(expected = 8, stepDeg = 45): Promise<void> {
             { key: 'dpl.standoff', vars: { m: (path.standoff_cm / 100).toFixed(2) } },
             { key: path.path_overlay_available === false ? 'dpl.7' : 'dpl.8' },
             // 받은 그대로 — 탐지 파트와는 이 글자로 이야기한다.
-            { original: [path.turn_instruction, path.path_mode_words, chainWords(path)].filter((v) => v !== undefined && v !== '').join(' · ') },
+            { original: [path.turn_instruction, path.path_mode_words, chainWords(path)].filter((v) => v !== undefined && v !== '').join(', ') },
           ],
           tasks: [DETECT_TASKS.path],
         });
@@ -286,7 +286,7 @@ export async function pollOnce(expected = 8, stepDeg = 45): Promise<void> {
           say: { key: 'dpl.pathFailed', vars: { reason: failure.reason === undefined ? { key: 'dpl.noReason' } : { foreign: failure.reason } } },
           sayDetail: [
             { key: 'dpl.willNotMove', vars: { chain: { foreign: chainWords(failure) } } },
-            { original: [failure.reason, chainWords(failure)].filter((v) => v !== undefined && v !== '').join(' · ') },
+            { original: [failure.reason, chainWords(failure)].filter((v) => v !== undefined && v !== '').join(', ') },
           ],
           tasks: [DETECT_TASKS.path, DETECT_TASKS.approach],
         });
@@ -318,7 +318,7 @@ function chainWords(path: DetectPath): string {
 function gateLine(evidence: DetectFrameEvidence): string {
   const gates = Object.entries(evidence.mandatory_gates ?? {});
   if (gates.length === 0) return t('dpl.10');
-  return gates.map(([name, gate]) => `${gate.passed ? '✓' : '✕'} ${gateWords(name, gate)}`).join(' · ');
+  return gates.map(([name, gate]) => `${gate.passed ? '✓' : '✕'} ${gateWords(name, gate)}`).join(', ');
 }
 
 /**

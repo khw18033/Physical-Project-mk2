@@ -169,7 +169,6 @@ export function MissionHistoryList({ compact = false }: { compact?: boolean }) {
     {replaying !== null && <div className="history-replaying">
       <b>{t('hist.replaying')}</b> <code>{replaying.date}/{replaying.run}</code>
       <button type="button" className="history-action" onClick={() => closeRecordReplay()}>{t('hist.closeReplay')}</button>
-      <small>{t('hist.replayNote')}</small>
     </div>}
     {recorderLine !== null && <p className="history-recorder">
       {recorderLine}
@@ -180,8 +179,7 @@ export function MissionHistoryList({ compact = false }: { compact?: boolean }) {
     {runs === null
       ? <SessionEntries entries={entries} compact={compact} />
       : runs.length === 0
-        ? <p className="history-empty">{t('hist.noSaved')}<small>{t('hist.noSavedWhy')}</small>
-        </p>
+        ? <p className="history-empty">{t('hist.noSaved')}</p>
         : groupByDate(runs).map(([date, items]) => <section key={date} className="history-day">
           <h3>{dateWords(date)} <small>{t('hist.runCount', { n: items.length })}</small></h3>
           <ul>
@@ -244,12 +242,12 @@ function ControlRunLine({ item, summary, compact, recording, viewing, onOpen }: 
     <span className="history-count">{imported !== null ? t('ctl.importedCounts', { n: summary.telemetry?.samples ?? 0 }) : t('ctl.counts', summary.counts)}</span>
     <button type="button" className="history-action" onClick={() => onOpen(item)}>{t('ctl.view')}</button>
     {!compact && flight !== null && <small className="history-label">
-      {flight.dryRun === true ? 'dry-run · ' : (flight.dryRuns ?? 0) > 0 ? `${t('ctl.dryThenFlight', { n: flight.dryRuns ?? 0 })} · ` : ''}{flight.script ?? '—'}
-      {flight.phase !== null && ` · ${t(`flight.phase.${flight.phase}`)}`}
-      {flight.landing !== undefined && flight.landing !== 'none' && flight.landing !== 'confirmed' && ` · ${t(`flight.landing.short.${flight.landing}`)}`}
-      {imported !== null ? (imported.result !== null && ` · ${imported.result}`)
-        : flight.outcome !== null && ` · ${t(`flight.outcome.${flight.outcome}`, { code: flight.exitCode ?? '' })}`}
-      {flight.emergencies > 0 && ` · ${t('ctl.emergencies', { n: flight.emergencies })}`}
+      {flight.dryRun === true ? 'dry-run, ' : (flight.dryRuns ?? 0) > 0 ? `${t('ctl.dryThenFlight', { n: flight.dryRuns ?? 0 })}, ` : ''}{flight.script ?? '-'}
+      {flight.phase !== null && `, ${t(`flight.phase.${flight.phase}`)}`}
+      {flight.landing !== undefined && flight.landing !== 'none' && flight.landing !== 'confirmed' && `, ${t(`flight.landing.short.${flight.landing}`)}`}
+      {imported !== null ? (imported.result !== null && `, ${imported.result}`)
+        : flight.outcome !== null && `, ${t(`flight.outcome.${flight.outcome}`, { code: flight.exitCode ?? '' })}`}
+      {flight.emergencies > 0 && `, ${t('ctl.emergencies', { n: flight.emergencies })}`}
     </small>}
     {!compact && summary.missions.length > 0 && <small className="history-label">
       {t('ctl.duringMission', { ids: summary.missions.map((m) => m.missionId).join(', ') })}
@@ -288,7 +286,7 @@ function RunLine({ item, compact, recordingFolder, replayingKey, opening, onOpen
     {mission?.path != null && <small className="history-label">{t('hist.path', { turn: mission.path.turnInstruction, forward: mission.path.forwardM.toFixed(2) })}</small>}
     {mission?.pathFailure != null && <small className="history-why">{t('hist.pathFailed', { reason: mission.pathFailure })}</small>}
     {mission !== null && mission.failedTaskId !== null && <small className="history-why">
-      {mission.failedTaskId}{mission.reason !== '' && ` · ${mission.reason}`}
+      {mission.failedTaskId}{mission.reason !== '' && `, ${mission.reason}`}
     </small>}
     {mission !== null && mission.failedTaskId === null && mission.reason !== '' && <small className="history-why">{mission.reason}</small>}
     {mission === null && <small className="history-why">{t('hist.unreadable')}</small>}
@@ -306,8 +304,7 @@ function SessionEntries({ entries, compact }: { entries: ReturnType<typeof useMi
   // `t()` 는 값을 줄 뿐 리렌더를 안 일으킨다 — 컴포넌트마다 건다 (지시서 §2 ①).
   useLang();
   if (entries.length === 0) {
-    return <p className="history-empty">{t('hist.noFinished')}<small>{t('hist.noFinishedWhy')}</small>
-    </p>;
+    return <p className="history-empty">{t('hist.noFinished')}</p>;
   }
   return <ul>
     {entries.map((entry, index) => <li key={`${entry.missionId}-${entry.endedAtIso}-${index}`} className={`is-${entry.outcome}`}>
@@ -318,7 +315,7 @@ function SessionEntries({ entries, compact }: { entries: ReturnType<typeof useMi
       {!compact && <small className="history-label">{entry.label}</small>}
       {/* 실패한 노드와 사유 — **없으면 아무것도 안 적는다.** */}
       {entry.failedTaskId !== null && <small className="history-why">
-        {entry.failedTaskId}{entry.reason !== '' && ` · ${entry.reason}`}
+        {entry.failedTaskId}{entry.reason !== '' && `, ${entry.reason}`}
       </small>}
       {entry.failedTaskId === null && entry.reason !== '' && <small className="history-why">{entry.reason}</small>}
     </li>)}

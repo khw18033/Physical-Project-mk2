@@ -64,7 +64,7 @@ export function toGbnf(root: JsonSchema, contracts: ReadonlyMap<string, JsonSche
   }
 
   const lines = [
-    '# 이 문법은 손으로 쓰지 않는다 — contracts/mission.schema.json 에서 뽑았다',
+    '# 이 문법은 손으로 쓰지 않는다. contracts/mission.schema.json 에서 뽑았다',
     '# (src/generate/gbnf.ts). 계약을 고치면 문법도 같이 바뀐다.',
     `root ::= ${rootName}`,
     '',
@@ -170,7 +170,7 @@ export function toGbnf(root: JsonSchema, contracts: ReadonlyMap<string, JsonSche
       }
       return `"{" ws ${requiredPart}${optionalPart} "}" ws`;
     }
-    throw new Error(`GBNF 로 옮길 수 없는 타입이다: ${type} (${name}) — 조용히 넘기면 문법이 계약보다 느슨해진다`);
+    throw new Error(`GBNF 로 옮길 수 없는 타입이다: ${type} (${name}): 조용히 넘기면 문법이 계약보다 느슨해진다`);
   }
 }
 

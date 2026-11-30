@@ -201,7 +201,7 @@ export function receiveUplink(
   for (const effect of effects) {
     if (effect.kind !== 'task-failed') continue;
     const action = robotSession().commands[effect.commandId]?.action ?? null;
-    const who = effect.taskId === NO_NODE ? (action ?? t('rb.unnamed')) : `${effect.taskId}${action === null ? '' : ` · ${action}`}`;
+    const who = effect.taskId === NO_NODE ? (action ?? t('rb.unnamed')) : `${effect.taskId}${action === null ? '' : `, ${action}`}`;
     const why = [effect.code, effect.message].filter((v) => v !== null && v !== '').join(' ');
     noteIssue(`task:${effect.taskId}`, 'robot', t('rb.failed', { who, why: why || t('rb.noReason') }));
   }

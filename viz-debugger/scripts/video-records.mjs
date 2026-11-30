@@ -166,7 +166,7 @@ export function videoRecordsMiddleware(root = videoDir(), lookup = hostNameOf) {
       }
       const item = open.get(params.get('id') ?? '');
       if ((action === 'append' || action === 'close') && req.method === 'POST' && item === undefined) {
-        return send(res, 404, { error: '열린 녹화가 아닙니다 — 개발 서버가 다시 떴을 수 있습니다' });
+        return send(res, 404, { error: '열린 녹화가 아닙니다. 개발 서버가 다시 떴을 수 있습니다' });
       }
       if (action === 'append' && req.method === 'POST') {
         const chunk = await readBody(req, MAX_CHUNK);

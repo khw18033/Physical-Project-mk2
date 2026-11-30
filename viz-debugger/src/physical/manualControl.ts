@@ -477,7 +477,7 @@ export function isZero(velocity: Velocity): boolean {
 
 /** 키 이름 — 화면에 적는 글자. `KeyW` → `W`, `ArrowUp` → `↑`. */
 export function keyLabel(code: string | null): string {
-  if (code === null) return '—';
+  if (code === null) return '-';
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
   if (code.startsWith('Numpad')) return 'Num ' + code.slice(6);

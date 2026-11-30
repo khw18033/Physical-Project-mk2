@@ -21,7 +21,7 @@ import { t } from '../i18n/dict.ts';
 import { useLang } from '../shared/language.ts';
 
 /** `2026-11-19T10:42:05.000Z` → 이 기기 시각 `10:42:05`. */
-const clock = (iso: string | null) => (iso === null ? '—' : new Date(iso).toLocaleTimeString('en-GB', { hour12: false }));
+const clock = (iso: string | null) => (iso === null ? '-' : new Date(iso).toLocaleTimeString('en-GB', { hour12: false }));
 
 export function HistoryServerBar() {
   useLang();
@@ -41,7 +41,7 @@ export function HistoryServerBar() {
     switch (server.state) {
       case 'unset': return t('hsrv.state.unset');
       case 'checking': return t('hsrv.state.checking');
-      case 'connected': return t('hsrv.state.connected', { ms: server.latencyMs ?? 0, n: server.listedRunCount ?? '—' });
+      case 'connected': return t('hsrv.state.connected', { ms: server.latencyMs ?? 0, n: server.listedRunCount ?? '-' });
       case 'unstable': return t('hsrv.state.unstable', { n: server.okStreak });
       case 'unreachable': return t('hsrv.state.unreachable');
       case 'wrong-service': return t('hsrv.state.wrongService');

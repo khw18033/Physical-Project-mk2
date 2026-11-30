@@ -60,7 +60,7 @@ function saveDraft(d: SarPlanDraft): void {
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-const fmt = (v: number | null | undefined, digits = 1) => (v === null || v === undefined ? '—' : v.toFixed(digits));
+const fmt = (v: number | null | undefined, digits = 1) => (v === null || v === undefined ? '-' : v.toFixed(digits));
 const bytes = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.round(n / 1e3)} kB`);
 
 /** 이 노드가 보는 장비 — 명령을 받을 장비가 먼저, 없으면 SAR 보고를 보낸 장비, 그것도 없으면 GPS 를 보고한 장비. */
@@ -169,10 +169,9 @@ function Step({ n, title, help, level, open, children }: {
   n: number; title: string; help: string; level: Level | 'now' | 'todo'; open?: boolean; children: ReactNode;
 }) {
   return <details className={`sar-guide-step sar-guide-step--${level}`} open={open}>
-    <summary>
+    <summary title={help}>
       <span className="sar-guide-n">{level === 'good' ? '✓' : n}</span>
       <b>{title}</b>
-      <small>{help}</small>
     </summary>
     <div className="sar-guide-body">{children}</div>
   </details>;
@@ -233,7 +232,7 @@ export function SarPassZoom({ deviceId: pinned, readOnly = false }: { deviceId?:
   // ① 준비 점검
   const checks: CheckItem[] = [
     { key: 'broker', level: link.client !== null ? 'good' : 'bad', label: t('sar.check.broker'),
-      detail: link.client !== null ? t('sar.check.brokerOk', { id: deviceId ?? '—' }) : (link.reason || t('sar.link.noDevice')),
+      detail: link.client !== null ? t('sar.check.brokerOk', { id: deviceId ?? '-' }) : (link.reason || t('sar.link.noDevice')),
       fix: t('sar.check.brokerFix') },
     { key: 'state', level: tel !== null && !isTelemetryStale(tel) ? 'good' : 'bad', label: t('sar.check.state'),
       detail: tel === null ? t('sar.check.stateNone') : isTelemetryStale(tel) ? t('sar.check.stateStale') : t('sar.check.stateOk'),
@@ -254,7 +253,7 @@ export function SarPassZoom({ deviceId: pinned, readOnly = false }: { deviceId?:
       detail: report === null ? t('sar.check.radarUnknown') : report.capAck === null ? t('sar.check.radarNone') : t('sar.check.radarOk'),
       fix: t('sar.check.radarFix') },
     { key: 'data', level: data.ok === true ? 'good' : data.base === '' ? 'warn' : data.ok === false ? 'warn' : 'unknown', label: t('sar.check.data'),
-      detail: data.ok === true ? t('sar.check.dataOk', { url: data.base, free: data.freeBytes === null ? '—' : bytes(data.freeBytes) })
+      detail: data.ok === true ? t('sar.check.dataOk', { url: data.base, free: data.freeBytes === null ? '-' : bytes(data.freeBytes) })
         : data.base === '' ? t('sar.check.dataNoUrl') : t('sar.check.dataFail', { url: data.base }),
       fix: t('sar.check.dataFix') },
   ];
@@ -347,7 +346,6 @@ export function SarPassZoom({ deviceId: pinned, readOnly = false }: { deviceId?:
       <small>{unit}</small></label>;
 
   return <div className="sar-zoom sar-guide">
-    <p className="sar-lead">{t('sar.lead')}</p>
     <div className={`sar-next${running ? ' is-running' : ''}`}><b>{t('sar.next.title')}</b><span>{next}</span></div>
 
     <Step n={1} title={t('sar.step.check')} help={t('sar.step.checkHelp')} level={step1} open={step1 !== 'good'}>
@@ -378,11 +376,11 @@ export function SarPassZoom({ deviceId: pinned, readOnly = false }: { deviceId?:
       </div>
       {line && <p className={step2 === 'bad' ? 'sar-bad' : 'sar-ok'}>{t('sar.plan.lineInfo', { m: line.lengthM.toFixed(1), deg: line.headingDeg.toFixed(0), lead: lead.toFixed(0) })}</p>}
       <div className="sar-cr">
-        <div className="sar-cr-head"><b>{t('cr.title')}</b><small>{t('cr.help')}</small></div>
+        <div className="sar-cr-head"><b title={t('cr.help')}>{t('cr.title')}</b></div>
         {reflectors.length === 0 ? <p className="sar-hint">{t('cr.none')}</p> : <table className="sar-table"><tbody>
           {reflectors.map((cr, i) => { const c = crChecks[i]; return <tr key={i} className={c && !c.ok ? 'is-missed' : ''}>
             <td><b>CR{i + 1}</b><small>{cr.lat.toFixed(7)}, {cr.lon.toFixed(7)}</small></td>
-            <td>{c === null ? '—' : c.ok ? <span className="sar-ok">✓ {t('cr.seen')}</span> : <span className="sar-bad">✕ {t('cr.notSeen')}</span>}</td>
+            <td>{c === null ? '-' : c.ok ? <span className="sar-ok">✓ {t('cr.seen')}</span> : <span className="sar-bad">✕ {t('cr.notSeen')}</span>}</td>
             <td>{c === null ? t('cr.needLine') : t('cr.detail', { g: c.groundRangeM.toFixed(1), a: c.alongM.toFixed(1), r: c.slantRangeM.toFixed(1), ap: c.apertureM.toFixed(1), pct: Math.round(c.apertureFraction * 100) })}
               {c?.why.map((w) => <small key={w.key} className="sar-bad">{t(w.key, w.vars)}</small>)}</td>
             <td><button type="button" onClick={() => setReflectors(reflectors.filter((_, j) => j !== i))}>{t('cr.remove')}</button></td>
@@ -393,9 +391,7 @@ export function SarPassZoom({ deviceId: pinned, readOnly = false }: { deviceId?:
           <a className="sar-btn" download="reflectors.csv" href={`data:text/csv;charset=utf-8,${encodeURIComponent(crCsv)}`}>{t('cr.csv')}</a>
           <a className="sar-btn" download="radar.json" href={`data:application/json;charset=utf-8,${encodeURIComponent(radarJson(antenna))}`}>{t('cr.radarJson')}</a>
         </div>
-        <p className="sar-hint">{t('cr.tip')}</p>
         <details className="sar-more"><summary>{t('cr.antenna')}</summary>
-          <p className="sar-hint">{t('cr.antennaHelp')}</p>
           <div className="sar-seg sar-mapmode" role="group">
             {(['right', 'left'] as const).map((sd) => <button key={sd} type="button" className={antenna.side === sd ? 'active' : ''}
               onClick={() => setAntenna({ ...antenna, side: sd })}>{t(`cr.side.${sd}`)}</button>)}
@@ -412,8 +408,7 @@ export function SarPassZoom({ deviceId: pinned, readOnly = false }: { deviceId?:
             {antField('cr.prf', 'prfHz', 10, 'Hz')}
           </div></div>
         </details>
-        <details className="sar-more"><summary>{t('cr.lever')}</summary>
-          <p className="sar-hint">{t('cr.leverHelp')}</p>
+        <details className="sar-more"><summary title={t('cr.leverHelp')}>{t('cr.lever')}</summary>
           <div className="sar-plan-grid"><div>
             <b>{t('cr.lever.ant')}</b>
             {antField('cr.lever.fwd', 'antFwdM', 0.005, 'm')}
@@ -425,7 +420,6 @@ export function SarPassZoom({ deviceId: pinned, readOnly = false }: { deviceId?:
             {antField('cr.lever.right', 'gnssRightM', 0.005, 'm')}
             {antField('cr.lever.down', 'gnssDownM', 0.005, 'm')}
           </div></div>
-          <p className="sar-hint">{t('cr.leverPx4')}</p>
         </details>
       </div>
       <details className="sar-more"><summary>{t('sar.plan.byNumbers')}</summary>
@@ -449,8 +443,7 @@ export function SarPassZoom({ deviceId: pinned, readOnly = false }: { deviceId?:
         </div>
       </div>
       <PlanBudget draft={draft} wind={fcxReport?.wind ?? null} antenna={antenna} />
-      <details className="sar-more"><summary>{t('sar.plan.advanced')}</summary>
-        <p className="sar-hint">{t('sar.plan.advancedHelp')}</p>
+      <details className="sar-more"><summary title={t('sar.plan.advancedHelp')}>{t('sar.plan.advanced')}</summary>
         <div className="sar-plan-grid">
           <div>
             {numberField('sar.plan.leadIn', draft.leadInM, (v) => setDraft({ ...draft, leadInM: v }), { step: 1, min: 0, unit: 'm' })}
@@ -480,7 +473,7 @@ export function SarPassZoom({ deviceId: pinned, readOnly = false }: { deviceId?:
     <Step n={4} title={t('sar.step.run')} help={t('sar.step.runHelp')} level={running ? 'good' : canStart ? 'now' : 'todo'} open>
       <dl className="device-facts">
         <div><dt>{t('sar.run.device')}</dt><dd>{deviceId ?? t('sar.run.noDevice')}</dd></div>
-        {!readOnly && link.client !== null && <div><dt>{t('sar.run.declared')}</dt><dd>{t(`sar.support.${link.start}`)} · sar_abort {t(`sar.support.${link.abort}`)}</dd></div>}
+        {!readOnly && link.client !== null && <div><dt>{t('sar.run.declared')}</dt><dd>{t(`sar.support.${link.start}`)}, sar_abort {t(`sar.support.${link.abort}`)}</dd></div>}
         <div><dt>{t('sar.run.rtk')}</dt><dd><RtkBadge level={rtk} />{draft.requireRtk && rtk !== 'fixed' && <em className="sar-warn"> {t('sar.run.rtkBlocks', { level: t(RTK_LABEL_KEY[rtk]) })}</em>}</dd></div>
       </dl>
       {readOnly ? <p className="sar-hint">{t('sar.run.readOnly')}</p> : <>
@@ -496,7 +489,6 @@ export function SarPassZoom({ deviceId: pinned, readOnly = false }: { deviceId?:
           {busy === 'abort' ? t('sar.run.sending') : t('sar.run.abort')}
         </button>
       </div>
-      {link.start !== 'yes' && <p className="sar-hint">{t('sar.run.sshHint')}</p>}
       {outcome !== null && <p className={outcome.result.accepted === true ? 'sar-ok' : outcome.result.accepted === false || !outcome.result.sent ? 'sar-bad' : 'sar-warn'}>
         {t(outcome.action === 'start' ? 'sar.run.startResult' : 'sar.run.abortResult', { message: outcome.result.message })}
       </p>}
@@ -531,7 +523,6 @@ function PlanBudget({ draft, wind, antenna }: { draft: SarPlanDraft; wind: { spe
     <div className={`sar-budget-card is-${fx?.level ?? 'none'}`}>
       <div className="sar-budget-head">
         <b>{t('plan.wind.title')}</b>
-        <small>{wind?.speedMps != null ? t('plan.wind.fromFc') : t('plan.wind.manual')}</small>
       </div>
       <div className="sar-budget-body">
         {line && <WindRose headingDeg={line.headingDeg} wind={w} side={antenna.side} />}
@@ -622,7 +613,7 @@ function Progress({ report }: { report: SarReport }) {
       <div><dt>{t('sar.live.headingErr')}</dt><dd>{fmt(live?.headingErrDeg)}°</dd></div>
       <div><dt>{t('sar.live.cross')}</dt><dd>{fmt(live?.crossTrackM, 2)} m</dd></div>
       <div><dt>{t('sar.live.along')}</dt><dd>{fmt(along)} / {fmt(lengthM)} m</dd></div>
-      <div><dt>{t('sar.live.mode')}</dt><dd>{live?.flightMode ?? '—'} · {live?.gpsFix ?? '—'}</dd></div>
+      <div><dt>{t('sar.live.mode')}</dt><dd>{live?.flightMode ?? '-'}, {live?.gpsFix ?? '-'}</dd></div>
       {report.battery && <div><dt>{t('sar.live.battery')}</dt><dd>{t('sar.live.batteryValue', { b: report.battery.batteryPct.toFixed(0), need: report.battery.needPct.toFixed(0), rate: (report.battery.drainPctS * 60).toFixed(1) })}</dd></div>}
       <div><dt>{t('sar.live.learned')}</dt><dd>{t('sar.live.learnedValue', { lead: fmt(last?.leadInM, 0), cap: fmt(last?.capLeadS, 2) })}</dd></div>
       <div><dt>{t('sar.live.clock')}</dt>
@@ -637,7 +628,7 @@ function Progress({ report }: { report: SarReport }) {
 }
 
 function localTime(unix: number | null): string {
-  if (unix === null) return '—';
+  if (unix === null) return '-';
   return new Date(unix * 1000).toLocaleTimeString(undefined, { hour12: false }) + `.${String(Math.round((unix % 1) * 1000)).padStart(3, '0')}`;
 }
 
@@ -660,13 +651,13 @@ function PassTable({ report }: { report: SarReport }) {
       <tbody>{report.passes.map((p) => <tr key={p.passNo} className={p.valid === false ? 'is-missed' : ''}>
         <td>{p.passNo}</td>
         <td>{p.valid === null ? '…' : p.valid ? <span className="sar-ok">✓ {t('sar.log.valid')}</span>
-          : <span className="sar-bad">✕ {t('sar.log.invalid')}<small>{p.reasons.join(' · ')}</small></span>}</td>
-        <td>{p.effStartAlongM === null ? '—' : `${p.effStartAlongM.toFixed(1)} ~ ${fmt(p.effEndAlongM, 1)} m`}{length !== null && <small>{t('sar.log.target', { m: length.toFixed(0) })}</small>}</td>
+          : <span className="sar-bad">✕ {t('sar.log.invalid')}<small>{p.reasons.join(', ')}</small></span>}</td>
+        <td>{p.effStartAlongM === null ? '-' : `${p.effStartAlongM.toFixed(1)} ~ ${fmt(p.effEndAlongM, 1)} m`}{length !== null && <small>{t('sar.log.target', { m: length.toFixed(0) })}</small>}</td>
         <td>{localTime(p.startUnix)}{p.fcStartUnix !== null && <small>FC {p.fcStartUnix.toFixed(3)}</small>}</td>
-        <td>{p.ackOnLatencyS === null ? '—' : `${p.ackOnLatencyS.toFixed(2)} s`}{p.capLeadS ? <small>{t('sar.log.leadUsed', { s: p.capLeadS.toFixed(2) })}</small> : null}</td>
+        <td>{p.ackOnLatencyS === null ? '-' : `${p.ackOnLatencyS.toFixed(2)} s`}{p.capLeadS ? <small>{t('sar.log.leadUsed', { s: p.capLeadS.toFixed(2) })}</small> : null}</td>
         <td>{fmt(p.meanSpeedMps, 2)} m/s</td>
         <td>{t('sar.log.maxErrValue', { v: fmt(p.maxSpeedErrMps, 2), x: fmt(p.maxCrossTrackM, 2), z: fmt(p.maxAltErrM, 2), h: fmt(p.maxHeadingErrDeg, 1), c: fmt(p.maxCourseErrDeg, 1) })}</td>
-        <td className={p.worstFix !== null && p.worstFix !== 'RTK_FIXED' ? 'sar-bad' : ''}>{p.worstFix ?? '—'}</td>
+        <td className={p.worstFix !== null && p.worstFix !== 'RTK_FIXED' ? 'sar-bad' : ''}>{p.worstFix ?? '-'}</td>
       </tr>)}</tbody>
     </table>
     <a className="sar-download" download={`sar_passes_${report.deviceId}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>
@@ -707,7 +698,7 @@ function DataPanel({ data, reflectors }: { data: ReturnType<typeof useDataServer
               <b className="sar-pass-no">{t('sar.data.pass', { n: p.pass_no })}</b>
               {p.valid ? <span className="sar-chip is-ok">✓ {t('sar.log.valid')}</span> : <span className="sar-chip is-bad">✕ {t('sar.log.invalid')}</span>}
               <span className="sar-pass-radar">{t('sar.data.radarFiles', { n: p.radar_files.length, size: bytes(p.radar_bytes) })}</span>
-              {p.valid === false && p.reasons.length > 0 && <small className="sar-pass-why">{p.reasons.join(' · ')}</small>}
+              {p.valid === false && p.reasons.length > 0 && <small className="sar-pass-why">{p.reasons.join(', ')}</small>}
             </div>
             <div className="sar-pass-actions">
               {p.traj_csv && <button type="button" className={`sar-act${inspect === key ? ' is-on' : ''}`}

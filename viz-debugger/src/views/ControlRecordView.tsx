@@ -21,7 +21,7 @@ type Loaded = { summary: ControlRecordSummary; progress: ControlProgress };
 
 const clockWords = (ms: number) => new Date(ms).toLocaleTimeString([], { hour12: false });
 const secWords = (ms: number) => (ms / 1000).toFixed(1);
-const params = (p: Record<string, number>) => Object.entries(p).map(([k, v]) => `${k}=${v}`).join(' ') || '—';
+const params = (p: Record<string, number>) => Object.entries(p).map(([k, v]) => `${k}=${v}`).join(' ') || '-';
 const yesNo = (v: boolean | null) => t(v === null ? 'ctl.unknown' : v ? 'ctl.yes' : 'ctl.no');
 
 /** 장비 거절 사유 — 아는 코드만 풀어 쓴다. 모르는 것은 장비가 준 그대로. */
@@ -52,8 +52,8 @@ function EventRow({ event, startMs, actionOf }: { event: ControlEvent; startMs: 
       const config = event.config as { speed?: Record<string, number>; stepM?: number; stepDeg?: number; preset?: string } | null;
       const detail = event.mode === 'velocity'
         ? params(config?.speed ?? {})
-        : `${config?.stepM ?? '—'} m · ${config?.stepDeg ?? '—'}°`;
-      return <tr className="ctl-row is-mark">{at}<td>{t('ctl.ev.config')}</td><td colSpan={2}><code>{event.mode}</code> · {config?.preset ?? ''} · {detail}</td></tr>;
+        : `${config?.stepM ?? '-'} m, ${config?.stepDeg ?? '-'}°`;
+      return <tr className="ctl-row is-mark">{at}<td>{t('ctl.ev.config')}</td><td colSpan={2}><code>{event.mode}</code>, {config?.preset ?? ''}, {detail}</td></tr>;
     }
     case 'commanded':
       return <tr className="ctl-row is-command">{at}<td><b>{event.action}</b>{event.missionId !== null && <small>{t('ctl.mission', { id: event.missionId })}</small>}</td>
@@ -63,7 +63,7 @@ function EventRow({ event, startMs, actionOf }: { event: ControlEvent; startMs: 
       const words = event.answerKind === 'acceptance'
         ? event.accepted ? t('ctl.ans.accepted') : t(event.keepalive ? 'ctl.ans.keepaliveRejected' : 'ctl.ans.rejected', { why: rejectWords(event.code, event.message, action) })
         : event.answerKind === 'status' ? t('ctl.ans.status', { state: event.state ?? '' })
-          : t('ctl.ans.result', { status: event.status ?? '' }) + (event.code !== null || event.message !== null ? ` · ${[event.code, event.message].filter(Boolean).join(' ')}` : '');
+          : t('ctl.ans.result', { status: event.status ?? '' }) + (event.code !== null || event.message !== null ? `, ${[event.code, event.message].filter(Boolean).join(' ')}` : '');
       const bad = event.accepted === false || (event.answerKind === 'result' && event.status !== 'SUCCEEDED');
       return <tr className={`ctl-row is-answer${bad ? ' is-bad' : ''}`}>{at}<td>{t('ctl.ev.answered')}<small>{action}</small></td>
         <td colSpan={2}>{words} <small><code>{event.commandId}</code></small></td></tr>;
@@ -88,10 +88,10 @@ function FlightSection({ process, emergency }: { process: FlightProcess; emergen
     <h3>{t(emergency ? 'ctl.flight.emergency' : 'ctl.flight.head', { runId: process.runId })}</h3>
     <p className="ctl-flight__meta">
       {emergency
-        ? <>{t('ctl.flight.mode')} <code>{process.mode ?? '—'}</code></>
-        : <>dry-run {yesNo(process.dryRun)} · {t('ctl.flight.script')} <code>{process.script ?? '—'}</code> · RTK {yesNo(process.rtk)}</>}
-      {' · '}<b>{outcomeWordsOf(process)}</b>
-      {process.startedAt !== null && <> · {clockWords(process.startedAt * 1000)}{process.endedAt !== null && ` – ${clockWords(process.endedAt * 1000)}`}</>}
+        ? <>{t('ctl.flight.mode')} <code>{process.mode ?? '-'}</code></>
+        : <>dry-run {yesNo(process.dryRun)}, {t('ctl.flight.script')} <code>{process.script ?? '-'}</code>, RTK {yesNo(process.rtk)}</>}
+      {', '}<b>{outcomeWordsOf(process)}</b>
+      {process.startedAt !== null && <>, {clockWords(process.startedAt * 1000)}{process.endedAt !== null && ` – ${clockWords(process.endedAt * 1000)}`}</>}
     </p>
     {process.argv.length > 0 && <p className="ctl-flight__argv"><code>{process.argv.join(' ')}</code></p>}
     {!emergency && <ol className="ctl-phases">
@@ -107,9 +107,9 @@ function FlightSection({ process, emergency }: { process: FlightProcess; emergen
       const watch = progress.landWatch;
       return <p className={`ctl-flight__landing flight-landing--${landing}`}>
         <b>{t(`flight.landing.short.${landing}`)}</b>
-        {' · '}{t('flight.landing.recordItem', { cur: progress.liveItem ?? '?', total: progress.itemsTotal ?? '?' })}
-        {watch.seen && <> · <code>in_air={String(watch.inAir)} landed={watch.landed ?? 'None'} armed={String(watch.armed)} mode={watch.mode ?? 'None'}</code></>}
-        {watch.overlapS !== null && <> · {t('flight.landing.overlap', { s: watch.overlapS.toFixed(3) })}</>}
+        {', '}{t('flight.landing.recordItem', { cur: progress.liveItem ?? '?', total: progress.itemsTotal ?? '?' })}
+        {watch.seen && <>, <code>in_air={String(watch.inAir)} landed={watch.landed ?? 'None'} armed={String(watch.armed)} mode={watch.mode ?? 'None'}</code></>}
+        {watch.overlapS !== null && <>, {t('flight.landing.overlap', { s: watch.overlapS.toFixed(3) })}</>}
       </p>;
     })()}
     {progress.problems.length > 0 && <ul className="ctl-flight__problems">{progress.problems.map((line, i) => <li key={i}>{line}</li>)}</ul>}
@@ -166,7 +166,7 @@ export function ControlRecordView({ date, run, onClose }: { date: string; run: s
       {summary === null && error === null && <p className="ctl-pad">{t('ctl.loading')}</p>}
       {summary !== null && progress !== null && <>
         {summary.imported !== undefined && <p className="ctl-pad ctl-imported">
-          {t('ctl.importedNote', { from: [summary.imported.from, ...summary.imported.emergencyFrom, summary.imported.telemetryFrom].filter(Boolean).join(' · ') })}
+          {t('ctl.importedNote', { from: [summary.imported.from, ...summary.imported.emergencyFrom, summary.imported.telemetryFrom].filter(Boolean).join(', ') })}
           {summary.imported.result !== null && <><br /><b>{t('ctl.importedResult')}</b> {summary.imported.result}</>}
         </p>}
         <dl className="ctl-summary">
@@ -174,7 +174,7 @@ export function ControlRecordView({ date, run, onClose }: { date: string; run: s
           <div><dt>{t('ctl.f.span')}</dt><dd>{clockWords(startMs)} – {summary.endedAtIso === null ? t('ctl.noEnd') : clockWords(Date.parse(summary.endedAtIso))}</dd></div>
           <div><dt>{t('ctl.f.closed')}</dt><dd>{summary.closeReason === null ? t('ctl.noEnd') : t(`ctl.close.${summary.closeReason}`)}</dd></div>
           <div><dt>{t('ctl.f.counts')}</dt><dd>{t('ctl.counts', summary.counts)}</dd></div>
-          <div><dt>{t('ctl.f.actions')}</dt><dd>{Object.entries(summary.actions).map(([a, n]) => `${a} ×${n}`).join(' · ') || '—'}</dd></div>
+          <div><dt>{t('ctl.f.actions')}</dt><dd>{Object.entries(summary.actions).map(([a, n]) => `${a} ×${n}`).join(', ') || '-'}</dd></div>
           <div><dt>{t('ctl.f.missions')}</dt><dd>{summary.missions.length === 0 ? t('ctl.noMission')
             : summary.missions.map((m) => <span key={m.missionId}><b>{m.missionId}</b>{m.recordFolder !== null && <> <code>{m.recordFolder}</code></>} </span>)}</dd></div>
         </dl>

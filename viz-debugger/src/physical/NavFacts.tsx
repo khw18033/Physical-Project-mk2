@@ -63,7 +63,7 @@ export function NavFacts({ taskId }: { taskId: string }) {
       // IMU 값이 따로 오면 나란히 — 두 값의 부호·기준이 다르다는 것이 보여야 한다.
       if (t.yawOdometryDeg !== null) rows.push(['yaw (IMU)', tr('nav.yawImu', { deg: t.yawOdometryDeg.toFixed(1) })]);
     }
-    rows.push([tr('nav.sender'), [t.nodeId, t.entityId].filter((v) => v !== '').join(' · ') || tr('nav.senderMissing')]);
+    rows.push([tr('nav.sender'), [t.nodeId, t.entityId].filter((v) => v !== '').join(', ') || tr('nav.senderMissing')]);
     // 다시보기에서는 「몇 초 전 · 낡음」을 안 적는다 — 지난 판의 기록이다.
     rows.push(replaying
       ? [tr('nav.recordedLast'), clock(t.receivedAtMs)]
@@ -94,8 +94,8 @@ export function NavFacts({ taskId }: { taskId: string }) {
       <span>{isCancelStop(event, feed.events)
         // 유니티가 PATH_CANCEL 과 같은 순간에 보내는 정지다 — 비상 정지로 적지 않는다(노드도 실패로 안 칠한다).
         ? tr('nav.cancelStop')
-        : tr(EVENT_WORD_KEYS[event.event])}{event.pathId === null ? '' : ` · path_id ${event.pathId}`}{event.pointCount === null ? '' : tr('nav.points', { n: event.pointCount })}</span>
-      <code>{[`seq ${event.seq}`, event.source, event.note].filter((v) => v !== null && v !== '').join(' · ')}</code>
+        : tr(EVENT_WORD_KEYS[event.event])}{event.pathId === null ? '' : `, path_id ${event.pathId}`}{event.pointCount === null ? '' : tr('nav.points', { n: event.pointCount })}</span>
+      <code>{[`seq ${event.seq}`, event.source, event.note].filter((v) => v !== null && v !== '').join(', ')}</code>
     </li>)}
   </ol>;
 }

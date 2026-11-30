@@ -46,9 +46,9 @@ export function DeviceStrip({ device }: { device: Hardware }) {
   // `t()` 는 값을 줄 뿐 리렌더를 안 일으킨다 — 빼면 언어를 바꿔도 이 일곱 칸만 옛 언어로 남는다.
   useLang();
   return <div className="device-strip">
-    <b>{device.id}<small>{device.kind} · {device.connection}</small></b>
+    <b>{device.id}<small>{device.kind}, {device.connection}</small></b>
     <span>{t('strip.battery')}<strong>{device.battery}%</strong></span>
-    <span>{t('strip.network')}<strong>{device.rssi} dBm · {device.latency} ms</strong></span>
+    <span>{t('strip.network')}<strong>{device.rssi} dBm, {device.latency} ms</strong></span>
     <span>{t('strip.ip')}<strong>{device.ip}</strong></span>
     <span>{t('strip.firmware')}<strong>{device.firmware}</strong></span>
     <span>{t('strip.jointTemp')}<strong>{device.temperature} °C</strong></span>

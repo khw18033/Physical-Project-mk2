@@ -83,7 +83,7 @@ export function checkScanHold(): void {
       appendDetectLog({
         lane: 'robot', level: 'info',
         say: { key: latched ? 'sc.acceptedLatched' : 'sc.acceptedNext', vars: { deg: hold.rotationDeg } },
-        detail: Object.entries(answer.result).map(([k, v]) => `${k}=${v}`).join(' · '),
+        detail: Object.entries(answer.result).map(([k, v]) => `${k}=${v}`).join(', '),
         tasks,
       });
       return;
@@ -92,7 +92,7 @@ export function checkScanHold(): void {
     const message = answer.kind === 'status' ? '' : answer.message ?? '';
     appendDetectLog({
       lane: 'robot', level: 'warn',
-      say: { key: 'sc.rejected', vars: { deg: hold.rotationDeg, why: [code.trim(), message].filter((v) => v !== '').join(' · ') || t('sc.noReason') } },
+      say: { key: 'sc.rejected', vars: { deg: hold.rotationDeg, why: [code.trim(), message].filter((v) => v !== '').join(', ') || t('sc.noReason') } },
       detail: message === 'stale_rotation' ? t('sc.4') : '',
       tasks,
     });

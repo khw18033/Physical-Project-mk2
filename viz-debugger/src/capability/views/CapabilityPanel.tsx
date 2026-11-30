@@ -101,7 +101,6 @@ export function CapabilityPanel() {
       </div>
     </div>
     <p className="capability-panel__hint">
-      {t('cap.hint')}
       {/* 계층 전체 보기 — 기능과 무관한 축이라 기능 목록 **안**에 둘 수 없다. 오버레이는
           기능 드릴다운과 같은 것을 쓴다(탭이 아니다 · 동시 하나). */}
       <button type="button" className="capability-panel__fleet" onClick={() => setOpen({ fleet: true })}>
@@ -136,6 +135,7 @@ export function CapabilityPanel() {
           key={fn.functionId}
           type="button"
           className={`cap-fn${before !== null ? ' is-changed' : ''}`}
+          title={t('cap.hint')}
           onClick={() => setOpen({ fn: fn.functionId })}
         >
           <strong>{capLabel(cap.labels.functions, fn.functionId, lang)}</strong>
@@ -166,7 +166,7 @@ export function CapabilityPanel() {
         {sample
           ? t('cap.sourceSample')
           : t('cap.source', { base: base === '' ? t('cap.noAddressShort') : base })}
-        {cap.fetchedAtMs > 0 && ` · ${new Date(cap.fetchedAtMs).toLocaleTimeString()}`}
+        {cap.fetchedAtMs > 0 && `, ${new Date(cap.fetchedAtMs).toLocaleTimeString()}`}
       </span>
       <button type="button" disabled={cap.loading} onClick={() => void loadCapability()}>
         {cap.loading ? t('cap.loading') : t('cap.refresh')}

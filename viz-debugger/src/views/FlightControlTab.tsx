@@ -106,7 +106,7 @@ function problemText(problem: PlanProblem): string {
 
 export function supportChip(actions: readonly string[] | null, action: string) {
   const support: FlightSupport = actions === null ? 'unknown' : actions.includes(action) ? 'yes' : 'no';
-  return <span className={`manual-support manual-support--${support}`}>{action} · {t(`flight.support.${support}`)}</span>;
+  return <span className={`manual-support manual-support--${support}`}>{action}, {t(`flight.support.${support}`)}</span>;
 }
 
 /** 기수 기준 경로 그림. 거리는 비례가 아니다 — 방향과 순서만 보인다. */
@@ -155,8 +155,8 @@ export function VehicleFacts({ fcx }: { fcx: FcxReport | undefined }) {
     { label: t('flight.vehicle.armed'), value: fcx.armed === null ? '?' : fcx.armed ? t('flight.vehicle.armedYes') : t('flight.vehicle.armedNo'), tone: fcx.armed ? 'bad' : fcx.armed === false ? 'ok' : '' },
     { label: t('flight.vehicle.mode'), value: fcx.mode ?? '?', tone: '' },
     { label: t('flight.vehicle.landed'), value: fcx.landedState ?? '?', tone: '' },
-    { label: t('flight.vehicle.gps'), value: fcx.gps === null ? '?' : `${fcx.gps.fix ?? '?'} · ${t('flight.vehicle.sats', { n: fcx.gps.satellites ?? '?' })}`, tone: fcx.gps?.fix?.includes('RTK_FIXED') ? 'ok' : fcx.gps?.fix?.includes('RTK') ? 'warn' : '' },
-    { label: t('flight.vehicle.battery'), value: fcx.battery === null ? '?' : `${fcx.battery.remainingPct ?? '?'}% · ${fcx.battery.voltageV?.toFixed(1) ?? '?'}V`, tone: (fcx.battery?.remainingPct ?? 100) < 30 ? 'warn' : '' },
+    { label: t('flight.vehicle.gps'), value: fcx.gps === null ? '?' : `${fcx.gps.fix ?? '?'}, ${t('flight.vehicle.sats', { n: fcx.gps.satellites ?? '?' })}`, tone: fcx.gps?.fix?.includes('RTK_FIXED') ? 'ok' : fcx.gps?.fix?.includes('RTK') ? 'warn' : '' },
+    { label: t('flight.vehicle.battery'), value: fcx.battery === null ? '?' : `${fcx.battery.remainingPct ?? '?'}%, ${fcx.battery.voltageV?.toFixed(1) ?? '?'}V`, tone: (fcx.battery?.remainingPct ?? 100) < 30 ? 'warn' : '' },
     { label: t('flight.vehicle.heading'), value: fcxHeading(fcx) === null ? '?' : `${fcxHeading(fcx)!.toFixed(0)}°`, tone: '' },
   ];
   return <>
@@ -282,7 +282,6 @@ export function FlightControlTab({ deviceId }: { deviceId: string }) {
     <div className="flight-mode">
       <span>{t('flight.mode.label')}</span>
       <Radio items={FLIGHT_MODES} value={mode} label={t('flight.mode.label')} name={(item) => t(`flight.mode.${item}`)} onPick={setMode} />
-      <small>{t(`flight.mode.${mode}Why`)}</small>
     </div>
     {mode === 'seq' ? <SeqMissionPanel deviceId={deviceId} /> : <PatternFlightPanel deviceId={deviceId} />}
   </>;
@@ -349,7 +348,6 @@ function PatternFlightPanel({ deviceId }: { deviceId: string }) {
     <section className="manual-tab__head">
       <div>
         <b>{t('flight.head.title')}</b>
-        <small>{t('flight.head.why')}</small>
       </div>
       <div className="flight-support">
         {supportChip(actions, 'rtk_test_start')}
@@ -414,12 +412,10 @@ function PatternFlightPanel({ deviceId }: { deviceId: string }) {
                 <NumberField value={plan.rtkTimeoutS} {...FLIGHT_LIMITS.rtkTimeoutS} step={10} onCommit={(value) => update({ rtkTimeoutS: value })} /> s
               </label>
             </div>
-            {guess.corrections !== true && <p className="manual-note">{t('flight.field.rtkUnused', { script: SCRIPT_PLAIN })}</p>}
             <div className="flight-row"><span>{t('flight.field.abort')}</span>
               <Radio items={ABORTS} value={plan.abort} label={t('flight.field.abort')} name={(item) => t(`flight.abort.${item}`)}
                 onPick={(item) => update({ abort: item })} />
             </div>
-            <p className="manual-note">{t('flight.advanced.why')}</p>
           </details>
         </fieldset>
         {problems.length > 0 && <ul className="flight-problems">{problems.map((problem, index) => <li key={index}>{problemText(problem)}</li>)}</ul>}
@@ -439,11 +435,9 @@ function PatternFlightPanel({ deviceId }: { deviceId: string }) {
             : heading === null ? t('flight.route.headingAuto') : t('flight.route.headingNow', { deg: heading.toFixed(0) })}</dd></div>
           {relative !== null && lineBearing !== null && <div><dt>{t('flight.route.bearing')}</dt><dd>{((lineBearing + relative) % 360).toFixed(0)}°</dd></div>}
         </dl>
-        {plan.headingDeg === null && <p className="manual-note">{t('flight.route.headingWhy')}</p>}
         <details className="flight-advanced">
           <summary>{t('flight.route.argv')}</summary>
           <code className="flight-argv">{guess.script ?? SCRIPT_RTK} {argvPreview(plan, false, guess.script ?? SCRIPT_RTK).join(' ')}</code>
-          {guess.script === null && <p className="manual-note">{t('flight.route.argvUnknown', { script: SCRIPT_PLAIN })}</p>}
         </details>
       </section>
     </div>
@@ -517,7 +511,7 @@ function PatternFlightPanel({ deviceId }: { deviceId: string }) {
 
     <section className="manual-tab__section">
       <header><h3>{t('flight.progress.title')}</h3>
-        {run !== null && <small className="flight-run-id">{runSummary(run)} · {scriptOf(run)} · {run.runId}</small>}
+        {run !== null && <small className="flight-run-id">{runSummary(run)}, {scriptOf(run)}, {run.runId}</small>}
         {entry !== undefined && running && isFlightRunStale(entry) && <span className="manual-support manual-support--unknown">{t('flight.progress.stale', { sec: Math.round((Date.now() - entry.receivedAtMs) / 1000) })}</span>}
       </header>
       {run === null
@@ -530,7 +524,7 @@ function PatternFlightPanel({ deviceId }: { deviceId: string }) {
           <RunLog process={run} />
         </>}
       {entry?.emergency != null && <>
-        <h4 className="flight-subhead">{t('flight.emergency.last', { mode: entry.emergency.mode ?? '?' })} · {t(`flight.outcome.${runOutcome(entry.emergency)}`, { code: entry.emergency.exitCode ?? '?' })}</h4>
+        <h4 className="flight-subhead">{t('flight.emergency.last', { mode: entry.emergency.mode ?? '?' })}, {t(`flight.outcome.${runOutcome(entry.emergency)}`, { code: entry.emergency.exitCode ?? '?' })}</h4>
         <RunLog process={entry.emergency} />
       </>}
     </section>
@@ -549,8 +543,8 @@ function ProgressFacts({ process, plan }: { process: FlightProcess; plan: Flight
   return <>
     <dl className="flight-facts">
       <div><dt>{t('flight.progress.itemLabel')}</dt><dd>{progress.itemCur !== null
-        ? `${t('flight.progress.item', { cur: progress.itemCur, total: progress.itemsTotal ?? '?' })}${progress.itemText !== null ? ` · ${itemName(progress.itemText)}` : ''}`
-        : progress.itemsTotal !== null ? t('flight.progress.items', { total: progress.itemsTotal }) : '—'}</dd></div>
+        ? `${t('flight.progress.item', { cur: progress.itemCur, total: progress.itemsTotal ?? '?' })}${progress.itemText !== null ? `, ${itemName(progress.itemText)}` : ''}`
+        : progress.itemsTotal !== null ? t('flight.progress.items', { total: progress.itemsTotal }) : '-'}</dd></div>
       {passes !== null && <div><dt>{t('flight.progress.passLabel')}</dt><dd>{progress.capturing !== null
         ? t('flight.progress.capturing', { n: progress.capturing })
         : t('flight.progress.passes', { done: progress.passesDone, n: passes })}</dd></div>}

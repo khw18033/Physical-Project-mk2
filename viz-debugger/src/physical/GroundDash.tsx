@@ -131,16 +131,16 @@ function GroundStatusBar({ source, size }: { source: Source; size: Size }) {
   return <StatGrid size={size}>
     <Stat level={stale ? 'unknown' : okLevel(device.online)} label={t('df.2')}
       value={device.online === true ? t('hl.3') : device.online === false ? t('hl.4') : t('hl.5')} />
-    <Stat level={device.link === null ? 'unknown' : stale ? 'unknown' : okLevel(device.link === 'ok')} label={t('df.5')} value={device.link ?? '—'} title={t('hl.linkTitle')} />
-    {!card && <Stat level={healthLevel(device.health)} label={t('df.6')} value={device.health ?? '—'} />}
+    <Stat level={device.link === null ? 'unknown' : stale ? 'unknown' : okLevel(device.link === 'ok')} label={t('df.5')} value={device.link ?? '-'} title={t('hl.linkTitle')} />
+    {!card && <Stat level={healthLevel(device.health)} label={t('df.6')} value={device.health ?? '-'} />}
     {/* null 은 「모른다」다 — 0% 로 그리지 않는다. 멈춘 값은 회색 + 「마지막 수신」. */}
     <Stat level={device.batteryPct === null || held ? 'unknown' : batteryLevel(device.batteryPct)} label={t('df.battery')}
-      value={device.batteryPct === null ? '—' : `${device.batteryPct} %`} sub={held && device.batteryPct !== null ? t('gdash.held') : undefined}
+      value={device.batteryPct === null ? '-' : `${device.batteryPct} %`} sub={held && device.batteryPct !== null ? t('gdash.held') : undefined}
       bar={device.batteryPct} />
-    {!card && <Stat level={device.mode === null ? 'unknown' : held ? 'unknown' : 'good'} label={t('df.7')} value={device.mode ?? '—'} />}
+    {!card && <Stat level={device.mode === null ? 'unknown' : held ? 'unknown' : 'good'} label={t('df.7')} value={device.mode ?? '-'} />}
     {/* 구동 브리지는 평시에 내려가 있다 — 내려감을 빨강으로 그리지 않는다. 모름은 회색. */}
     {size === 'full' && <Stat level={device.sdkReady === true ? 'good' : 'unknown'} label={t('df.8')} value={sdkWords(device.sdkReady, device.sdkAutostart)} title={t('df.sdkTitle')} />}
-    {size === 'full' && <Stat level={device.inMission === null ? 'unknown' : device.inMission ? 'warn' : 'good'} label={t('df.9')} value={device.inMission === null ? '—' : device.inMission ? t('df.10') : t('df.11')} />}
+    {size === 'full' && <Stat level={device.inMission === null ? 'unknown' : device.inMission ? 'warn' : 'good'} label={t('df.9')} value={device.inMission === null ? '-' : device.inMission ? t('df.10') : t('df.11')} />}
     <Stat level={stale ? 'bad' : 'good'} label={t('df.lastSeen')} value={`${ago(device.lastSeenMs)} s`}
       sub={device.simulated ? t('hl.7') : stale ? t('gdash.silent') : undefined} title={device.simulated ? t('hl.mockTitle') : undefined} />
   </StatGrid>;
@@ -186,21 +186,21 @@ function GroundStatusGraphs({ source, historyId, compact }: { source: Source; hi
       graph={lane('status', (code) => (code === 'online' ? t('hl.3') : code === 'offline' ? t('hl.4') : code),
         (code) => (code === 'online' ? 'good' : code === 'offline' ? 'bad' : 'unknown'))} />
     <GraphStat now={now} level={device.link === null || stale ? 'unknown' : okLevel(device.link === 'ok')} label={t('df.5')}
-      value={device.link ?? '—'} title={t('hl.linkTitle')} graph={lane('link', (code) => code, (code) => (code === 'ok' ? 'good' : 'bad'))} />
-    <GraphStat now={now} level={healthLevel(device.health)} label={t('df.6')} value={device.health ?? '—'}
+      value={device.link ?? '-'} title={t('hl.linkTitle')} graph={lane('link', (code) => code, (code) => (code === 'ok' ? 'good' : 'bad'))} />
+    <GraphStat now={now} level={healthLevel(device.health)} label={t('df.6')} value={device.health ?? '-'}
       graph={lane('device_status', (code) => code, (code) => healthLevel(code))} />
     <GraphStat now={now} level={device.batteryPct === null || held ? 'unknown' : batteryLevel(device.batteryPct)} label={t('df.battery')}
-      value={device.batteryPct === null ? '—' : `${device.batteryPct} %${held ? t('df.heldSuffix') : ''}`} title={deltaWords(battery, now, 0, '%')}
+      value={device.batteryPct === null ? '-' : `${device.batteryPct} %${held ? t('df.heldSuffix') : ''}`} title={deltaWords(battery, now, 0, '%')}
       graph={line(battery, { minSpan: 5, stair: true, threshold: GO1_BATTERY_LOW_PCT })} />
-    <GraphStat now={now} level={device.mode === null || held ? 'unknown' : 'good'} label={t('df.7')} value={device.mode ?? '—'}
+    <GraphStat now={now} level={device.mode === null || held ? 'unknown' : 'good'} label={t('df.7')} value={device.mode ?? '-'}
       graph={lane('robot_mode', (code) => code)} />
     <GraphStat now={now} level={device.speedMps === null || held ? 'unknown' : 'good'} label={t('df.speed')}
-      value={device.speedMps === null ? '—' : `${device.speedMps} m/s`} graph={line(metricSeries(historyId, 'speed_mps'), { minSpan: 0.5 })} />
+      value={device.speedMps === null ? '-' : `${device.speedMps} m/s`} graph={line(metricSeries(historyId, 'speed_mps'), { minSpan: 0.5 })} />
     {!compact && <>
       <GraphStat now={now} level={device.sdkReady === true ? 'good' : 'unknown'} label={t('df.8')} value={sdkWords(device.sdkReady, device.sdkAutostart)}
         title={t('df.sdkTitle')} graph={lane('sdk.ready', (code) => (code === 'true' ? t('df.16') : t('df.17')), (code) => (code === 'true' ? 'good' : 'unknown'))} />
       <GraphStat now={now} level={device.inMission === null ? 'unknown' : device.inMission ? 'warn' : 'good'} label={t('df.9')}
-        value={device.inMission === null ? '—' : device.inMission ? t('df.10') : t('df.11')}
+        value={device.inMission === null ? '-' : device.inMission ? t('df.10') : t('df.11')}
         graph={lane('in_mission', (code) => (code === 'true' ? t('df.10') : t('df.11')), (code) => (code === 'true' ? 'warn' : 'good'))} />
     </>}
     <GraphStat now={now} level={stale ? 'bad' : 'good'} label={t('df.lastSeen')} value={`${ago(device.lastSeenMs)} s`}
@@ -223,7 +223,7 @@ function ReportRows({ report }: { report: DeviceTelemetry }) {
   return <dl className="dash-rows">
     {report.rows.map((row, index) => <Row key={`${row.labelKey ?? row.rawLabel ?? ''}-${index}`}
       k={row.labelKey === null ? (row.rawLabel ?? '') : t(row.labelKey)} v={telemetryValue(row)} />)}
-    {report.timestamp !== null && <Row k={t('dt.reportedAt')} v={`${report.timestamp}${report.reason === null ? '' : ` · ${report.reason}`}`} />}
+    {report.timestamp !== null && <Row k={t('dt.reportedAt')} v={`${report.timestamp}${report.reason === null ? '' : `, ${report.reason}`}`} />}
   </dl>;
 }
 
@@ -258,16 +258,16 @@ export function GroundDash({ entityId, compact = false }: { entityId: string; co
   const stale = isStale(device);
   const held = stale || (device.link !== null && device.link !== 'ok');
   const heldSuffix = held ? t('df.heldSuffix') : '';
-  const position = device.position === null ? '—'
+  const position = device.position === null ? '-'
     : t('df.positionValue', { x: device.position.x.toFixed(2), y: device.position.y.toFixed(2), deg: device.position.headingDeg }) + heldSuffix;
   const compass = <div className="dash-instruments ground-dash__compass">
     <Compass yaw={device.position?.headingDeg ?? null} homeBearing={null} />
   </div>;
   const motion = <dl className="dash-rows">
     <Row k={t('df.position')} v={position} level={device.position === null ? undefined : held ? 'unknown' : undefined} />
-    <Row k={t('df.speed')} v={device.speedMps === null ? '—' : `${device.speedMps} m/s`} />
-    <Row k={t('df.7')} v={device.mode ?? '—'} />
-    <Row k={t('df.9')} v={device.inMission === null ? '—' : device.inMission ? t('df.10') : t('df.11')} />
+    <Row k={t('df.speed')} v={device.speedMps === null ? '-' : `${device.speedMps} m/s`} />
+    <Row k={t('df.7')} v={device.mode ?? '-'} />
+    <Row k={t('df.9')} v={device.inMission === null ? '-' : device.inMission ? t('df.10') : t('df.11')} />
   </dl>;
 
   if (compact) return <div className="ground-dash ground-dash--compact">
@@ -290,7 +290,7 @@ export function GroundDash({ entityId, compact = false }: { entityId: string; co
         <dl className="dash-rows">
           {device.firmware !== null && <Row k={t('df.12')} v={device.firmware} />}
           {device.simulated && <Row k={t('df.13')} v={t('df.14')} />}
-          <Row k={t('df.lastSeen')} v={t('df.secondsAgo', { sec: ago(device.lastSeenMs) }) + (device.timestamp === null ? '' : ` · ${device.timestamp}`)}
+          <Row k={t('df.lastSeen')} v={t('df.secondsAgo', { sec: ago(device.lastSeenMs) }) + (device.timestamp === null ? '' : `, ${device.timestamp}`)}
             level={stale ? 'bad' : undefined} />
         </dl>
       </Panel>

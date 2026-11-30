@@ -54,7 +54,7 @@ export function shapeLabel(shape: GraphShape): string {
   if (shape.merges === 0 && shape.loops === 0) parts.push(t('shape.linear'));
   // **조각을 이어붙이지 않는다** — 바깥 문장은 통째로 한 키다 (지시서 §2 ③).
   // 안쪽 조각들은 「·」로 잇는 목록이라 어순 문제가 없다.
-  return t('shape.dag', { parts: parts.join(' · ') });
+  return t('shape.dag', { parts: parts.join(', ') });
 }
 
 /**

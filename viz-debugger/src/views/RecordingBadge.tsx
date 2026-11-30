@@ -42,7 +42,7 @@ export function RecordingBadge() {
             : item.phase === 'saved' ? t('rec.badge.path', { path: item.path ?? '', mb: mb(item.bytes) })
             : item.phase === 'failed' ? item.error ?? ''
             : null}
-          {item.phase !== 'failed' && item.error !== null ? <> · <em>{item.error}</em></> : null}
+          {item.phase !== 'failed' && item.error !== null ? <>, <em>{item.error}</em></> : null}
         </small>
       </div>
       {isActive(item)

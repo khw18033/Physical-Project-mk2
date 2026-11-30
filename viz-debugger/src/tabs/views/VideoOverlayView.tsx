@@ -119,9 +119,6 @@ export function VideoOverlayView() {
             <Rich id="vov.sub" />
           </Explain>
         </div>
-        <div className="board__meta">
-          <span>VZ-I-06 · VZ-I-07 · VZ-I-09</span>
-        </div>
       </header>
 
       <div className="videobar">
@@ -157,10 +154,6 @@ export function VideoOverlayView() {
           {report !== null && !report.edgeAvailable && (
             <p className="notice notice--warn">
               <Rich id="vov.edgeSilent" vars={{ sec: Math.round(EDGE_SILENCE_MS / 1000) }} />
-              <br />
-              <span className="muted">
-                <Rich id="vov.edgeSilentWhy" />
-              </span>
             </p>
           )}
 
@@ -192,7 +185,6 @@ export function VideoOverlayView() {
               <section className="panel">
                 <header className="panel__head">
                   <h2 className="panel__title">{t('vov.10')}</h2>
-                  <span className="panel__tag">VZ-I-07 / HW-R-04</span>
                 </header>
                 <ul className="tracklist">
                   {report.origins.map((o) => (
@@ -213,7 +205,7 @@ export function VideoOverlayView() {
                       <strong>{t('vov.15')}</strong>
                       <span className="muted">{t('vov.13')}</span>
                       <span className="muted">{t('vov.16')}</span>
-                      <span className="muted">—</span>
+                      <span className="muted">-</span>
                     </li>
                   )}
                 </ul>
@@ -225,7 +217,6 @@ export function VideoOverlayView() {
               <section className="panel">
                 <header className="panel__head">
                   <h2 className="panel__title">{t('vov.19')}</h2>
-                  <span className="panel__tag">VZ-I-07</span>
                 </header>
                 <dl className="kv">
                   <dt>{t('vov.20')}</dt>
@@ -257,7 +248,7 @@ export function VideoOverlayView() {
                       {' '}
                       {t('vov.declaredUnaligned', {
                         list: report.origins.filter((o) => o.declaredAlignment !== null && !o.aligned)
-                          .map((o) => o.origin.label).join(' · '),
+                          .map((o) => o.origin.label).join(', '),
                       })}
                     </>
                   )}
@@ -272,7 +263,6 @@ export function VideoOverlayView() {
               <section className="panel">
                 <header className="panel__head">
                   <h2 className="panel__title">{t('vov.26')}</h2>
-                  <span className="panel__tag">VZ-I-09</span>
                 </header>
 
                 {report.origins.map((o) => (
@@ -398,7 +388,7 @@ function ReportRows({ report }: { report: OriginReport }) {
       <dd>
         <code>{report.bboxFormat}</code>{' '}
         <span className="muted">
-          x {report.scale.x.toFixed(3)} · y {report.scale.y.toFixed(3)}
+          x {report.scale.x.toFixed(3)}, y {report.scale.y.toFixed(3)}
         </span>
       </dd>
     </>
@@ -496,8 +486,8 @@ function drawScene(
         // 라벨. 온디바이스는 분류가 없으므로 **분류 신뢰도를 쓰지 않는다.**
         const label = isDevice
           ? t('vov.regionLabel', { approach: approachText(b.approach) })
-          : b.label + ' ' + (b.confidence === null ? '—' : b.confidence.toFixed(2)) + (b.uncertain ? ' ?' : '') +
-            (b.link === null ? ' · ' + b.sourceId : '') +
+          : b.label + ' ' + (b.confidence === null ? '-' : b.confidence.toFixed(2)) + (b.uncertain ? ' ?' : '') +
+            (b.link === null ? ', ' + b.sourceId : '') +
             (aligned ? '' : t('vov.framesBehind', { n: o.frameLag }));
         ctx.font = '600 13px "Malgun Gothic", sans-serif';
         const tw = ctx.measureText(label).width + 12;

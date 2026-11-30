@@ -32,7 +32,7 @@ function fixLevel(fixType: number | null): Level {
 }
 
 function fixWords(fixType: number | null): string {
-  if (fixType === null) return '—';
+  if (fixType === null) return '-';
   if (fixType <= 1) return t('ccs.fixNone');
   if (fixType === 2) return '2D';
   if (fixType === 3) return '3D';
@@ -58,16 +58,16 @@ function Tiles({ state, size }: { state: CameraState; size: 'full' | 'compact' |
   const hottest = state.temperatures.reduce<[string, number] | null>((top, [k, v]) => (top === null || v > top[1] ? [k, v] : top), null);
   return <StatGrid size={size}>
     <Stat level={stale ? 'unknown' : batteryLevel(state.batteryPct)} label={t('ccs.battery')}
-      value={state.batteryPct === null ? '—' : `${fmt(state.batteryPct, 0)}%`}
+      value={state.batteryPct === null ? '-' : `${fmt(state.batteryPct, 0)}%`}
       sub={state.charging === null ? undefined : state.charging ? t('ccs.charging') : t('ccs.discharging')}
       bar={state.batteryPct} />
     <Stat level={stale ? 'unknown' : fixLevel(gps?.fixType ?? null)} label="GPS"
       value={fixWords(gps?.fixType ?? null)}
-      sub={t('ccs.satsLine', { sats: gps?.satellites ?? '—', snr: fmt(gps?.snrMax ?? null, 0) })} />
+      sub={t('ccs.satsLine', { sats: gps?.satellites ?? '-', snr: fmt(gps?.snrMax ?? null, 0) })} />
     {size === 'full'
       ? state.temperatures.map(([part, c]) => <Stat key={part} level={stale ? 'unknown' : 'good'} label={tempLabel(part)} value={`${fmt(c, 1)}°C`} />)
       : <Stat level={stale ? 'unknown' : hottest === null ? 'unknown' : 'good'} label={t('ccs.tempMax')}
-          value={hottest === null ? '—' : `${fmt(hottest[1], 1)}°C`} sub={hottest === null ? undefined : tempLabel(hottest[0])} />}
+          value={hottest === null ? '-' : `${fmt(hottest[1], 1)}°C`} sub={hottest === null ? undefined : tempLabel(hottest[0])} />}
     <Stat level={stale ? 'warn' : 'good'} label={t('ccs.received')} value={t('hl.secondsAgo', { sec: ago(state.receivedAtMs) })} />
   </StatGrid>;
 }
@@ -87,26 +87,26 @@ export function CameraStateDash({ entityId, compact = false }: { entityId: strin
       <Panel title="GPS">
         <dl className="dash-rows">
           <Row k={t('ccs.coord')} v={coordWords(state)} />
-          <Row k={t('ccs.alt')} v={gps?.altM === null || gps?.altM === undefined ? '—' : `${fmt(gps.altM, 1)} m`} />
-          <Row k={t('ccs.fix')} v={`${fixWords(gps?.fixType ?? null)} (fix_type ${gps?.fixType ?? '—'})`} level={fixLevel(gps?.fixType ?? null)} />
-          <Row k={t('ccs.sats')} v={gps?.satellites ?? '—'} />
+          <Row k={t('ccs.alt')} v={gps?.altM === null || gps?.altM === undefined ? '-' : `${fmt(gps.altM, 1)} m`} />
+          <Row k={t('ccs.fix')} v={`${fixWords(gps?.fixType ?? null)} (fix_type ${gps?.fixType ?? '-'})`} level={fixLevel(gps?.fixType ?? null)} />
+          <Row k={t('ccs.sats')} v={gps?.satellites ?? '-'} />
           <Row k="SNR max" v={fmt(gps?.snrMax ?? null, 0)} />
         </dl>
       </Panel>
       <Panel title={t('ccs.tempTitle')}>
         <dl className="dash-rows">
           {state.temperatures.length === 0
-            ? <Row k="—" v={t('ccs.noTemp')} />
+            ? <Row k="-" v={t('ccs.noTemp')} />
             : state.temperatures.map(([part, c]) => <Row key={part} k={tempLabel(part)} v={`${fmt(c, 1)} °C`} />)}
         </dl>
       </Panel>
       <Panel title={t('ccs.frameTitle')}>
         <dl className="dash-rows">
-          <Row k={t('ccs.frameN')} v={state.frameN ?? '—'} />
-          <Row k={t('ccs.frameSize')} v={state.frameWidth === null || state.frameHeight === null ? '—' : `${state.frameWidth}×${state.frameHeight}`} />
-          <Row k={t('ccs.frameAt')} v={state.frameTimestamp ?? '—'} />
-          <Row k={t('ccs.stateAt')} v={state.timestamp ?? '—'} />
-          <Row k="camera_state" v={state.cameraState ?? '—'} />
+          <Row k={t('ccs.frameN')} v={state.frameN ?? '-'} />
+          <Row k={t('ccs.frameSize')} v={state.frameWidth === null || state.frameHeight === null ? '-' : `${state.frameWidth}×${state.frameHeight}`} />
+          <Row k={t('ccs.frameAt')} v={state.frameTimestamp ?? '-'} />
+          <Row k={t('ccs.stateAt')} v={state.timestamp ?? '-'} />
+          <Row k="camera_state" v={state.cameraState ?? '-'} />
           {state.sourceId !== null && <Row k="source_id" v={state.sourceId} />}
         </dl>
       </Panel>
@@ -130,11 +130,11 @@ export function CameraStateDots({ entityId }: { entityId: string }) {
     {state.batteryPct !== null && <em className={dot(batteryLevel(state.batteryPct))}>
       {t('hl.battery', { pct: Math.round(state.batteryPct) })}{state.charging === true ? ' ⚡' : ''}
     </em>}
-    {hottest !== null && <em className="hw-dot hw-dot--plain" title={state.temperatures.map(([k, v]) => `${tempLabel(k)} ${v}°C`).join(' · ')}>
+    {hottest !== null && <em className="hw-dot hw-dot--plain" title={state.temperatures.map(([k, v]) => `${tempLabel(k)} ${v}°C`).join(', ')}>
       {`${fmt(hottest[1], 0)}°C`}
     </em>}
     {state.gps !== null && <em className={dot(fixLevel(state.gps.fixType))} title={coordWords(state)}>
-      {`GPS ${fixWords(state.gps.fixType)} · ${state.gps.satellites ?? '—'}`}
+      {`GPS ${fixWords(state.gps.fixType)}, ${state.gps.satellites ?? '-'}`}
     </em>}
   </span>;
 }

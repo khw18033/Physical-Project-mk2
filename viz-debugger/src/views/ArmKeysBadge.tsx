@@ -28,13 +28,13 @@ export function ArmKeysBadge() {
         <span className="manual-badge__dot" aria-hidden="true" />
         <div>
           <b>{t('arm.badge.line', { id: deviceId })}</b>
-          <small>{t(`arm.keys.mode.${armKeyConfig(deviceId).mode}`)}{event !== undefined && <> · {event.line}</>}</small>
+          <small>{t(`arm.keys.mode.${armKeyConfig(deviceId).mode}`)}{event !== undefined && <>, {event.line}</>}</small>
         </div>
         <button type="button" onClick={(clicked) => { setArmKeysEnabled(deviceId, false); clicked.currentTarget.blur(); }}>{t('manual.badge.off')}</button>
       </div>;
     })}
     {shared.length > 0 && <p className="manual-badge__warn">{t('arm.keys.shared', {
-      keys: shared.map((item) => `${item.key} (${item.devices.join(', ')})`).join(' · '),
+      keys: shared.map((item) => `${item.key} (${item.devices.join(', ')})`).join(', '),
     })}</p>}
   </aside>;
 }

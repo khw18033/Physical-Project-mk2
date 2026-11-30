@@ -113,7 +113,7 @@ export function VisionReid({ base, model, imgRef, slot, onBand }: {
 
   const where = (it: Item) => {
     const trail = (it.seen?.trail ?? []).map((s) => s.device).join(' → ');
-    return `REID ${it.id}${it.label ? ` ${it.label}` : ''}${trail ? ` · ${trail}` : ''}`;
+    return `REID ${it.id}${it.label ? ` ${it.label}` : ''}${trail ? `, ${trail}` : ''}`;
   };
 
   return <>

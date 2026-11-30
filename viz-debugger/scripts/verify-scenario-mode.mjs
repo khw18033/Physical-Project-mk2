@@ -143,7 +143,7 @@ if (checkSources(shellSource.replaceAll('scenario-banner', 'x'), pendingSourceTe
 
   // 260904 — 안내줄도 **기록 열**을 접는다. 흘러온 것이 없으면 빈 열이다(정지 미리보기).
   const preview = nowPlaying(view3, s3, 0, false, []);
-  if (!preview?.text.includes('T+0 · 시작 상태')) failures.push(`정지 미리보기의 안내줄이 「T+0 · 시작 상태」가 아니다 — ${preview?.text}`);
+  if (!preview?.text.includes('T+0, 시작 상태')) failures.push(`정지 미리보기의 안내줄이 「T+0, 시작 상태」가 아니다 — ${preview?.text}`);
   if (!preview?.text.includes(s3.milestones[0].id)) failures.push('정지 미리보기의 안내줄에 첫 마일스톤이 없다');
 
   // **재생 머리를 따라가는가** — 같은 대본인데 시각이 다르면 안내와 갈 노드가 달라져야 한다.

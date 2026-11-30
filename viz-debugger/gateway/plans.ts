@@ -301,7 +301,7 @@ export class PlanEngine {
           {
             rule: say('val.scriptMatch'),
             result: 'pass',
-            detail: say('val.scriptMatch.d', { keywords: seed.matchedKeywords.join(' · '), id: seed.missionId }),
+            detail: say('val.scriptMatch.d', { keywords: seed.matchedKeywords.join(', '), id: seed.missionId }),
           },
           seed.world === 'registry'
             ? {

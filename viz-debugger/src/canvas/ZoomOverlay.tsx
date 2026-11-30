@@ -40,7 +40,7 @@ export function ZoomOverlay({ entry, scope, taskId, node, onClose }: {
 
   const where: ReactNode = taskId === null
     ? <>{t('zoom.globalNode')}</>
-    : <>{t('zoom.linkedTo', { task: taskId })} · {scope.deviceId ?? t('zoom.noTarget')}</>;
+    : <>{t('zoom.linkedTo', { task: taskId })}, {scope.deviceId ?? t('zoom.noTarget')}</>;
 
   return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="modal zoom-modal" role="dialog" aria-label={t('zoom.aria', { label: t(entry.labelKey) })}>
@@ -48,7 +48,7 @@ export function ZoomOverlay({ entry, scope, taskId, node, onClose }: {
         <div>
           <h2>⤢ {t(entry.labelKey)}</h2>
           {/* 범위를 여기 한 줄로 적는다 — 확대해도 「무엇의 값인지」가 안 흐려져야 한다. */}
-          <small>{where} · T+{Math.round(scope.fromSec)}~{Math.round(scope.toSec)}s · {t('zoom.head', { sec: Math.round(scope.headSec) })}</small>
+          <small>{where}, T+{Math.round(scope.fromSec)}~{Math.round(scope.toSec)}s, {t('zoom.head', { sec: Math.round(scope.headSec) })}</small>
         </div>
         <span className="zoom-modal__acts">
           {/* **화면 가득** (260929 — 「더 크게 볼 수 있게」). 브라우저 전체 화면으로 이 확대 창만 띄운다. ESC 로 돌아온다. */}
@@ -65,9 +65,6 @@ export function ZoomOverlay({ entry, scope, taskId, node, onClose }: {
       <div className="zoom-modal__body">
         <ManualScope.Provider value={entry.kind as ManualScopeId}>{entry.zoom(scope, node)}</ManualScope.Provider>
       </div>
-      <footer>
-        <span>{t('zoom.note')}</span>
-      </footer>
     </section>
   </div>;
 }

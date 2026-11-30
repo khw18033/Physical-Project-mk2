@@ -16,9 +16,7 @@ import { Rich } from '../../i18n/RichText.tsx';
 import { t } from '../../i18n/dict.ts';
 import {
   DISPLAY_STATUS_LABEL_KEY,
-  RENDER_MERGE_WINDOW_MS,
   SHOW_RENDER_COUNTER,
-  ZONE_BOARD_REFRESH_MS,
   describeScope,
   isFullScope,
   playScenario,
@@ -93,9 +91,6 @@ export function DeviceGrid() {
             {t('dg.boardSub')}
           </Explain>
         </div>
-        <div className="board__meta">
-          <span>{t('dg.boardMeta', { sec: ZONE_BOARD_REFRESH_MS / 1000, ms: RENDER_MERGE_WINDOW_MS })}</span>
-        </div>
       </header>
 
       {registryError !== null && (
@@ -146,7 +141,7 @@ export function DeviceGrid() {
         <section className="grid">
           {records.map((r) => scenarioCast.has(r.id)
             ? <div key={r.id} className="scenario-card"><DeviceCard record={r} /></div>
-            : <div key={r.id} className="scenario-card scenario-card--offcast"><b>{r.id}</b><span className="scenario-card__note">{t('dg.10')}</span><PendingSource id="device-cards" entity={r.id} inline /></div>)}
+            : <div key={r.id} className="scenario-card scenario-card--offcast" title={t('dg.10')}><b>{r.id}</b><PendingSource id="device-cards" entity={r.id} inline /></div>)}
         </section>
       ) : (
         <PendingSource id="device-cards" minHeight={320}>
@@ -192,14 +187,13 @@ export function DeviceGrid() {
           <PendingSource id="role-scope" inline>
             <span className={'chip' + (isFullScope(role) ? '' : ' chip--scoped')}>
               {t('dg.role', { name: role?.display_name ?? t('dg.14'), scope: describeScope(role) })}
-              {role !== null && <em> (VZ-C-04 · {role.source})</em>}
             </span>
           </PendingSource>
-          <button type="button" className="btn btn--tiny" onClick={refreshRole}>
-            {t('dg.refreshRole')} <em>{t('dg.15')}</em>
+          <button type="button" className="btn btn--tiny" onClick={refreshRole} title={t('dg.15')}>
+            {t('dg.refreshRole')}
           </button>
           <span className="chip">
-            <Rich id="dg.scopeAll" /> <em>{t('dg.16')}</em>
+            <Rich id="dg.scopeAll" />
           </span>
         </div>
         <Explain id="grid-2" className="note note--dim">
@@ -231,9 +225,9 @@ function MappingTable({ records }: { records: Array<{ id: string; state: { paylo
   const rows: Array<{ dev: string; avail: string; dep: string; display: DisplayStatus }> = [
     { dev: 'ok', avail: 'online', dep: 'deployed', display: 'normal' },
     { dev: 'fault', avail: 'online', dep: 'deployed', display: 'fault' },
-    { dev: '—', avail: 'offline', dep: 'deployed', display: 'fault' },
+    { dev: '-', avail: 'offline', dep: 'deployed', display: 'fault' },
     { dev: 'ok', avail: 'stale', dep: 'deployed', display: 'unknown' },
-    { dev: '—', avail: '—', dep: 'not_deployed', display: 'not_deployed' },
+    { dev: '-', avail: '-', dep: 'not_deployed', display: 'not_deployed' },
   ];
 
   /**
@@ -285,14 +279,11 @@ function MappingTable({ records }: { records: Array<{ id: string; state: { paylo
               <td>
                 <span className={'badge badge--' + row.display}>{t(DISPLAY_STATUS_LABEL_KEY[row.display])}</span>
               </td>
-              <td className="mapping__ids">{idsByRow[i].join(', ') || '—'}</td>
+              <td className="mapping__ids">{idsByRow[i].join(', ') || '-'}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="mapping__note">
-        <Rich id="dg.mappingNote" />
-      </p>
     </section>
   );
 }

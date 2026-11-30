@@ -117,9 +117,9 @@ function LegacyDetectCam({ zoom = false }: { zoom?: boolean }) {
   return <div className={`detect-cam${zoom ? ' detect-cam--zoom' : ''}`}>
     <img src={url} alt={t('dv.frameAlt', { deg: frame.rotation_deg })} onLoad={() => noteScanImageShown(url)} onError={() => noteScanImageFailed(url)} />
     <span className="detect-cam__at">
-      {t('dv.deg', { deg: frame.rotation_deg })} · {frame.found ? t('dv.1') : t('dv.2')}
+      {t('dv.deg', { deg: frame.rotation_deg })}, {frame.found ? t('dv.1') : t('dv.2')}
       {picked !== null && picked.frame !== focus?.frame && <>
-        {' '}· {t('dv.pickedAngle')}
+        {' '}, {t('dv.pickedAngle')}
         <button type="button" className="detect-cam__back" onClick={() => setPickedFrame(null)}>{t('dv.backTo', { deg: focus?.rotation_deg ?? '-' })}</button>
       </>}
     </span>
@@ -171,8 +171,7 @@ function LegacyDetectReason({ zoom = false, count = 8 }: { zoom?: boolean; count
   if (!sweepDone(count)) {
     return state.frames.length === 0
       ? <Waiting what={t('dv.noRationaleYet')} />
-      : <p className="detect-wait">{t('dv.scanning', { n: state.frames.length, count })}
-        <small>{t('dv.3')}</small></p>;
+      : <p className="detect-wait">{t('dv.scanning', { n: state.frames.length, count })}</p>;
   }
   const frame = chosenFrame(state.frames, score);
   if (frame === null) {
@@ -320,9 +319,7 @@ export function DetectMap({ zoom = false, headSec }: { zoom?: boolean; headSec?:
         <span>{t('dv.doorOnPlan', { x: prep.map.doorCm.x.toFixed(1), y: prep.map.doorCm.y.toFixed(1) })}</span>
         {/* **실패도 적는다** (260914). 대체 경로(A 단상 → B 문만 위치 → C 문 관측만)가 다 안 되면
             경로가 없고 이동도 안 한다 — 그 사유가 여기와 T-B1 액션 아이템에 있다. */}
-        {state.pathFailure !== null
-          ? <span className="detect-map__failed">{t('dv.pathFailed', { reason: state.pathFailure })}</span>
-          : <span>{t('dv.6')}</span>}
+        {state.pathFailure !== null && <span className="detect-map__failed">{t('dv.pathFailed', { reason: state.pathFailure })}</span>}
       </div>
     </div>;
   }
@@ -354,7 +351,7 @@ export function DetectMap({ zoom = false, headSec }: { zoom?: boolean; headSec?:
             : t('dv.7')}</dd></div>
         <div><dt>{t('dv.robotHeading')}</dt><dd>{path.current_heading_map_deg !== null ? t('dv.degOnPlan', { deg: path.current_heading_map_deg })
           : backtrace !== null ? t('dv.degOnPlan', { deg: backtrace.start_heading_map_deg }) : t('dv.7')}</dd></div>
-        <div><dt>{t('dv.targetPosition')}</dt><dd>{path.target_position_cm.map((n) => n.toFixed(1)).join(', ')} cm{path.target_resolution !== undefined && ` · ${path.target_resolution.source}`}</dd></div>
+        <div><dt>{t('dv.targetPosition')}</dt><dd>{path.target_position_cm.map((n) => n.toFixed(1)).join(', ')} cm{path.target_resolution !== undefined && `, ${path.target_resolution.source}`}</dd></div>
         <div><dt>{t('dv.8')}</dt><dd>{(path.distance_to_target_cm / 100).toFixed(2)} m</dd></div>
         <div><dt>{t('dv.goal')}</dt><dd>{path.goal_cm !== null ? `${path.goal_cm.map((n) => n.toFixed(1)).join(', ')} cm`
           : backtrace !== null ? `${backtrace.goal_cm.map((n) => n.toFixed(1)).join(', ')} cm` : t('dv.7')}</dd></div>

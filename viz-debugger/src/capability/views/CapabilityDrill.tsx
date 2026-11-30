@@ -117,7 +117,7 @@ function NodeRow({ node, baseline, wanted, labels, onNode, open, onToggle }: {
   const changed = baselineNode !== null && nodeChanged(cap.overrides, baselineNode);
 
   return <div className={`cap-noderow${open ? ' is-open' : ''}${changed ? ' is-changed' : ''}`}>
-    <button type="button" className="cap-noderow__main" onClick={onToggle} aria-expanded={open}>
+    <button type="button" className="cap-noderow__main" onClick={onToggle} aria-expanded={open} title={t('cap.tier.note')}>
       <span className="cap-noderow__id">
         <code>{node.nodeId}</code>
         {node.label !== null && <small>{node.label}</small>}
@@ -134,7 +134,7 @@ function NodeRow({ node, baseline, wanted, labels, onNode, open, onToggle }: {
       <span className="cap-noderow__budget">
         <em className={`cap-chip cap-chip--${serves.length === 0 ? 'unknown' : over ? 'bad' : 'ok'}`}>
           {limit === null
-            ? costText(used) ?? '—'
+            ? costText(used) ?? '-'
             : t('cap.budget', { used: (used.computeUnits ?? 0).toFixed(1), limit: (limit.computeUnits ?? 0).toFixed(1) })}
         </em>
       </span>
@@ -193,8 +193,8 @@ function TierStep({ fn, shown, baseline, labels, onNode }: {
         <b>{t('cap.tier.verdict')}<em className={`cap-chip cap-chip--${stateClass(fn.state)}`}>{capLabel(labels.states, fn.state, lang)}</em></b>
         <span><small>{t('cap.tier.required')}</small><b>{fn.required.length}</b></span>
         <span><small>{t('cap.tier.optional')}</small><b>{fn.optional.length}</b></span>
-        <span><small>{t('cap.tier.byRole')}</small><b>{Object.keys(fn.byRole).length === 0 ? '—' : Object.entries(fn.byRole)
-          .map(([role, cost]) => `${capLabel(labels.roles, role, lang)} ${costText(cost) ?? '—'}`).join(' · ')}</b></span>
+        <span><small>{t('cap.tier.byRole')}</small><b>{Object.keys(fn.byRole).length === 0 ? '-' : Object.entries(fn.byRole)
+          .map(([role, cost]) => `${capLabel(labels.roles, role, lang)} ${costText(cost) ?? '-'}`).join(', ')}</b></span>
       </div>}
 
     {/* 부족한 kind 가 있으면 계층별 사유를 먼저 적는다 — 「왜 불가인가」가 표 위에 있어야 한다. */}
@@ -205,8 +205,6 @@ function TierStep({ fn, shown, baseline, labels, onNode }: {
         <span>{capReason(labels.reasons, row.reasonToken, row.reason, lang, row.reasonData) ?? t('cap.noReason')}</span>
       </li>)}
     </ul>}
-
-    <p className="cap-note">{t(fn === null ? 'cap.fleet.note' : 'cap.tier.note')}</p>
 
     {roles.map((role) => {
       const nodes = nodesOfRole(shown, role);
@@ -219,7 +217,7 @@ function TierStep({ fn, shown, baseline, labels, onNode }: {
         <div className="cap-role__head">
           <div className="cap-role__title">
             <strong>{capLabel(labels.roles, role, lang) || t('cap.noRole')}</strong>
-            <code>{role === '' ? '—' : role}</code>
+            <code>{role === '' ? '-' : role}</code>
             <span>{t('cap.tier.role.nodes', { n: nodes.length })}</span>
           </div>
           <div className="cap-role__serves">
@@ -285,12 +283,12 @@ function DevStep({ fn, node, shown, labels }: {
               <small>{required ? t('cap.required') : t('cap.optional')}</small>
             </span>
             <span>
-              <code>{row?.providerId ?? '—'}</code>
+              <code>{row?.providerId ?? '-'}</code>
               <small>{(row === null ? null : costText(row.cost))
                 ?? (row?.priority === null || row?.priority === undefined ? '' : t('cap.priority', { priority: row.priority }))}</small>
             </span>
             <span>
-              <code className="cap-token">{row?.reasonToken ?? row?.reason ?? '—'}</code>
+              <code className="cap-token">{row?.reasonToken ?? row?.reason ?? '-'}</code>
               <small>{row === null ? '' : capReason(labels.reasons, row.reasonToken, row.reason, lang, row.reasonData) ?? ''}</small>
             </span>
           </div>;
@@ -305,7 +303,7 @@ function DevStep({ fn, node, shown, labels }: {
             <div>
               <b><code>{alt.providerId}</code></b>
               <em className="cap-chip cap-chip--plain">{capLabel(labels.capabilityKinds, kind, lang)}</em>
-              <code className="cap-token">{alt.reasonToken ?? alt.reason ?? '—'}</code>
+              <code className="cap-token">{alt.reasonToken ?? alt.reason ?? '-'}</code>
             </div>
             <p>{capReason(labels.reasons, alt.reasonToken, alt.reason, lang, alt.reasonData) ?? t('cap.noReason')}</p>
           </div>)}
@@ -313,20 +311,14 @@ function DevStep({ fn, node, shown, labels }: {
     </div>
 
     <aside className="cap-dev__side">
-      <h3>{t('cap.dev.whatIsThis')}</h3>
-      <p>{t('cap.dev.whatIsThisBody')}</p>
-      <p>{t('cap.dev.costIsDemand')}</p>
       <h3>{t('cap.dev.node')}</h3>
       <dl className="cap-dev__facts">
         <dt>role</dt><dd>{node.role === '' ? t('cap.noRole') : `${capLabel(labels.roles, node.role, lang)} (${node.role})`}</dd>
-        <dt>tags</dt><dd>{node.tags.length === 0 ? '—' : node.tags.join(' · ')}</dd>
-        <dt>budget</dt><dd>{costText(node.budget) ?? '—'}</dd>
-        {node.excludeProviders.length > 0 && <><dt>exclude</dt><dd>{node.excludeProviders.join(' · ')}</dd></>}
+        <dt>tags</dt><dd>{node.tags.length === 0 ? '-' : node.tags.join(', ')}</dd>
+        <dt>budget</dt><dd>{costText(node.budget) ?? '-'}</dd>
+        {node.excludeProviders.length > 0 && <><dt>exclude</dt><dd>{node.excludeProviders.join(', ')}</dd></>}
         {selectors.length > 0 && <><dt>selector</dt><dd>{selectors.join(' / ')}</dd></>}
       </dl>
-      {/* 아직 없는 길. **비어 있다는 사실을 적는다** — 빈칸은 「안 만들었다」로 읽힌다. */}
-      <h3>{t('cap.dev.device')}</h3>
-      <p className="cap-note">{t('cap.dev.deviceNone')}</p>
     </aside>
   </div>;
 }
@@ -381,8 +373,8 @@ export function CapabilityDrill({ functionId, onClose }: { functionId: string | 
             : fleet ? t('cap.fleet.title') : t('cap.tier.title', { fn: fnName })}</h2>
           <small>
             {t('cap.badge.config')}
-            {cap.via === 'sample' ? ` · ${t('cap.badge.sample')}` : ''}
-            {cap.whatif !== null ? ` · ${t('cap.badge.whatif')}` : ''}
+            {cap.via === 'sample' ? `, ${t('cap.badge.sample')}` : ''}
+            {cap.whatif !== null ? `, ${t('cap.badge.whatif')}` : ''}
           </small>
         </div>
         <button type="button" onClick={onClose}>{t('cap.close')}</button>
@@ -395,7 +387,6 @@ export function CapabilityDrill({ functionId, onClose }: { functionId: string | 
           : <DevStep fn={fn} node={node} shown={shown} labels={cap.labels} />}
 
       <footer>
-        <span>{node === null ? t(fleet ? 'cap.fleet.api' : 'cap.tier.api') : t('cap.dev.api', { node: node.nodeId })}</span>
         {node !== null && <button type="button" onClick={() => setNodeId(null)}>{t('cap.backToTier')}</button>}
         <button type="button" onClick={onClose}>{t('cap.closeShort')}</button>
       </footer>

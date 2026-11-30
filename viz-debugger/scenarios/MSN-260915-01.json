@@ -67,7 +67,7 @@
       "payload": { "travelled_m": 2.4, "remaining_m": 2.5 } },
     { "seq": 22, "atSec": 22, "nodeId": "T-NB2", "status": "rerunning", "kind": "derived", "producedBy": "backend",
       "attempt": 2, "derivedFrom": "T-NB4",
-      "payload": { "reason": "목적지 전 — 장애물 탐지부터 반복", "remaining_m": 2.5 } },
+      "payload": { "reason": "목적지 전: 장애물 탐지부터 반복", "remaining_m": 2.5 } },
     { "seq": 23, "atSec": 24, "nodeId": "T-NB2", "status": "done", "kind": "evaluated", "producedBy": "backend",
       "attempt": 2, "payload": { "obstacle": false } },
     { "seq": 24, "atSec": 24, "nodeId": "T-NB3", "status": "rerunning", "kind": "derived", "producedBy": "backend",

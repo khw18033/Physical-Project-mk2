@@ -140,7 +140,7 @@ function sourceEntries(
       const unit = field.unit ? ' (' + field.unit + ')' : '';
       entries.push({
         type: 'source:' + chosen.ds.body.id + ':' + chosen.mode + ':' + component.body.id + '/' + field.name,
-        label: (component.body.displayName ?? component.body.id) + ' · ' + field.name + unit,
+        label: (component.body.displayName ?? component.body.id) + ', ' + field.name + unit,
         kind: 'source',
         accepts: null,
         emits: field.type,

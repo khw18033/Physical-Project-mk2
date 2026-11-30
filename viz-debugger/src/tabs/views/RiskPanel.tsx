@@ -54,8 +54,8 @@ export function RiskPanel() {
         </div>
         <div className="levelbar">
           {LEVELS.map((v) => (
-            <button key={v.id} type="button" className={'btn' + (level === v.id ? ' btn--on' : '')} onClick={() => setLevel(v.id)}>
-              {t(v.labelKey)}<em>{t(v.noteKey)}</em>
+            <button key={v.id} type="button" className={'btn' + (level === v.id ? ' btn--on' : '')} title={t(v.noteKey)} onClick={() => setLevel(v.id)}>
+              {t(v.labelKey)}
             </button>
           ))}
         </div>
@@ -94,7 +94,7 @@ export function RiskPanel() {
       )}
 
       <div className="devpanel">
-        <h3 className="devpanel__title">{t('rp.replayTransitions')} <small>{t('rp.mockGateway')}</small></h3>
+        <h3 className="devpanel__title">{t('rp.replayTransitions')}</h3>
         <div className="devpanel__row">
           {(['normal', 'watch', 'alert', 'recovery'] as const).map((v) => (
             <button className="btn" type="button" key={v} onClick={() => trigger('risk-' + v)}>{t('rp.riskOf', { level: t(RISK_LABEL_KEY[v]) })}</button>

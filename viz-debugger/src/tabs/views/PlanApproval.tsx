@@ -80,7 +80,7 @@ function planTargets(entities: ReadonlyMap<string, EntityRecord>): string[] {
 }
 
 function timeOf(iso: string | null): string {
-  if (iso === null) return '—';
+  if (iso === null) return '-';
   const d = new Date(iso);
   return (
     String(d.getHours()).padStart(2, '0') + ':' +
@@ -173,7 +173,6 @@ export function PlanApproval() {
           </div>
           <div className="board__meta">
             {targetPicker}
-            <span>VZ-U-07</span>
           </div>
         </header>
       )}
@@ -221,8 +220,8 @@ function ApprovalPanel({ plan }: { plan: Plan }) {
         <span className="badge badge--plan-pending">{t('plan.awaiting')}</span>
       </header>
 
-      <p className="notice notice--warn">
-        <strong>{t('plan.notRunYet')}</strong> {t('plan.whyApproval')}
+      <p className="notice notice--warn" title={t('plan.whyApproval')}>
+        <strong>{t('plan.notRunYet')}</strong>
       </p>
 
       <EvidenceList plan={plan} />
@@ -232,7 +231,7 @@ function ApprovalPanel({ plan }: { plan: Plan }) {
         {plan.evidence.generator.context_version}
         {/* 대본 계획은 AI 산출이 아니다 — 키워드 대조다. 감추면 REQ-1207 위반이다 (260831). */}
         {plan.script !== undefined
-          ? <span className="chip chip--backend">{t('plan.scriptLookup', { keywords: plan.script.matched_keywords.join(' · ') })}</span>
+          ? <span className="chip chip--backend">{t('plan.scriptLookup', { keywords: plan.script.matched_keywords.join(', ') })}</span>
           : <span className="chip chip--ai">{t('plan.aiOutput')}</span>}
         {plan.command_id !== null && (
           <>
@@ -293,7 +292,6 @@ function DecidedReceipt({ plan, picker }: { plan: Plan; picker: ReactNode }) {
         <span className={'badge badge--plan-' + plan.decision}>{approved ? t('plan.approved') : t('plan.rejected')}</span>
         <span className="planreceipt__time">{timeOf(plan.decided_at)}</span>
         <code className="cmdhead__id">{plan.plan_id}</code>
-        <span className="planreceipt__tag">VZ-U-07</span>
         {!approved && <span className="planreceipt__reason">{t('plan.reasonIs', { reason: plan.reject_reason ?? '' })}</span>}
         {picker}
         <button type="button" className="btn btn--tiny planreceipt__toggle" onClick={() => setOpen((v) => !v)}>

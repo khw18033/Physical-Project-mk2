@@ -44,7 +44,7 @@ function cost(value: unknown): CapCost | null {
 function selector(value: unknown): string | null {
   const raw = obj(value);
   const pairs = Object.entries(raw).map(([key, entry]) => `${key}=${String(entry)}`);
-  return pairs.length === 0 ? str(value) : pairs.join(' · ');
+  return pairs.length === 0 ? str(value) : pairs.join(', ');
 }
 
 /**

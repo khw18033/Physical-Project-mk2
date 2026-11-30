@@ -44,7 +44,6 @@ export function ZoneMapMini() {
     <section className="panel zonemap">
       <header className="panel__head">
         <h2 className="panel__title">{t('zm.1')}</h2>
-        <span className="panel__tag">{t('zm.2')}</span>
       </header>
       {scenarioCast === null
         ? <PendingSource id="zone-map" minHeight={MAP_MIN_HEIGHT} />
@@ -100,7 +99,7 @@ function ScenarioMap() {
                 width={cell.x_max - cell.x_min} height={cell.z_max - cell.z_min}
                 className={fresh ? 'zonemap__cell zonemap__cell--filled' : 'zonemap__cell'}
               >
-                <title>{cell.id} · {cell.reason}</title>
+                <title>{cell.id}, {cell.reason}</title>
               </rect>
               <text x={cx} y={cy - 0.35} className="zonemap__celllabel">{cell.id}</text>
               <text x={cx} y={cy + 0.75} className="zonemap__celltime">
@@ -121,7 +120,7 @@ function ScenarioMap() {
         )}
       </svg>
       <Explain id="map-1" className="note note--dim">
-        {t('zm.note1', { sec: threshold ?? '—' })}
+        {t('zm.note1', { sec: threshold ?? '-' })}
       </Explain>
     </div>
   );

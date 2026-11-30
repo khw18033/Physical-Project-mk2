@@ -355,7 +355,7 @@ const http = createServer((req, res) => {
       nodes: derived.nodes,
       port_types: derived.portTypes,
       registration_sources: derived.registrationSources,
-      note: '목 등록처 — contracts/examples/ 아래 valid-*.json 에서 파생했다. 실물 레지스트리가 생기면 읽는 곳만 바뀐다.',
+      note: '목 등록처: contracts/examples/ 아래 valid-*.json 에서 파생했다. 실물 레지스트리가 생기면 읽는 곳만 바뀐다.',
     });
     return;
   }
@@ -380,14 +380,14 @@ const http = createServer((req, res) => {
       // 좌표는 계약과 나란히, 계약 **바깥**으로 온다 (REQ-1002).
       const input = body as { graph: PipelineContract; token: string; layout?: Record<string, NodeLayout> };
       const result = pipelineEditor.commit(input.graph, input.token, input.layout);
-      log('파이프라인 반영 — ' + result.message);
+      log('파이프라인 반영: ' + result.message);
       json(result.ok ? 200 : 409, result);
     }, () => json(400, { error: 'invalid json' }));
     return;
   }
   if (url.pathname === '/pipelines/rollback' && req.method === 'POST') {
     const result = pipelineEditor.rollback();
-    log('파이프라인 되돌리기 — ' + result.message);
+    log('파이프라인 되돌리기: ' + result.message);
     json(result.ok ? 200 : 409, result);
     return;
   }
@@ -435,7 +435,7 @@ const http = createServer((req, res) => {
   if (url.pathname.startsWith('/scenario/') && (req.method === 'POST' || req.method === 'GET')) {
     const name = decodeURIComponent(url.pathname.slice('/scenario/'.length));
     const result = runScenario(name, { hub, fleet, commands, plans, vision });
-    log((result.ok ? '시나리오 재생' : '시나리오 실패') + ' — ' + name + ': ' + result.message);
+    log((result.ok ? '시나리오 재생' : '시나리오 실패') + ' - ' + name + ': ' + result.message);
     json(result.ok ? 200 : 404, result);
     return;
   }
@@ -509,7 +509,7 @@ const http = createServer((req, res) => {
         log(
           '지표 질의 ' + result.query.metric + ' mode=' + result.query.mode +
           ' range=' + result.query.range_min + '분 → ' + result.points.length + '점' +
-          ' (' + result.route.relay_ms + 'ms · ' + result.route.via + ')',
+          ' (' + result.route.relay_ms + 'ms, ' + result.route.via + ')',
         );
         json(200, result);
       },
@@ -680,7 +680,7 @@ wss.on('connection', (ws, upgrade) => {
           ackControl.dropNext = false;
           log(
             '명령 ' + cmd.entity + '/' + cmd.action + ' (' + outcome.commandId + ') → ' + outcome.message +
-            ' · **ACK 미발신(주입)** — 화면은 client_request_id만으로 만료 정리해야 한다',
+            ', **ACK 미발신(주입)**: 화면은 client_request_id만으로 만료 정리해야 한다',
           );
         } else if (ackControl.delayNextMs > 0) {
           const delay = ackControl.delayNextMs;
@@ -688,7 +688,7 @@ wss.on('connection', (ws, upgrade) => {
           setTimeout(() => conn.send(ack), delay);
           log(
             '명령 ' + cmd.entity + '/' + cmd.action + ' (' + outcome.commandId + ') → ' + outcome.message +
-            ' · **ACK ' + delay + 'ms 지연 발신(주입)** — 진행 이벤트가 매핑보다 먼저 도착한다',
+            ', **ACK ' + delay + 'ms 지연 발신(주입)**: 진행 이벤트가 매핑보다 먼저 도착한다',
           );
         } else if (commandLatency.oneWayMs > 0) {
           // 주입된 왕복 지연. ACK는 게이트웨이 회신이라 **한 방향**만 겪고,
@@ -696,7 +696,7 @@ wss.on('connection', (ws, upgrade) => {
           setTimeout(() => conn.send(ack), commandLatency.oneWayMs);
           log(
             '명령 ' + cmd.entity + '/' + cmd.action + ' (' + outcome.commandId + ') → ' + outcome.message +
-            ' · 왕복 지연 주입 한 방향 ' + commandLatency.oneWayMs + 'ms (말단 응답은 ' +
+            ', 왕복 지연 주입 한 방향 ' + commandLatency.oneWayMs + 'ms (말단 응답은 ' +
             commandLatency.oneWayMs * 2 + 'ms)',
           );
         } else {
@@ -729,7 +729,7 @@ wss.on('connection', (ws, upgrade) => {
         if (changed) vision.setOpen(msg.open);
         log(
           '영상 패널 ' + msg.entity + ' ' + (msg.open ? '열림' : '닫힘') +
-          (changed ? '' : ' (중복 요청 무시)') + ' · ' + vision.describe(),
+          (changed ? '' : ' (중복 요청 무시)') + ', ' + vision.describe(),
         );
         return;
       }
@@ -764,7 +764,7 @@ wss.on('connection', (ws, upgrade) => {
     openVideos.clear();
     log(
       '종료 ' + conn.id + ' (총 ' + hub.clientCount + ')' +
-      (leaked > 0 ? ' · 열린 영상 패널 ' + leaked + '개 회수 → ' + (vision.isOpen ? '아직 열림' : '발행 중지') : ''),
+      (leaked > 0 ? ', 열린 영상 패널 ' + leaked + '개 회수 → ' + (vision.isOpen ? '아직 열림' : '발행 중지') : ''),
     );
   });
 });
@@ -793,33 +793,33 @@ function log(line: Text): void {
  */
 function onStartupError(err: NodeJS.ErrnoException): void {
   if (err.code === 'EADDRINUSE') {
-    log('기동 실패 — 포트 ' + SERVER.PORT + ' 이 이미 사용 중이다.');
+    log('기동 실패: 포트 ' + SERVER.PORT + ' 이 이미 사용 중이다.');
     log('  이전 목 게이트웨이가 살아 있을 가능성이 높다. 둘 중 하나로 해결한다:');
-    log('  1) 남은 프로세스 종료 — PowerShell:');
+    log('  1) 남은 프로세스 종료: PowerShell:');
     log('     Get-NetTCPConnection -LocalPort ' + SERVER.PORT + ' -State Listen |');
     log('       ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }');
-    log('     cmd 창이면(프롬프트가 C:\\...>) 위 명령이 안 먹는다 — 대신 한 줄로:');
+    log('     cmd 창이면(프롬프트가 C:\\...>) 위 명령이 안 먹는다. 대신 한 줄로:');
     log('     powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort ' + SERVER.PORT + ' -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }"');
-    log('  2) 다른 포트로 기동 — MOCK_PORT=8788 npm run dev:mock');
+    log('  2) 다른 포트로 기동: MOCK_PORT=8788 npm run dev:mock');
     log('     (이때 .env.local 의 VITE_GATEWAY_WS / VITE_GATEWAY_HTTP 도 같이 바꾼다)');
   } else {
-    log('기동 실패 — ' + err.message);
+    log('기동 실패: ' + err.message);
   }
   process.exit(1);
 }
 
 http.listen(SERVER.PORT, SERVER.HOST, () => {
   const base = 'http://' + SERVER.HOST + ':' + SERVER.PORT;
-  log('기동 — WS ws://' + SERVER.HOST + ':' + SERVER.PORT + ' / 레지스트리 ' + base + '/registry');
+  log('기동: WS ws://' + SERVER.HOST + ':' + SERVER.PORT + ' / 레지스트리 ' + base + '/registry');
   log(
     '규모 가정(VZ-C-05) 구역 ' + SCALE_ASSUMPTIONS.ZONE_COUNT +
-    ' · 장치 상한 ' + SCALE_ASSUMPTIONS.MAX_ENTITIES +
-    ' · 동시 사용자 ' + SCALE_ASSUMPTIONS.CONCURRENT_OPERATORS +
+    ', 장치 상한 ' + SCALE_ASSUMPTIONS.MAX_ENTITIES +
+    ', 동시 사용자 ' + SCALE_ASSUMPTIONS.CONCURRENT_OPERATORS +
     ' / 등록 대상 ' + hub.runtime.size + '개',
   );
   log(
-    'stale 임계 ' + THRESHOLDS.STALE_MS + 'ms · 재판정 ' + INTERVALS.AVAILABILITY_SWEEP_MS +
-    'ms · 상태 정기 발행 ' + INTERVALS.ZONE_STATE_REFRESH_MS + 'ms',
+    'stale 임계 ' + THRESHOLDS.STALE_MS + 'ms, 재판정 ' + INTERVALS.AVAILABILITY_SWEEP_MS +
+    'ms, 상태 정기 발행 ' + INTERVALS.ZONE_STATE_REFRESH_MS + 'ms',
   );
   log(
     '상관키(BE-X-01) 발급 주체 = 백엔드(이 서버). 가시화는 client_request_id만 붙여 보내고 ' +
@@ -827,14 +827,14 @@ http.listen(SERVER.PORT, SERVER.HOST, () => {
   );
   log(
     '역할(BE-Q-04) ' + currentRole().display_name + ' scope=' + JSON.stringify(currentRole().scope) +
-    ' — 범위 밖 명령은 화면이 막지 못해도 서버가 out_of_scope로 거부한다',
+    ' 범위 밖 명령은 화면이 막지 못해도 서버가 out_of_scope로 거부한다',
   );
   log(
-    '캐시 범위(BE-T-06) ' + CACHEABLE_CHANNELS.length + '개 채널만 구독 즉시 푸시 — ' +
-    CACHEABLE_CHANNELS.join(', ') + '. command_result·video_frame·detections는 캐시하지 않는다',
+    '캐시 범위(BE-T-06) ' + CACHEABLE_CHANNELS.length + '개 채널만 구독 즉시 푸시: ' +
+    CACHEABLE_CHANNELS.join(', ') + '. command_result/video_frame/detections는 캐시하지 않는다',
   );
   log('시나리오: ' + SCENARIOS.map((s) => s.name).join(', '));
-  log('대본 라이브러리(260831): ' + scripts.describe() + ' — mission_from_utterance 가 키워드 대조로 매칭된다 (LLM 아님)');
+  log('대본 라이브러리(260831): ' + scripts.describe() + ' mission_from_utterance 가 키워드 대조로 매칭된다 (LLM 아님)');
   // 탭①의 임무 기록 열. 장치 채널과 **같은 게이트웨이 하나**에서 나간다 —
   // transport 는 싱글턴이고 주소가 하나라 '탭마다 다른 게이트웨이'는 성립하지 않는다.
   stopMissionTrace = startMissionTrace(hub, log);
@@ -842,7 +842,7 @@ http.listen(SERVER.PORT, SERVER.HOST, () => {
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, () => {
-    log('종료 신호 수신 — 정리 중');
+    log('종료 신호 수신: 정리 중');
     stopMissionTrace?.();
     fleet.stopAll();
     wss.close();

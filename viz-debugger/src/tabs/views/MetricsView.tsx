@@ -106,9 +106,6 @@ export function MetricsView() {
             <Rich id="mv.sub" />
           </Explain>
         </div>
-        <div className="board__meta">
-          <span>VZ-I-04 · VZ-C-03</span>
-        </div>
       </header>
 
       {/* 관측 지표(observability)는 어느 대본도 몰지 않는다 — 시나리오 모드에서는 패널째 접힌다
@@ -119,9 +116,8 @@ export function MetricsView() {
       <section className="panel panel--wide">
         <header className="panel__head">
           <h2 className="panel__title">
-            {t(METRICS.find((m) => m.id === metric)?.labelKey ?? '')} · {METRIC_ENTITY}
+            {t(METRICS.find((m) => m.id === metric)?.labelKey ?? '')}, {METRIC_ENTITY}
           </h2>
-          <span className="panel__tag">VZ-I-04</span>
         </header>
 
         <div className="qbar">
@@ -242,7 +238,6 @@ function BlindspotAges() {
     <section className="panel panel--wide">
       <header className="panel__head">
         <h2 className="panel__title">{t('mv.agesTitle', { id: mission.current.missionId })}</h2>
-        <span className="panel__tag">{t('mv.15')}</span>
       </header>
       <table className="agestable">
         <thead>
@@ -256,7 +251,7 @@ function BlindspotAges() {
               <tr key={cell.cell} className={over ? 'agestable__row--over' : undefined}>
                 <td><code>{cell.cell}</code></td>
                 <td>{cell.last_scan_at_sec === null ? t('mv.neverScanned') : `T+${cell.last_scan_at_sec}s`}</td>
-                <td>{age === null ? '—' : `${age}s`}</td>
+                <td>{age === null ? '-' : `${age}s`}</td>
                 <td>{cell.last_scan_at_sec === null
                   ? t('mv.beforeScan')
                   : over ? t('mv.overThreshold', { sec: threshold }) : t('mv.fresh')}</td>
@@ -303,14 +298,13 @@ function LiveSummaryCard() {
     <section className="panel panel--wide">
       <header className="panel__head">
         <h2 className="panel__title">{t('mv.pushTitle', { entity: METRIC_ENTITY })}</h2>
-        <span className="panel__tag">VZ-C-03</span>
       </header>
 
       {/* 관측 지표는 어느 대본도 몰지 않는다 — 평시 ObservabilityEmitter 의 몫 (260831 요구 2). */}
       <PendingSource id="metrics-push" minHeight={110} entity={METRIC_ENTITY} axis="observability">
       <div className="statrow">
         <div className="stat">
-          <span className="stat__value">{payload.cpu_pct?.value.toFixed(1) ?? '—'}</span>
+          <span className="stat__value">{payload.cpu_pct?.value.toFixed(1) ?? '-'}</span>
           <span className="stat__unit">%</span>
           <span className="stat__label">{t('mv.1')}</span>
           <span className={'aggbadge aggbadge--' + badge.state} title={badge.title}>
@@ -318,7 +312,7 @@ function LiveSummaryCard() {
           </span>
         </div>
         <div className="stat">
-          <span className="stat__value">{payload.publish_latency_ms?.value.toFixed(1) ?? '—'}</span>
+          <span className="stat__value">{payload.publish_latency_ms?.value.toFixed(1) ?? '-'}</span>
           <span className="stat__unit">ms</span>
           <span className="stat__label">{t('mv.2')}</span>
           <span className={'aggbadge aggbadge--' + badge.state} title={badge.title}>
@@ -330,20 +324,14 @@ function LiveSummaryCard() {
 
       {/* 세 갈래로 갈라 쓴다. 'unknown'을 원본 쪽에 묶으면 화면이 "원본 측정값이다"라고
           거짓을 말하게 된다 — 실은 원본인지 아닌지 모르는 상태다. */}
-      <p className={'note' + (badge.state === 'unknown' ? ' note--unknown' : '')}>
-        {badge.state === 'aggregated' && (
-          <>
-            <Rich id="mv.aggNote" />
-            {payload.sample_count !== undefined && <> {t('mv.sampleCount', { n: payload.sample_count })}</>}
-          </>
-        )}
-        {badge.state === 'raw' && <>{t('mv.17')}</>}
-        {badge.state === 'unknown' && (
-          <>
-            <Rich id="mv.unknownNote" />
-          </>
-        )}
-      </p>
+      {badge.state === 'aggregated' && payload.sample_count !== undefined && (
+        <p className="note">{t('mv.sampleCount', { n: payload.sample_count })}</p>
+      )}
+      {badge.state === 'unknown' && (
+        <p className="note note--unknown">
+          <Rich id="mv.unknownNote" />
+        </p>
+      )}
     </section>
   );
 }
@@ -405,19 +393,19 @@ function SeriesMeta({ series, unit }: { series: MetricsSeries; unit: string }) {
           <strong>{t(METRICS_MODE_LABEL_KEY[series.mode])}</strong>
           {/* 원본은 계층·창이 없으므로 뱃지를 덧붙이면 같은 말이 두 번 나온다. */}
           {series.badge.state === 'aggregated' && <>{t('mv.aggLayer', { layer: series.badge.short.replace(t('mv.21'), '') })}</>}
-          {series.badge.state === 'unknown' && <> · <strong>{t('mv.22')}</strong></>}
+          {series.badge.state === 'unknown' && <>, <strong>{t('mv.22')}</strong></>}
         </dd>
         <dt>{t('mv.23')}</dt>
         <dd>
           {series.relayMs === 0 ? (
-            <span className="muted">{t('mv.24')}</span>
+            <span className="muted" title={t('mv.24')}>0 ms</span>
           ) : (
             <strong>{series.relayMs} ms</strong>
           )}
         </dd>
         <dt>{t('mv.25')}</dt>
         <dd>
-          {extent.last === null ? '—' : extent.last.toFixed(1) + ' ' + unit}
+          {extent.last === null ? '-' : extent.last.toFixed(1) + ' ' + unit}
         </dd>
       </dl>
 
@@ -467,7 +455,6 @@ function ReaggregationPanel() {
     <section className="panel panel--wide">
       <header className="panel__head">
         <h2 className="panel__title">{t('mv.28')}</h2>
-        <span className="panel__tag">VZ-C-03</span>
       </header>
 
       <button type="button" className="btn btn--probe" onClick={probe}>
@@ -487,7 +474,7 @@ function ReaggregationPanel() {
             {blocks.slice(0, 5).map((b, i) => (
               <li key={i} className={'blocklist__item blocklist__item--' + b.reason}>
                 <span className={'blockreason blockreason--' + b.reason}>{t(BLOCK_REASON_LABEL_KEY[b.reason])}</span>
-                <code>{b.operation}</code> · {b.context}
+                <code>{b.operation}</code>, {b.context}
                 <div className="muted">{b.message}</div>
               </li>
             ))}

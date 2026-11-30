@@ -59,7 +59,7 @@ export function RobotPanel({ client }: { client: PhysicalClient | null }) {
     {session.paused !== null && <p className="robot-paused">
       <b>{t('rpn.1')}</b> {new Date(session.paused.atIso).toLocaleTimeString()}
       {session.paused.published ? t('rpn.2') : t('rpn.3')}
-      {session.paused.failure !== null && <em> — {session.paused.failure}</em>}
+      {session.paused.failure !== null && <em> - {session.paused.failure}</em>}
       <span>{t('rpn.progressKept', {
         how: session.paused.taskId === null
           ? t('rpn.4')

@@ -200,11 +200,10 @@ function Milestones({ view, phase, milestoneStatuses, assignments, onAssign, onO
     {/* 단독 빌드(게이트웨이 없음)의 승인 자리 — 통합 앱에서는 PlanApproval(VZ-U-07)이 들어온다. */}
     {/* **한 문장을 한 키로 둔다.** 「승인해야 …」와 「캔버스에 올라갑니다」를 따로 담으면
         영어 어순에서 이을 방법이 없다 — 갈래가 셋이므로 키도 셋이다 (지시서 §1). */}
-    <p><Rich id={stepProposal ? 'prop.fallbackSteps' : aiProposal ? 'prop.fallbackAi' : 'prop.fallbackScript'} vars={{ id: mission.proposal.missionId }} /></p>
     {/* **승인의 문은 하나다** (`acceptProposal`). 종류마다 부르는 곳이 다르면 언젠가 한쪽만 검사가 붙는다. */}
     {/* 모델이 낸 임무가 실행 가능하면 문구가 「실행 준비」로 바뀌고, 값이 덜 채워졌으면 버튼이 막힌다 (261123). */}
     {/* AI 제안을 승인하면 같은 발화의 대본 계획을 닫는다 — 남겨 두면 「임무 승인」 창에서 대본이 덮어쓴다 (261123). */}
-    <button disabled={aiGate?.blocked === true} onClick={() => { if (aiProposal) chooseGeneratedOverScript(); acceptProposal('local'); }}>{t(stepProposal ? 'prop.approveSteps' : aiProposal ? (aiGate?.plan.runnable ? 'grun.approveRun' : 'prop.approveCanvas') : 'prop.approvePlay')}</button>
+    <button disabled={aiGate?.blocked === true} title={aiProposal && aiGate?.plan.runnable ? t('grun.approveRunNote') : undefined} onClick={() => { if (aiProposal) chooseGeneratedOverScript(); acceptProposal('local'); }}>{t(stepProposal ? 'prop.approveSteps' : aiProposal ? (aiGate?.plan.runnable ? 'grun.approveRun' : 'prop.approveCanvas') : 'prop.approvePlay')}</button>
     <button onClick={() => rejectProposal()}>{t('prop.reject')}</button>
   </div>);
   const showApproval = phase === 'proposal' || planApproval !== undefined;
@@ -218,8 +217,8 @@ function Milestones({ view, phase, milestoneStatuses, assignments, onAssign, onO
   const assignedLine = (item: MissionMilestone) => (item.feed === 'virtual-3d'
     ? t('ms.feedVirtual3d', { url: connectionAddress('virtual-3d', 'base').trim() || t('ms.slotEmpty') })
     : item.slots !== undefined && item.slots.length > 0
-    ? item.slots.map((slot) => t('ms.slotLine', { slot: slotLabel(slot), device: bindings[slot] ?? t('ms.slotEmpty') })).join(' · ')
-    : (assignments[item.id] ?? item.assignedTargets).join(' · ') || t('ms.unassigned'));
+    ? item.slots.map((slot) => t('ms.slotLine', { slot: slotLabel(slot), device: bindings[slot] ?? t('ms.slotEmpty') })).join(', ')
+    : (assignments[item.id] ?? item.assignedTargets).join(', ') || t('ms.unassigned'));
   return <div className="milestone-layout"><UtterancePanel fallbackText={view.utteranceText} /><section className="milestone-panel"><h2>{t('ms.count', { n: view.milestones.length })}</h2>
     <RobotPanel client={robotClient()} />
     {/* 승인된 생성 임무의 진행 · 사람 확인 (261123). 걸음이 실린 생성 임무가 아니면 아무것도 안 그린다. */}
@@ -228,14 +227,13 @@ function Milestones({ view, phase, milestoneStatuses, assignments, onAssign, onO
       {phase === 'proposal' && (stepProposal
         ? <p className="proposal-note proposal-steps"><Rich id="ms.stepProposal" vars={{ sentence: stepProposal.sentence, n: stepProposal.view.tasks.length }} /></p>
         : aiProposal
-        ? <p className="proposal-note proposal-ai"><Rich id="ms.aiProposal" vars={{ model: aiProposal.provenance.model, id: view.missionId, label: view.label }} />
-            <small>{t('ms.aiMeta', { rules: aiProposal.provenance.rules?.length ?? 0, digest: aiProposal.provenance.promptDigest ?? t('ms.promptNone') })}</small></p>
-        : <p className="proposal-note"><Rich id="ms.scriptProposal" vars={{ id: view.missionId, label: view.label }} />{mission.proposal?.origin === 'script' && mission.proposal.keywords.length ? <small>{t('ms.matchedKeywords', { words: mission.proposal.keywords.join(' · ') })}</small> : null}</p>)}
+        ? <p className="proposal-note proposal-ai"><Rich id="ms.aiProposal" vars={{ model: aiProposal.provenance.model, id: view.missionId, label: view.label }} /></p>
+        : <p className="proposal-note"><Rich id="ms.scriptProposal" vars={{ id: view.missionId, label: view.label }} />{mission.proposal?.origin === 'script' && mission.proposal.keywords.length ? <small>{t('ms.matchedKeywords', { words: mission.proposal.keywords.join(', ') })}</small> : null}</p>)}
       {/* 모델이 낸 임무의 실행 계획 · 사람이 채울 값 (261123). 승인 버튼은 아래 같은 자리에 있다. */}
       {phase === 'proposal' && aiProposal && <GeneratedRunProposal view={aiProposal.view} />}
       {approvalSlot}
     </div>}
-    <div className="milestone-list">{view.milestones.map((item) => <button key={item.id} className={`milestone state-${milestoneStatuses[item.id] ?? 'pending'}`} onClick={() => onOpen(item.id)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { if (item.feed === undefined) onAssign(item.id, event.dataTransfer.getData('text/plain')); }}><b>{item.id}</b><strong>{item.title}</strong><span>{assignedLine(item)}</span><small>{t('ms.clickToGraph')}</small></button>)}</div></section>
+    <div className="milestone-list">{view.milestones.map((item) => <button key={item.id} className={`milestone state-${milestoneStatuses[item.id] ?? 'pending'}`} onClick={() => onOpen(item.id)} title={t('ms.clickToGraph')} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { if (item.feed === undefined) onAssign(item.id, event.dataTransfer.getData('text/plain')); }}><b>{item.id}</b><strong>{item.title}</strong><span>{assignedLine(item)}</span></button>)}</div></section>
     {/*
       **오른쪽 기둥이 둘로 갈라진다** (260920 지시 2). 위가 하드웨어(장비가 지금 살아
       있는가 · 실측), 아래가 기능(이 배치에서 무엇이 가능한가 · 설정 계산)이다. 세로를
@@ -249,7 +247,7 @@ function Milestones({ view, phase, milestoneStatuses, assignments, onAssign, onO
     <aside className="hardware-panel"><header className="hardware-panel__head"><h2>{t('ms.hardwareCount', { n: cards.length })}</h2>
       {/* 261002 지시 — 제목 오른쪽 빈자리. 장비가 여럿일 때 카메라 · 상태를 한 번에 본다(261110 — 전체 장치 확인). */}
       <button type="button" className="hardware-panel__cams" onClick={() => { setStatusDeviceId(null); setDetectOpen(null); setAllDevicesOpen(true); }}>{t('acam.open')}</button>
-    </header><p><Rich id="ms.hardwareHint" vars={{ source: hardwareSourceLabel() }} /></p>
+    </header>
     {/*
       **목록은 지금 붙어 있는 장비다** (260922 지시 — 「드론 연결했으면 드론 하나만」).
 
@@ -267,14 +265,14 @@ function Milestones({ view, phase, milestoneStatuses, assignments, onAssign, onO
     {cards.length === 0 && <p className="hardware-panel__none">{t('ms.noConnectedDevice')}</p>}
     {cards.map((id) => {
       const item = hardware.find((row) => row.id === id);
-      return <article key={id} draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', id)} onDoubleClick={() => { setDetectOpen(null); setStatusDeviceId(id); }}>
+      return <article key={id} title={t('ms.hardwareHint', { source: hardwareSourceLabel() }).replace(/\*\*/g, '')} draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', id)} onDoubleClick={() => { setDetectOpen(null); setStatusDeviceId(id); }}>
         <b className={item?.connection}>{id}</b>
         {/* 대본이 아는 장비는 그 종류를, 붙어서 뜬 것은 **배역인지 연결인지**를 적는다 —
             「연결됨」과 「이번 편 등장」은 다른 말이고, 뭉치면 꺼진 배역을 붙은 것으로 읽는다. */}
         <small>{item === undefined ? t(deviceCardOrigin(id) === 'cast' ? 'ms.scriptDevice' : connectedDevice(id)?.source === 'server' ? 'ms.serverDevice' : connectedDevice(id)?.source === 'camera' ? 'ms.fixedCameraDevice' : connectedDevice(id)?.source === 'twin' ? 'ms.twinDevice' : 'ms.connectedDevice') : item.kind}</small>
         {item === undefined
           ? <CardStatusLine entityId={id} />
-          : <span><PendingSource id="hardware-pool-status" inline>{item.connection} · {item.battery}% · {item.rssi} dBm</PendingSource></span>}
+          : <span><PendingSource id="hardware-pool-status" inline>{item.connection}, {item.battery}%, {item.rssi} dBm</PendingSource></span>}
         {/* 261124 — 추론 스트림 줄(묶인 포트 · 모델 칩 · 작은 한 장)은 뺐다. 아래 객체 탐지 판과 겹친다.
             묶음 고르기 · 영상은 카드 상세(더블클릭)에 그대로 있다. 부품(`VisionCardLine`)은 남겨 둔다. */}
       </article>;
@@ -320,7 +318,7 @@ function ReplayControls({ second, following, playing, onChange, onFollow, view, 
     {/* AI 줄 — 이 임무를 무엇이 만들었나 (260907 · `VZ-G-01` 역추적). 사람 줄 바로 위다. */}
     <div className="timeline-ai"><code>AI</code><span className="timeline">{ai.map((event) => <b key={event.seq} className="ai-mark" style={{ left: `${Math.min(1, event.atSec / span) * 100}%` }} title={t('replay.aiMark', { sec: Math.round(event.atSec), kind: event.kind, node: event.nodeId, model: String((event.payload as { model?: unknown } | undefined)?.model ?? t('replay.modelUnknown')) })} />)}<i style={{ left: `${shown / span * 100}%` }} /></span><small>{ai.length === 0 ? t('replay.noAi') : t('replay.aiCount', { n: ai.length })}</small></div>
     {/* 사람 조작 줄 — 없으면 「아직 없다」고 적는다. 빈 줄은 「기록을 안 한다」로 읽힌다. */}
-    <div className="timeline-human"><code>{t('replay.human')}</code><span className="timeline">{human.spans.map((run) => <em key={`span-${run.seq}`} className="human-span" style={{ left: `${Math.min(1, run.start / span) * 100}%`, width: `${Math.max(0, Math.min(1, run.end / span) - Math.min(1, run.start / span)) * 100}%` }} title={t('replay.humanSpan', { from: Math.round(run.start), to: Math.round(run.end), n: run.count, device: run.device, actions: run.actions.join(' · ') })} />)}{human.points.map((event) => <b key={event.seq} className="human-mark" style={{ left: `${Math.min(1, event.atSec / span) * 100}%` }} title={`T+${Math.round(event.atSec)}s · ${event.kind} → ${event.nodeId} (produced_by=human)`} />)}<i style={{ left: `${shown / span * 100}%` }} /></span><small>{humanCount(human) === 0 ? t('replay.noHuman') : t('replay.humanCount', { n: humanCount(human) })}</small></div></div></section>;
+    <div className="timeline-human"><code>{t('replay.human')}</code><span className="timeline">{human.spans.map((run) => <em key={`span-${run.seq}`} className="human-span" style={{ left: `${Math.min(1, run.start / span) * 100}%`, width: `${Math.max(0, Math.min(1, run.end / span) - Math.min(1, run.start / span)) * 100}%` }} title={t('replay.humanSpan', { from: Math.round(run.start), to: Math.round(run.end), n: run.count, device: run.device, actions: run.actions.join(', ') })} />)}{human.points.map((event) => <b key={event.seq} className="human-mark" style={{ left: `${Math.min(1, event.atSec / span) * 100}%` }} title={`T+${Math.round(event.atSec)}s, ${event.kind} → ${event.nodeId} (produced_by=human)`} />)}<i style={{ left: `${shown / span * 100}%` }} /></span><small>{humanCount(human) === 0 ? t('replay.noHuman') : t('replay.humanCount', { n: humanCount(human) })}</small></div></div></section>;
 }
 
 /**
@@ -533,7 +531,7 @@ function GraphScreen({ screen, view, trace, milestone, tasks, headSec, playing, 
       ? (recorded !== null ? t('graph.savedRun', { date: recorded.date, run: recorded.run }) : '') + t('graph.replay', { sec: String(Math.round(second)).padStart(2, '0') })
       : failure ? (failedTask ? t('graph.failureFocus') : t('graph.noFailure')) : shapeLabel(shape)}</small></div>{stepper || <span />}<div className="toggle"><button className={scope === 'milestone' ? 'active' : ''} onClick={() => onScope('milestone')}>{t('graph.scopeMilestone')}</button><button className={scope === 'mission' ? 'active' : ''} onClick={() => onScope('mission')}>{t('graph.scopeMission')}</button></div></header><Palette canvas={canvas} missionId={view.missionId} pickedTaskId={picked?.id ?? null} pickedTaskTitle={picked?.title ?? null} /><TaskGraph tasks={tasks} hardware={listRegisteredHardware()} states={folded.tasks} selected={failure ? failedTask?.id : undefined} dimUnrelated={failure && failedTask !== null} refEdges={refEdges} viewpoints={viewpoints} viewpointFill={viewpointFill} onOpen={(task) => onOpen(task, folded.tasks[task.id]?.status === 'failed')} canvas={canvasLayer} />
     {/* 마일스톤 밖으로 나가는 되돌아감 — 적지 않으면 사용자는 루프의 존재를 모른다 (결정 2). */}
-    {crossing.length > 0 && <p className="ref-crossing">{t('graph.crossing', { edges: crossing.map((edge) => `${edge.from} → ${edge.to} (${edge.label})`).join(' · ') })} <button onClick={() => onScope('mission')}>{t('graph.crossingAll')}</button></p>}
+    {crossing.length > 0 && <p className="ref-crossing">{t('graph.crossing', { edges: crossing.map((edge) => `${edge.from} → ${edge.to} (${edge.label})`).join(', ') })} <button onClick={() => onScope('mission')}>{t('graph.crossingAll')}</button></p>}
     {replay && <ReplayControls second={second} following={override === null} playing={playing} onChange={setOverride} onFollow={() => setOverride(null)} view={view} trace={trace} tasks={tasks} />}<StatusLegend /><Explain id="dbg-1" className="hint">{t('graph.hint')}</Explain></section>
     {/* 확대 오버레이 (260903 2단계). **TaskGraph 의 형제**다 — 위에서 캔버스를 조건 없이
         그리고 여기에 얹기만 하므로, 확대해도 캔버스가 교체되지 않고 닫으면 같은 자리다. */}

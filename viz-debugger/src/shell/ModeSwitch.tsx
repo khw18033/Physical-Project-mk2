@@ -104,7 +104,6 @@ export function ModeSwitch() {
                 </button>
               </li>
             ))}
-            <li className="modeswitch__menunote">{t('mode.menuNote')}</li>
           </ul>
         )}
       </div>

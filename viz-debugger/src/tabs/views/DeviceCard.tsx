@@ -38,7 +38,7 @@ function domainLine(record: EntityRecord): string | null {
       | undefined;
     if (!t) return null;
     const battery = t.battery_pct === undefined ? tr('dc.batteryNone') : tr('dc.battery', { pct: t.battery_pct });
-    return battery + ' · ' + tr(t.is_moving ? 'dc.onMission' : 'dc.idle');
+    return battery + ', ' + tr(t.is_moving ? 'dc.onMission' : 'dc.idle');
   }
 
   if (type === 'sensor') {
@@ -47,7 +47,7 @@ function domainLine(record: EntityRecord): string | null {
       | undefined;
     if (!t?.water_level) return null;
     const mode = tr(t.report_mode === 'event' ? 'dc.eventMode' : 'dc.normalMode');
-    return tr('dc.waterLevel', { m: t.water_level.value.toFixed(2) }) + ' · ' + mode;
+    return tr('dc.waterLevel', { m: t.water_level.value.toFixed(2) }) + ', ' + mode;
   }
 
   if (type === 'camera') {
@@ -127,7 +127,7 @@ export function DeviceCard({ record }: Props) {
       {/* BE-C-04 — 좌표 기준계는 **읽기만** 한다. 변환은 백엔드 단독 책임이다. */}
       {coordinateFrame !== null && (
         <p className="card__frame">
-          {tr('dc.frame')} <code>{coordinateFrame}</code> <em>{tr('dc.frameNote')}</em>
+          {tr('dc.frame')} <code>{coordinateFrame}</code>
         </p>
       )}
 

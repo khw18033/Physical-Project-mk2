@@ -82,7 +82,7 @@ export const PROVISIONAL_THRESHOLDS: ConfidenceThresholds = {
  * 두 가지 값으로 기록된다. 화면에 적을 때는 사전의 `stt.provisionalNote` 를 쓴다
  * (한국어 값은 이것과 같은 글자다).
  */
-export const PROVISIONAL_NOTE = '잠정 — 실측 미완 (VZ-L-03)';
+export const PROVISIONAL_NOTE = '잠정: 실측 미완 (VZ-L-03)';
 
 export type ConfidenceDecision = {
   verdict: Verdict;

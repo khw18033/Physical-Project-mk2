@@ -678,7 +678,7 @@ function mapJudge(r: Run, judge: MapJudge): Outcome {
           route: routeWords(plan.steps),
           waypoints: device.path.length,
           path_length_m: r2(plan.lengthM),
-          steps: plan.reads.join(' · '),
+          steps: plan.reads.join(', '),
         },
       };
     }
@@ -761,7 +761,7 @@ function holdPayload(r: Run, judge: Extract<Judge, { kind: 'hold' }>): Record<st
         route: routeWords(plan.steps),
         waypoints: device.path.length,
         path_length_m: r2(pathLengthM(device.path)),
-        steps: plan.reads.join(' · '),
+        steps: plan.reads.join(', '),
       };
     }
     case 'rationale':
@@ -802,7 +802,7 @@ function faceJudge(r: Run, task: TaskRun, slot: string, head: number): void {
     if (task.phase !== 'running') return;
     if (outcome.sent === true) {
       r.yaw[slot] = view.bearingDeg;
-      task.outcome = { ok: true, payload: { device: deviceId, in_view: false, turned_deg: r2(view.relativeDeg), steps: plan.reads.join(' · '), command_id: outcome.commandId } };
+      task.outcome = { ok: true, payload: { device: deviceId, in_view: false, turned_deg: r2(view.relativeDeg), steps: plan.reads.join(', '), command_id: outcome.commandId } };
     } else {
       task.outcome = { ok: false, reason: task.haltedBy === null ? (outcome.reason ?? t('robot.noReason')) : t(task.haltedBy === 'stop' ? 'smove.stopped' : 'smove.paused') };
     }
@@ -879,7 +879,7 @@ function moveJudge(r: Run, task: TaskRun, slot: string, phase: MovePhase, head: 
   const base = { device: walk.deviceId, planned_path_m: r2(walk.lengthM) };
   switch (phase) {
     case 'prepare':
-      finish(r, task, { ...base, steps: walk.reads.join(' · ') });
+      finish(r, task, { ...base, steps: walk.reads.join(', ') });
       return;
     case 'start':
       finish(r, task, { ...base, command_id: walk.commandId });

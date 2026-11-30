@@ -170,9 +170,7 @@ export function MediaSection({ deviceId }: { deviceId: string }) {
       </div>
     </header>
 
-    <p className="media-section__hint">{t('media.hint')}</p>
-
-    {/* **대응표가 없다는 사실을 적는다.** 장비마다 다른 카메라가 뜨는 척하지 않는다. */}
+    {/* **대응표가 없다는 사실을 적는다.** 장비마다 다른 카메라가 뜨는 척하지 않는다(verify:media-port 가 본다). */}
     {ready && <p className="media-section__note">
       {looksLikeThisDevice(source, deviceId)
         ? t('media.cameraOfThis', { source })
@@ -202,23 +200,23 @@ export function MediaSection({ deviceId }: { deviceId: string }) {
       {t('media.parseFailed', {
         n: parseFailed,
         detail: Object.entries(media.parseErrors).filter(([, n]) => n > 0)
-          .map(([reason, n]) => `${reason} ${n}`).join(' · '),
+          .map(([reason, n]) => `${reason} ${n}`).join(', '),
       })}
     </p>}
     {media.textMessages > 0 && <p className="media-section__error">{t('media.textMessages', { n: media.textMessages })}</p>}
-    {stats.unsupported.length > 0 && <p className="media-section__error">{t('media.unsupported', { list: stats.unsupported.join(' · ') })}</p>}
+    {stats.unsupported.length > 0 && <p className="media-section__error">{t('media.unsupported', { list: stats.unsupported.join(', ') })}</p>}
     {stats.waitingKeyframe > 0 && stats.decoded === 0 && <p className="media-section__note">{t('media.waitingKeyframe', { n: stats.waitingKeyframe })}</p>}
     {stats.errors > 0 && <p className="media-section__error">{t('media.decodeErrors', { n: stats.errors })}</p>}
     {media.error !== null && <p className="media-section__error">{t('media.error', { reason: media.error })}</p>}
     {media.closeCode !== null && media.phase === 'failed' && <p className="media-section__error">{t('media.closed', { code: media.closeCode })}</p>}
 
     {header !== null && <dl className="media-section__facts">
-      <dt>camera_id</dt><dd>{header.frameRef.cameraId}{header.legacy ? ' · v1 frame_ref' : ''}</dd>
+      <dt>camera_id</dt><dd>{header.frameRef.cameraId}{header.legacy ? ', v1 frame_ref' : ''}</dd>
       <dt>sequence_id</dt><dd>{header.frameRef.sequenceId}</dd>
       <dt>timestamp</dt><dd>{header.frameRef.timestamp}</dd>
       {header.frameRef.sessionId !== null && <><dt>session_id</dt><dd>{header.frameRef.sessionId}</dd></>}
-      <dt>encoding</dt><dd>{header.encoding}{header.keyframe ? ' · keyframe' : ''}</dd>
-      <dt>codec</dt><dd>{header.codec ?? '—'}</dd>
+      <dt>encoding</dt><dd>{header.encoding}{header.keyframe ? ', keyframe' : ''}</dd>
+      <dt>codec</dt><dd>{header.codec ?? '-'}</dd>
       <dt>size</dt><dd>{header.width}×{header.height}</dd>
     </dl>}
 

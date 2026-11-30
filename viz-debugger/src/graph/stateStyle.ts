@@ -12,13 +12,13 @@ import { t } from '../i18n/dict.ts';
  * 장치 쪽은 `device.status.*` 다 — 한 단어로 뭉치면 탭①과 탭②가 같은 말을 쓰게 된다.
  */
 export const STATE_STYLE: Record<TaskStatus, { icon: string; className: string }> = {
-  pending: { icon: '·', className: 'state-pending' },
+  pending: { icon: '/', className: 'state-pending' },
   running: { icon: '▶', className: 'state-running' },
   done: { icon: '✓', className: 'state-done' },
   failed: { icon: '×', className: 'state-failed' },
   skipped: { icon: '↷', className: 'state-skipped' },
   awaiting_evaluation: { icon: '◌', className: 'state-awaiting' },
-  not_executed: { icon: '—', className: 'state-not-executed' },
+  not_executed: { icon: '-', className: 'state-not-executed' },
   rerunning: { icon: '↻', className: 'state-rerunning' },
 };
 

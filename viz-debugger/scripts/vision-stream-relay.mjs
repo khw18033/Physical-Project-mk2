@@ -60,7 +60,7 @@ export function visionRelayTarget(url) {
   const [path, query = ''] = String(url).split('?');
   if (!path.startsWith(`${VISION_RELAY_URL}/`)) return null;
   const kind = path.slice(VISION_RELAY_URL.length + 1);
-  if (kind !== 'health' && kind !== 'frame' && kind !== 'latest' && kind !== 'placement') return { error: '열린 경로는 health · frame · latest · placement 넷뿐입니다' };
+  if (kind !== 'health' && kind !== 'frame' && kind !== 'latest' && kind !== 'placement') return { error: '열린 경로는 health, frame, latest, placement 넷뿐입니다' };
   const params = new URLSearchParams(query);
   if (kind === 'latest') return redisTarget(params);
   if (kind === 'placement') {
@@ -71,7 +71,7 @@ export function visionRelayTarget(url) {
   try { base = new URL(params.get('base') ?? ''); } catch { return { error: 'base 가 주소가 아닙니다' }; }
   if (base.protocol !== 'http:' && base.protocol !== 'https:') return { error: 'base 는 http(s) 만 받습니다' };
   if (base.username !== '' || base.password !== '' || (base.pathname !== '/' && base.pathname !== '') || base.search !== '' || base.hash !== '') {
-    return { error: 'base 는 경로·쿼리 없는 주소(http://host:port)여야 합니다' };
+    return { error: 'base 는 경로/쿼리 없는 주소(http://host:port)여야 합니다' };
   }
   const origin = base.origin;
   if (kind === 'health') return { kind, upstream: `${origin}/health` };
@@ -87,7 +87,7 @@ function redisAddress(params) {
   try { redis = new URL(params.get('redis') ?? ''); } catch { return { error: 'redis 가 주소가 아닙니다' }; }
   if (redis.protocol !== 'redis:') return { error: 'redis 는 redis://host:port 만 받습니다' };
   if (redis.username !== '' || redis.password !== '' || (redis.pathname !== '/' && redis.pathname !== '') || redis.search !== '' || redis.hash !== '' || redis.hostname === '') {
-    return { error: 'redis 는 경로·계정 없는 redis://host:port 여야 합니다' };
+    return { error: 'redis 는 경로/계정 없는 redis://host:port 여야 합니다' };
   }
   const port = redis.port === '' ? 6379 : Number(redis.port);
   return { host: redis.hostname.replace(/^[|]$/g, ''), port };
@@ -99,7 +99,7 @@ function redisTarget(params) {
   if ('error' in address) return address;
   const source = params.get('source') ?? '';
   const model = params.get('model') ?? '';
-  if (!KEY_PART.test(source) || !KEY_PART.test(model)) return { error: '소스 · 모델 이름 형식이 아닙니다' };
+  if (!KEY_PART.test(source) || !KEY_PART.test(model)) return { error: '소스, 모델 이름 형식이 아닙니다' };
   return { kind: 'latest', ...address, key: `vision_stream:${source}:${model}` };
 }
 
@@ -123,7 +123,7 @@ async function relayHealth(res, upstream, fetcher) {
     const body = Buffer.from(await response.arrayBuffer());
     send(res, response.status, body, response.headers.get('content-type') ?? 'application/json');
   } catch (error) {
-    fail(res, 502, `스트림 서버에 닿지 못했습니다 — ${error instanceof Error ? error.message : String(error)}`);
+    fail(res, 502, `스트림 서버에 닿지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     clearTimeout(timer);
   }
@@ -138,7 +138,7 @@ async function relayFrame(res, upstream, fetcher) {
       // 서버는 결과가 없는 모델에 404 와 JSON 사유를 준다 — 그 사유를 그대로 옮긴다.
       let said = '';
       try { said = (await response.text()).slice(0, 300); } catch { said = ''; }
-      fail(res, 502, `스트림 서버가 ${response.status} 로 답했습니다${said === '' ? '' : ` — ${said}`}`);
+      fail(res, 502, `스트림 서버가 ${response.status} 로 답했습니다${said === '' ? '' : ` - ${said}`}`);
       return;
     }
     const boundary = /boundary=([^;]+)/i.exec(response.headers.get('content-type') ?? '')?.[1]?.trim().replace(/^"|"$/g, '') ?? null;
@@ -159,8 +159,8 @@ async function relayFrame(res, upstream, fetcher) {
   } catch (error) {
     // 서버는 모델 이름을 주면 결과가 없어도 200 으로 열어 두고 기다린다(261001 실측) — 그래서 시간 초과가 「결과 없음」이다.
     fail(res, 504, abort.signal.aborted
-      ? `${FRAME_TIMEOUT_MS / 1000}초 안에 한 장이 안 왔습니다 — 그 모델(또는 원본)에 아직 결과가 없을 수 있습니다`
-      : `영상을 못 받았습니다 — ${error instanceof Error ? error.message : String(error)}`);
+      ? `${FRAME_TIMEOUT_MS / 1000}초 안에 한 장이 안 왔습니다. 그 모델(또는 원본)에 아직 결과가 없을 수 있습니다`
+      : `영상을 못 받았습니다: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     clearTimeout(timer);
     // **끝나지 않는 응답이다** — 한 장을 받았으면 반드시 끊는다.
@@ -173,7 +173,7 @@ async function relayLatest(res, target, reader) {
     const got = await reader({ host: target.host, port: target.port, key: target.key });
     send(res, 200, JSON.stringify(got), 'application/json; charset=utf-8');
   } catch (error) {
-    fail(res, 502, `Redis 를 못 읽었습니다 — ${error instanceof Error ? error.message : String(error)}`);
+    fail(res, 502, `Redis 를 못 읽었습니다: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
@@ -182,7 +182,7 @@ async function relayPlacement(res, target, placementReader) {
     const got = await placementReader({ host: target.host, port: target.port });
     send(res, 200, JSON.stringify(got), 'application/json; charset=utf-8');
   } catch (error) {
-    fail(res, 502, `Redis 를 못 읽었습니다 — ${error instanceof Error ? error.message : String(error)}`);
+    fail(res, 502, `Redis 를 못 읽었습니다: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 

@@ -164,7 +164,7 @@ async function loadFloorPlan(runKey: number): Promise<void> {
         text: bundled
           ? t('ps.1')
           : t('ps.2'),
-        detail: [url, ...tried].join(' · '),
+        detail: [url, ...tried].join(', '),
         tasks: [DETECT_TASKS.map],
       });
       const cm = state.map.doorCm;
@@ -183,7 +183,7 @@ async function loadFloorPlan(runKey: number): Promise<void> {
     }
   }
   if (state.runKey !== runKey) return;
-  const reason = t('ps.planUnreadable', { tried: tried.join(' · ') });
+  const reason = t('ps.planUnreadable', { tried: tried.join(', ') });
   commit({ ...state, map: { ...state.map, step: 'failed', reason } });
   appendDetectLog({ lane: 'screen', level: 'error', text: reason, detail: '', tasks: [DETECT_TASKS.map] });
   noteIssue('prep-map', 'connection', t('ps.planHold', { reason }));

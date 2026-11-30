@@ -54,7 +54,7 @@ export function DetectStreamOverlay({ base, model, onClose }: { base: string; mo
       <header>
         <div>
           <h2>{t('dms.detailTitle', { name: row?.source ?? base })}</h2>
-          <small><code>{base}</code>{row !== null && row.devices.length > 0 ? ` · ${t('dms.boundTo', { devices: row.devices.join(', ') })}` : ` · ${t('dms.noDevice')}`}</small>
+          <small><code>{base}</code>{row !== null && row.devices.length > 0 ? `, ${t('dms.boundTo', { devices: row.devices.join(', ') })}` : `, ${t('dms.noDevice')}`}</small>
         </div>
         <button type="button" onClick={onClose}>{t('dso.1')}</button>
       </header>
@@ -72,7 +72,6 @@ export function DetectStreamOverlay({ base, model, onClose }: { base: string; mo
           <DetectHistoryList history={history} base={base} />
         </div>
       </div>
-      <footer><span>{t('dms.detailFooter')}</span></footer>
     </section>
   </div>;
 }

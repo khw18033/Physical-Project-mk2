@@ -142,7 +142,7 @@ export const CACHE_POLICY: Record<Channel, CachePolicy> = {
   control_lock: { cache: true, why: '잠금을 모르면 안 눌리는 버튼을 계속 누른다' },
   plan: { cache: true, why: '승인 대기 계획이 재접속으로 사라지면 승인이 유실된다' },
   plan_progress: { cache: true, why: '진행 중 임무가 어느 구간까지 갔는지' },
-  video_meta: { cache: true, why: '패널 열 때 fps·해상도 규격 판단. 픽셀이 아니라 메타만' },
+  video_meta: { cache: true, why: '패널 열 때 fps/해상도 규격 판단. 픽셀이 아니라 메타만' },
 
   // ── 캐시하지 않는다 — 재생되면 화면이 거짓말을 한다 (3) ──
   command_result: { cache: false, why: '금지: 지난 명령 결과가 방금 온 것처럼 뜬다. 이력은 감사 조회(VZ-I-05)로 받는다' },
@@ -157,7 +157,7 @@ export const CACHE_POLICY: Record<Channel, CachePolicy> = {
   // 통합 때 합류한 채널 — 탭①의 임무 기록 열.
   trace_event: { cache: false, why: '금지: 기록은 열이라 마지막 한 건만 재생하면 순서가 끊긴 조각이 된다. 되감기는 열 전체를 접어야 성립한다' },
   // 대본 재생(260831) 신설 — 2편 구역 맵의 칸별 마지막 탐지 시각.
-  coverage: { cache: true, why: '맵을 처음 열 때 현재 커버리지 없이는 그릴 수 없다 — 마지막 칸 상태가 곧 현재 상태다 (누적 상태이지 이산 이벤트가 아니다)' },
+  coverage: { cache: true, why: '맵을 처음 열 때 현재 커버리지 없이는 그릴 수 없다. 마지막 칸 상태가 곧 현재 상태다 (누적 상태이지 이산 이벤트가 아니다)' },
   // 8분할 뷰포인트(260909 시연 대본) — 회전과 탐지. **둘 다 이산 사건이라 캐시하지 않는다.**
   // 마지막 한 건만 재생하면 여덟 칸 중 한 칸만 켜진 채로 화면이 서고, 사용자는 나머지
   // 일곱이 아직 안 왔는지 문이 없는지 구분할 수 없다 — trace_event 와 같은 이유다.

@@ -220,7 +220,7 @@ function progressText(message: Extract<UplinkMessage, { kind: 'status' }>): stri
     if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
       const body = parsed as Record<string, unknown>;
       const parts = [str(body.phase), str(body.arm_state), num(body.elapsed_s) === null ? null : `${num(body.elapsed_s)!.toFixed(1)}s`];
-      return parts.filter((part) => part !== null).join(' · ') || message.state;
+      return parts.filter((part) => part !== null).join(', ') || message.state;
     }
   } catch {
     // 단계 이름(executing · accepted_by_controller · state_changed)이다 — 그대로 적는다.

@@ -26,7 +26,7 @@ import { CuedVideo } from '../../imagery/CuedVideo.tsx';
 import { useReplayTarget } from '../../record/replayMode.ts';
 
 const clock = (ms: number) => new Date(ms).toTimeString().slice(0, 8);
-const cm = (value: number | null) => (value === null ? '—' : `${value.toFixed(1)} cm`);
+const cm = (value: number | null) => (value === null ? '-' : `${value.toFixed(1)} cm`);
 
 /** 접힌 카드가 새 한 장을 받는 주기. */
 export const CAM_STILL_MS = 2000;
@@ -59,7 +59,6 @@ export function AiSourcePicker({ nodeId }: { nodeId: string }) {
       {bases.slice(1).map((base) => <option key={base} value={base}>{base}</option>)}
       {missing && <option value={chosen}>{t('adv.sourceMissing', { url: chosen })}</option>}
     </select>
-    {bases.length <= 1 && <small>{t('adv.sourceOnlyOne')}</small>}
   </label>;
 }
 
@@ -118,7 +117,7 @@ export function AutodriveCam({ zoom = false, nodeId, hidePicker = false }: { zoo
         : zoom
           ? <>{t('adv.4')} <code>{aiStreamUrl(base)}</code></>
           : <>{loadedAt === null ? t('adv.firstFrame') : t('adv.stillMeta', { clock: clock(loadedAt), sec: CAM_STILL_MS / 1000 })}
-              {aiBases().length > 1 && <small className="ai-source__at"> · {base}</small>}</>}
+              {aiBases().length > 1 && <small className="ai-source__at">, {base}</small>}</>}
     </p>
   </div>;
 }
@@ -127,12 +126,12 @@ export function AutodriveCam({ zoom = false, nodeId, hidePicker = false }: { zoo
 function DetectionRow({ d }: { d: ObstacleDetection }) {
   useLang();
   return <tr className={d.riskLevel === 'near' ? 'is-near' : undefined}>
-    <td>{d.id ?? '—'}</td>
+    <td>{d.id ?? '-'}</td>
     <td><b>{d.name}</b>{d.group === null ? null : <small> {d.group}</small>}</td>
     <td>{cm(d.distanceCm)}<small> {t('adv.raw', { value: cm(d.distanceCmRaw) })}</small></td>
-    <td>{d.relDepth === null ? '—' : d.relDepth.toFixed(3)}</td>
-    <td>{d.riskLevel ?? '—'}</td>
-    <td><code>{d.bbox === null ? '—' : d.bbox.join(', ')}</code></td>
+    <td>{d.relDepth === null ? '-' : d.relDepth.toFixed(3)}</td>
+    <td>{d.riskLevel ?? '-'}</td>
+    <td><code>{d.bbox === null ? '-' : d.bbox.join(', ')}</code></td>
   </tr>;
 }
 
@@ -163,7 +162,7 @@ export function ObstacleFacts({ nodeId }: { nodeId?: string } = {}) {
     {snap === null
       ? <p className="robot-log__empty">{obstacle.error === null ? t('adv.7') : t('adv.8')}</p>
       : <>
-          <p className="vn-line"><Rich id="adv.snapLine" vars={{ n: snap.detections.length, near: String(snap.hasNearObstacle), change: String(snap.stateChange) }} />{snap.cameraId === null ? '' : ` · ${snap.cameraId}`}</p>
+          <p className="vn-line"><Rich id="adv.snapLine" vars={{ n: snap.detections.length, near: String(snap.hasNearObstacle), change: String(snap.stateChange) }} />{snap.cameraId === null ? '' : `, ${snap.cameraId}`}</p>
           {snap.detections.length > 0 && <table className="obstacle-table">
             <thead><tr><th>id</th><th>{t('adv.9')}</th><th>{t('adv.10')}</th><th>rel_depth</th><th>risk</th><th>bbox_xyxy</th></tr></thead>
             <tbody>{snap.detections.map((d, index) => <DetectionRow key={`${d.id ?? 'x'}-${index}`} d={d} />)}</tbody>
@@ -211,7 +210,7 @@ export function ObstacleEvidence() {
     <p className="vn-line vn-dim">{t('adv.verdictMeta', { clock: clock(snap.receivedAtMs) })}{obstacleFrozen(obstacle) ? t('adv.serverFrozen') : ''}{obstacle.error === null ? '' : t('adv.nowFailing', { reason: obstacle.error })}</p>
     {byDistance.length > 0 && <ul className="obstacle-evidence">
       {byDistance.map((d, index) => <li key={`${d.id ?? 'x'}-${index}`} className={d.riskLevel === 'near' ? 'is-near' : undefined}>
-        <b>{d.name}</b> {cm(d.distanceCm)} · {d.riskLevel ?? '—'}{d.group === null ? '' : ` · ${d.group}`}
+        <b>{d.name}</b> {cm(d.distanceCm)}, {d.riskLevel ?? '-'}{d.group === null ? '' : `, ${d.group}`}
       </li>)}
     </ul>}
   </>;
@@ -236,7 +235,7 @@ export function ObstacleLogCard({ nodeId }: { nodeId?: string } = {}) {
     {snap === null
       ? <p className="vn-line vn-dim">{obstacle.error === null ? t('adv.7') : t('adv.notReceiving', { reason: obstacle.error })}</p>
       : <p className="vn-line"><Rich id="adv.snapLine" vars={{ n: snap.detections.length, near: String(snap.hasNearObstacle), change: String(snap.stateChange) }} />
-          <small> · {clock(snap.receivedAtMs)}{obstacleFrozen(obstacle) && !replaying ? t('adv.frozen5s') : ''}{aiBases().length > 1 ? ` · ${base}` : ''}</small></p>}
+          <small>, {clock(snap.receivedAtMs)}{obstacleFrozen(obstacle) && !replaying ? t('adv.frozen5s') : ''}{aiBases().length > 1 ? `, ${base}` : ''}</small></p>}
     {/* **탐지 하나하나의 값도 카드에 둔다** (261001 — 가독성). 확대해야 거리 · 위험도가 보이면 실시간으로
         바뀌는 값을 놓친다. 원문 JSON 과 주소 고르기만 확대에 남는다. */}
     {snap !== null && snap.detections.length > 0 && <table className="obstacle-table obstacle-table--card">

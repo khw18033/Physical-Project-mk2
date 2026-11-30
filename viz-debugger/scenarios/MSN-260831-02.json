@@ -22,8 +22,8 @@
       "fov_polygon": [[6.8, 0.8], [18, 1.2], [18, -10.5], [13, -10.5]]
     },
     "blind_cells": [
-      { "id": "bs-1", "x_min": 6, "x_max": 9, "z_min": -10.5, "z_max": -7.5, "reason": "서측 남쪽 모서리 — 시야각 밖" },
-      { "id": "bs-2", "x_min": 6, "x_max": 9, "z_min": -6.5, "z_max": -3.5, "reason": "서측 벽 중앙 — 시야각 밖" }
+      { "id": "bs-1", "x_min": 6, "x_max": 9, "z_min": -10.5, "z_max": -7.5, "reason": "서측 남쪽 모서리: 시야각 밖" },
+      { "id": "bs-2", "x_min": 6, "x_max": 9, "z_min": -6.5, "z_max": -3.5, "reason": "서측 벽 중앙: 시야각 밖" }
     ]
   },
   "milestones": [
@@ -35,7 +35,7 @@
     { "id": "MS-F", "title": "특정 사각지대의 마지막 탐지 시각이 10분 초과 시 재탐색", "assignedTargets": ["camera-02", "robot-01"] }
   ],
   "tasks": [
-    { "id": "T-21a", "title": "하트비트·프레임 수신 확인", "milestone": "MS-A", "deps": [], "target": "camera-02", "nodeKind": "sense", "actionItems": [] },
+    { "id": "T-21a", "title": "하트비트/프레임 수신 확인", "milestone": "MS-A", "deps": [], "target": "camera-02", "nodeKind": "sense", "actionItems": [] },
     { "id": "T-21b", "title": "작동 판정", "milestone": "MS-A", "deps": ["T-21a"], "target": "camera-02", "nodeKind": "decide", "actionItems": [] },
     { "id": "T-22a", "title": "시야(FOV) 투영", "milestone": "MS-B", "deps": ["T-21b"], "target": "camera-02", "nodeKind": "decide", "actionItems": [] },
     { "id": "T-22b", "title": "미커버 칸 산출", "milestone": "MS-B", "deps": ["T-22a"], "target": "camera-02", "nodeKind": "decide", "actionItems": [] },

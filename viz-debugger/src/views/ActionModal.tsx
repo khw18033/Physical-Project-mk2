@@ -70,7 +70,7 @@ function tookSec(action: FoldedAction): number | null {
 
 /** 값 하나를 그릴 수 있는 글자로. 없는 것은 「—」다 — `null` 을 0으로 적지 않는다. */
 function shown(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—';
+  if (value === null || value === undefined || value === '') return '-';
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
@@ -87,7 +87,7 @@ function AdjustList({ items, emptyNote }: { items: readonly { atSec: number; fie
     <ul>
       {items.map((item, at) => <li key={`${item.field}-${item.atSec}-${at}`}>
         {t('act.adjustPair', { field: item.field, before: shown(item.before), after: shown(item.after) })}
-        <small> · T+{item.atSec.toFixed(0)}s</small>
+        <small>, T+{item.atSec.toFixed(0)}s</small>
       </li>)}
     </ul>
   </div>;
@@ -160,7 +160,7 @@ function RobotCommands({ taskId, second }: { taskId: string; second?: number }) 
         <p className="robot-log__params">
           {params.length === 0
             ? t('act.noParams')
-            : params.map(([key, value]) => `${key}=${value}`).join(' · ')}
+            : params.map(([key, value]) => `${key}=${value}`).join(', ')}
         </p>
         {/* 기한이 끝났으면 **얼마나 기다렸고 왜 끝났는지**까지 적는다. 그것도 디버깅 정보다. */}
         {action.expired !== null && <p className="robot-log__expired">
@@ -187,7 +187,7 @@ function LogLines({ lines }: { lines: readonly { atSec: number; kind: string; te
     return <ol className="robot-log__lines"><li className="is-empty"><span>{t('act.noResponse')}</span></li></ol>;
   }
   return <details className="robot-log__fold">
-    <summary>{t('act.showLines')} · {t('act.answerCount', { n: lines.length })}</summary>
+    <summary>{t('act.showLines')}, {t('act.answerCount', { n: lines.length })}</summary>
     <ol className="robot-log__lines">
       {lines.map((line, at) => <li key={`${line.atSec}-${at}`} className={`is-${line.kind}`}>
         <time>T+{line.atSec.toFixed(0)}s</time>
@@ -209,7 +209,7 @@ function FailureReason({ taskId }: { taskId: string }) {
       ? <p className="failure-reason--empty">
           <Rich id="act.noReasonSent" />
         </p>
-      : <p>{reason.words}{reason.atIso !== null && <small> · {reason.atIso.slice(11, 23)}</small>}</p>}
+      : <p>{reason.words}{reason.atIso !== null && <small>, {reason.atIso.slice(11, 23)}</small>}</p>}
   </div>;
 }
 
@@ -269,11 +269,11 @@ export function ActionModal({ task, view, device, failure, rewind, second, onClo
     ? (relay || localDriven(view.missionId) ? traceFor(view) : view.events).filter((e) => e.nodeId === task.id && e.payload && Object.keys(e.payload).length > 0).at(-1)?.payload ?? null
     : null;
   return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className={`modal ${failure ? 'failure-modal' : ''}`}>
-    <header><div><h2>{failure ? '× ' : ''}{task.id} · {task.title}{failure ? t('act.failedSuffix') : ''}</h2>{/* **낸 명령 수를 적는다.** 「액션 아이템 0건」은 이 편에서 늘 0이라 아무것도 안 알려
+    <header><div><h2>{failure ? '× ' : ''}{task.id}, {task.title}{failure ? t('act.failedSuffix') : ''}</h2>{/* **낸 명령 수를 적는다.** 「액션 아이템 0건」은 이 편에서 늘 0이라 아무것도 안 알려
           줬다. 대본에 목록이 실제로 들어 있는 편에서는 그 수도 같이 적는다. */}
       <small>{viewpointTaskIndex(task.id) === null
         ? t('act.commandCount', { n: foldedHere.length })
-        : t('act.logAtAngle', { n: actionsAt(second).filter(attachedToNode).reduce((sum, a) => sum + a.lines.filter((line) => line.index === viewpointTaskIndex(task.id)).length, 0) })}{task.actionItems.length > 0 && t('act.actionItemCount', { n: task.actionItems.length })} · target {task.target ?? t('gen.none')}</small></div><button onClick={onClose}>{t('conn.close')}</button></header>
+        : t('act.logAtAngle', { n: actionsAt(second).filter(attachedToNode).reduce((sum, a) => sum + a.lines.filter((line) => line.index === viewpointTaskIndex(task.id)).length, 0) })}{task.actionItems.length > 0 && t('act.actionItemCount', { n: task.actionItems.length })}, target {task.target ?? t('gen.none')}</small></div><button onClick={onClose}>{t('conn.close')}</button></header>
     {failure ? <FailureReason taskId={task.id} /> : device && <PendingSource id="robot-status-strip" minHeight={104}><DeviceStrip device={device} /></PendingSource>}
     {/* **로봇이 실제로 낸 명령이 있으면 이 폼을 안 띄운다** (260912 지시).
         「진입 속도 · 최소 클리어런스」는 구판 편의 입력칸이다. 회전·직진이 실패한 자리에
@@ -313,7 +313,7 @@ export function ActionModal({ task, view, device, failure, rewind, second, onClo
       {/* **탐지 쪽에서 오간 것** (260914 지시). 로봇 → 탐지 프레임, 탐지 → 화면 결과, 화면의
           판단이 그 태스크 몫만 붙는다. 탐지 그림이 안 올 때 어느 구간에서 끊겼는지가 여기 남는다. */}
       {isDetectTask(task.id) && <DetectLogLines taskId={task.id} />}
-      {task.actionItems.length > 0 && <table><thead><tr><th>#</th><th>{t('act.actionItems')}</th><th>{t('act.params')}</th><th>{t('act.status')}</th></tr></thead><tbody>{task.actionItems.map((item, index) => <tr key={item.id}><td>{index + 1}</td><td><b>{item.label}</b><small>{item.id}</small></td><td><code>{Object.entries(item.params).map(([key, value]) => `${key}: ${value}`).join(' · ') || t('gen.none')}</code></td><td>{stateLabel(item.status)}</td></tr>)}</tbody></table>}
+      {task.actionItems.length > 0 && <table><thead><tr><th>#</th><th>{t('act.actionItems')}</th><th>{t('act.params')}</th><th>{t('act.status')}</th></tr></thead><tbody>{task.actionItems.map((item, index) => <tr key={item.id}><td>{index + 1}</td><td><b>{item.label}</b><small>{item.id}</small></td><td><code>{Object.entries(item.params).map(([key, value]) => `${key}: ${value}`).join(', ') || t('gen.none')}</code></td><td>{stateLabel(item.status)}</td></tr>)}</tbody></table>}
     </div><aside>{view.world === 'registry'
       ? <><h3>{t('act.evaluation')}</h3>{task.evaluation
           ? task.evaluation.criteria.map((criterion) => <p key={criterion}>✓ {criterion} <small>{t('act.judgedBy', { by: task.evaluation!.judgedBy })}</small></p>)
@@ -330,7 +330,7 @@ export function ActionModal({ task, view, device, failure, rewind, second, onClo
                   ? <img src={evidence.image_ref} alt={t('act.evidenceImage')} />
                   : <div className="evidence-image__empty">{t('act.evidenceMissing')}</div>}
                 {Array.isArray(evidence.bbox)
-                  ? <figcaption>{t('act.bbox', { values: (evidence.bbox as number[]).map((n) => n.toFixed(2)).join(' · ') })}</figcaption>
+                  ? <figcaption>{t('act.bbox', { values: (evidence.bbox as number[]).map((n) => n.toFixed(2)).join(', ') })}</figcaption>
                   : null}
               </figure></>
           : null}
@@ -339,6 +339,6 @@ export function ActionModal({ task, view, device, failure, rewind, second, onClo
           ? <code>{Object.entries(evidence).map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join('\n')}</code>
           : <p>{t('act.noEvidenceYet')}</p>}</>
       : <><h3>{t('act.evaluation')}</h3><p>{t('act.evalPass1')}</p><p>{t('act.evalPass2')}</p><p>{t('act.evalPending')}</p><h3>{t('act.traceMemory')}</h3><code>dispatched ai<br />acked backend<br />started backend<br />evaluated backend</code></>}</aside></div>}
-    <footer><span>{t('act.humanRecorded')}</span><button onClick={() => action('counterfactual_run')}>{t('act.counterfactual')}</button><button onClick={() => action(failure ? 'derived_rerun' : 'single_action_run')}>{failure ? t('act.rerunEdited') : t('act.rerunAlone')}</button></footer>
+    <footer><span /><button onClick={() => action('counterfactual_run')}>{t('act.counterfactual')}</button><button onClick={() => action(failure ? 'derived_rerun' : 'single_action_run')}>{failure ? t('act.rerunEdited') : t('act.rerunAlone')}</button></footer>
   </section></div>;
 }

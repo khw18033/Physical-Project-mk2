@@ -65,15 +65,15 @@ export function ManualControlBadge() {
         <div>
           <b>{t('manual.badge.line', { id: deviceId })}</b>
           <small>
-            {t(`manual.preset.${config.preset}`)} · {t(manualModeOf(actions) === 'velocity' ? 'manual.mode.velocity' : 'manual.mode.step')}
-            {block !== null ? <> · <em>{t(`manual.block.${block}`)}</em></> : event !== undefined ? <> · <ManualEventLine event={event} /></> : null}
+            {t(`manual.preset.${config.preset}`)}, {t(manualModeOf(actions) === 'velocity' ? 'manual.mode.velocity' : 'manual.mode.step')}
+            {block !== null ? <>, <em>{t(`manual.block.${block}`)}</em></> : event !== undefined ? <>, <ManualEventLine event={event} /></> : null}
           </small>
         </div>
         <button type="button" onClick={(clicked) => { setManualEnabled(deviceId, false); clicked.currentTarget.blur(); }}>{t('manual.badge.off')}</button>
       </div>;
     })}
     {shared.length > 0 && <p className="manual-badge__warn">{t('manual.shared', {
-      keys: shared.map(([key, ids]) => `${keyLabel(key)} (${ids.join(', ')})`).join(' · '),
+      keys: shared.map(([key, ids]) => `${keyLabel(key)} (${ids.join(', ')})`).join(', '),
     })}</p>}
   </aside>;
 }

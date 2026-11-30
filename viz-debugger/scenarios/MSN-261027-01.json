@@ -138,25 +138,25 @@
               {
                 "atSec": 8,
                 "kind": "status",
-                "text": "촬영 뒤 대기 · 촬영 1",
+                "text": "촬영 뒤 대기, 촬영 1",
                 "index": 0
               },
               {
                 "atSec": 12,
                 "kind": "status",
-                "text": "촬영 뒤 대기 · 촬영 3",
+                "text": "촬영 뒤 대기, 촬영 3",
                 "index": 2
               },
               {
                 "atSec": 20,
                 "kind": "status",
-                "text": "촬영 뒤 대기 · 촬영 8",
+                "text": "촬영 뒤 대기, 촬영 8",
                 "index": 7
               },
               {
                 "atSec": 22,
                 "kind": "result",
-                "text": "SUCCEEDED · steps=8",
+                "text": "SUCCEEDED, steps=8",
                 "outcome": "done"
               }
             ]
@@ -335,7 +335,7 @@
               {
                 "atSec": 32,
                 "kind": "result",
-                "text": "SUCCEEDED · yaw_deg=45",
+                "text": "SUCCEEDED, yaw_deg=45",
                 "outcome": "done"
               }
             ]
@@ -365,12 +365,12 @@
               {
                 "atSec": 35,
                 "kind": "status",
-                "text": "MOVING · travelled_m=0.6"
+                "text": "MOVING, travelled_m=0.6"
               },
               {
                 "atSec": 38,
                 "kind": "result",
-                "text": "SUCCEEDED · travelled_m=1",
+                "text": "SUCCEEDED, travelled_m=1",
                 "outcome": "done"
               }
             ]

@@ -283,7 +283,7 @@ const BASELINE = '79c54e2';
     }
     const zoomed = card(cur, BOX_ID, newRun, true);
     if (/detect-features/.test(zoomed)) failures.push('박스 편이 빈 특징 표를 그린다 — 박스는 특징을 비교하지 않는다');
-    if (!textOf(zoomed).includes('방위 300.1도 — 스캔 시작 기준, 박스 중심으로 보정한 참고값')) failures.push(`박스 편 방위 메모가 박스 문장이 아니다 — ${textOf(zoomed)}`);
+    if (!textOf(zoomed).includes('방위 300.1도: 스캔 시작 기준, 박스 중심으로 보정한 참고값')) failures.push(`박스 편 방위 메모가 박스 문장이 아니다 — ${textOf(zoomed)}`);
     // 거리 조건 ✕ — 카드의 「거리 조건」 묶음에 ✕로, 판정 묶음은 그대로.
     const failedCard = card(cur, BOX_ID, outOfRange, false);
     if (!/is-fail">✕ 실측 검증 범위 50~150cm 밖/.test(failedCard.replace(/<!-- -->/g, ''))) failures.push(`거리 조건 ✕가 카드에 ✕로 안 뜬다 — ${textOf(failedCard)}`);
@@ -312,10 +312,10 @@ const BASELINE = '79c54e2';
       rejected: '박스 없음 (최고 후보 0.18 < 0.25)',
       noCandidate: '박스 없음 (후보 없음)',
       unknown: '박스 없음',
-      chosen: 'YOLO 점수 0.57/0.25 통과 · YOLO 점수 0.57',
-      notChosen: '박스 후보 (점수가 더 높은 각도가 있어 안 고름) · YOLO 점수 0.57',
-      failed: 'YOLO 점수 0.57/0.25 통과 · ✕ 실측 검증 범위 50~150cm 밖 · YOLO 점수 0.57',
-      old: '박스 있음 · YOLO 점수 0.57',
+      chosen: 'YOLO 점수 0.57/0.25 통과, YOLO 점수 0.57',
+      notChosen: '박스 후보 (점수가 더 높은 각도가 있어 안 고름), YOLO 점수 0.57',
+      failed: 'YOLO 점수 0.57/0.25 통과, ✕ 실측 검증 범위 50~150cm 밖, YOLO 점수 0.57',
+      old: '박스 있음, YOLO 점수 0.57',
     };
     for (const [key, sentence] of Object.entries(sentences)) {
       if (sentence !== want[key]) failures.push(`박스 편 칸 문장(${key})이 「${sentence}」 — 「${want[key]}」여야 한다`);
@@ -338,6 +338,8 @@ const BASELINE = '79c54e2';
     const doorRun = { frames: doorFrames, evidence: doorEvidence, features: doorFeatures };
     const doorNone = { frames: doorFrames.map((f) => ({ ...f, found: false })), evidence: {}, features: doorFeatures };
     // 박스 관문 모양(`words`)은 문 편에 안 온다 — `gateWords` 가 `words` 를 먼저 읽는 것이 설계다(문 관문에는 없다).
+    // 261130 — 화면 문장의 가운뎃점을 쉼표로 바꿨다(UI 문장 부호 정리). 옛 묶음 글자에도 같은 변환을 씌워 견준다.
+    const punct = (text) => text.replace(/\s+·\s+/g, ', ');
     for (const [what, run] of [['문 시료', doorRun], ['문 못 찾은 판', doorNone], ['문 편에 박스 지난 판 모양', oldRun]]) {
       for (const zoom of [false, true]) {
         // **확대 카드의 배치는 261103 에 일부러 바꿨다** (판단 근거 UI — 큰 그림 → 썸네일 + 값 표 · 원본 데이터 펼침).
@@ -348,7 +350,7 @@ const BASELINE = '79c54e2';
           .replace(/<img class="detect-crop"[^>]*\/>/g, '')
           .replace(' detect-reason--zoom', '');
         const now = zoom ? unzoomLayout(card(cur, DOOR_ID, run, zoom)) : card(cur, DOOR_ID, run, zoom);
-        const before = zoom ? unzoomLayout(card(base, DOOR_ID, run, zoom)) : card(base, DOOR_ID, run, zoom);
+        const before = punct(zoom ? unzoomLayout(card(base, DOOR_ID, run, zoom)) : card(base, DOOR_ID, run, zoom));
         if (now !== before) failures.push(`문 편 ${what} ${zoom ? '확대 ' : ''}카드가 고치기 전(${BASELINE})과 다르다\n  전: ${textOf(before)}\n  후: ${textOf(now)}`);
       }
     }
@@ -356,7 +358,7 @@ const BASELINE = '79c54e2';
       const evidence = doorEvidence[frame.frame] ?? null;
       for (const chosen of [true, false]) {
         const now = cur.parse.reasonOf(evidence, frame.found, chosen);
-        const before = base.parse.reasonOf(evidence, frame.found, chosen);
+        const before = punct(base.parse.reasonOf(evidence, frame.found, chosen));
         if (now !== before) failures.push(`문 편 칸 문장이 바뀌었다 (${frame.rotation_deg}° chosen=${chosen}) — 전 「${before}」 · 후 「${now}」`);
       }
     }

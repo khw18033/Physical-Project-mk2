@@ -37,7 +37,7 @@ import { noteDetectRows, useDetectHistory } from '../history.ts';
 import { countDevices, cpuPlacementOf, cpuShortTag, holdPlacement, placementOf, recentMove, shortTag, usePlacement, type PlacementSnapshot } from '../placement.ts';
 import { DetectHistoryList, TargetLine } from './DetectStatusParts.tsx';
 
-const ms = (value: number | null) => (value === null ? '—' : `${Math.round(value)} ms`);
+const ms = (value: number | null) => (value === null ? '-' : `${Math.round(value)} ms`);
 /**
  * 서버가 이름을 밝히기 전(응답 없음 · 처음)의 카드 이름 — 포트 번호와, 표에 있으면 **보통 그 포트의 소스**(흐리게).
  * 전체 주소를 제목에 두면 카드 여섯 장이 같은 IP 로 시작해 서로 안 갈린다. 주소는 마우스를 올리면 보인다.
@@ -48,7 +48,7 @@ function guessName(base: string): { port: string; usual: string | null } {
   return { port, usual: VISION_STREAM_PORTS.find((item) => String(item.port) === port)?.source ?? null };
 }
 
-const perSec = (value: number | null | undefined) => (value === null || value === undefined ? '—' : value.toFixed(1));
+const perSec = (value: number | null | undefined) => (value === null || value === undefined ? '-' : value.toFixed(1));
 
 /** 판 전체가 쓰는 계산 — 상세 창도 같은 값을 본다. */
 export function useDetectRows(): { rows: DetectSourceRow[]; totals: ReturnType<typeof summarizeDetectSources>['totals']; infos: Record<string, TargetInfo | null> } {
@@ -88,7 +88,7 @@ function useHoldTargeted(rows: readonly DetectSourceRow[]): void {
 function DeviceTag({ snapshot, source, model }: { snapshot: PlacementSnapshot; source: string | null; model: string }) {
   useLang();
   const placement = placementOf(snapshot, source, model);
-  const full = placement.node === null ? t('dms.pl.dsDevice') : `${placement.node}${placement.from === 'dataStream' ? ` · ${t('dms.pl.dsDevice')}` : ''}`;
+  const full = placement.node === null ? t('dms.pl.dsDevice') : `${placement.node}${placement.from === 'dataStream' ? `, ${t('dms.pl.dsDevice')}` : ''}`;
   return <span className={`dms-chip__at dms-chip__at--${placement.kind}`} title={t('dms.at.title', { device: full })}>{shortTag(placement)}</span>;
 }
 
@@ -122,20 +122,20 @@ function SourceCard({ row, info, onOpen, snapshot, nowMs }: { row: DetectSourceR
     </header>
     <p className="dms-card__line">
       {row.state === 'down'
-        ? <span className="vn-warn dms-card__oneline" title={row.error ?? ''}>{t('dms.down', { why: row.error ?? '—' })}</span>
+        ? <span className="vn-warn dms-card__oneline" title={row.error ?? ''}>{t('dms.down', { why: row.error ?? '-' })}</span>
         : row.state === 'waiting'
         ? <span className="vn-dim">{t('dms.waiting')}</span>
         : row.state === 'noVideo'
         ? <span className="vn-warn">{t('dms.noVideo')}</span>
         : <span>{t('dms.rates', { frames: perSec(row.frameRate), states: perSec(row.stateRate) })}
-            {row.state === 'raw' && <> · <span className="vn-dim">{t('dms.noModel')}</span></>}</span>}
+            {row.state === 'raw' && <>, <span className="vn-dim">{t('dms.noModel')}</span></>}</span>}
     </p>
     {row.live.length > 0 && row.state !== 'down' && <div className="dms-chips">
       {row.live.map((m) => <button key={m.model} type="button" className={`dms-chip dms-chip--${modelChipTone(m)}`}
         onDoubleClick={(event) => { event.stopPropagation(); onOpen(row.base, m.model); }}
         title={t('dms.chipHint')}>
         {modelChipTone(m) === 'warn'
-          ? t('dms.chipStale', { model: m.model, age: m.ageS === null ? '—' : Math.round(m.ageS) })
+          ? t('dms.chipStale', { model: m.model, age: m.ageS === null ? '-' : Math.round(m.ageS) })
           : t('dms.chip', { model: m.model, rate: perSec(row.rate[m.model]), lag: ms(m.lagMs) })}
         <DeviceTag snapshot={snapshot} source={row.source} model={m.model} />
       </button>)}
@@ -193,7 +193,7 @@ export function DetectModelPanel({ onOpen }: { onOpen(base: string, model: strin
     </div>
     {showHistory && <DetectHistoryList history={history} base={null} />}
     <footer className="dms-foot">
-      <span>{t('dms.foot', { host: host ?? '—', ports: bases.length, ago: lastAt === null ? '—' : Math.max(0, Math.round((now - lastAt) / 1000)) })}</span>
+      <span>{t('dms.foot', { host: host ?? '-', ports: bases.length, ago: lastAt === null ? '-' : Math.max(0, Math.round((now - lastAt) / 1000)) })}</span>
       <button type="button" onClick={() => setShowHistory((value) => !value)} aria-expanded={showHistory}>
         {t('dms.historyButton', { n: history.events.length })}
       </button>

@@ -117,8 +117,8 @@ export function startMissionTrace(hub: Hub, log: (message: string) => void): () 
   }
 
   log(
-    '임무 기록 재생 — ' + scenario.missionId + ' · 사건 ' + scenario.events.length +
-      '건 · ' + SPEED + '배속 · 채널 trace_event',
+    '임무 기록 재생: ' + scenario.missionId + ', 사건 ' + scenario.events.length +
+      '건, ' + SPEED + '배속, 채널 trace_event',
   );
 
   return () => {

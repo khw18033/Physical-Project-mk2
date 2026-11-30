@@ -54,7 +54,7 @@ export function useIsDrone(deviceId: string): boolean {
   return kind === 'drone' || fcx[deviceId] !== undefined;
 }
 
-export function DroneDetailModal({ deviceId, source, onClose }: {
+export function DroneDetailModal({ deviceId, onClose }: {
   deviceId: string;
   source: string;
   onClose(): void;
@@ -66,7 +66,6 @@ export function DroneDetailModal({ deviceId, source, onClose }: {
       <header>
         <div>
           <h2>{deviceId}</h2>
-          <small>{t('dso.source', { source })}</small>
         </div>
         <nav className="drone-modal__tabs" role="tablist" aria-label={t('dso.drone.tabs', { id: deviceId })}>
           {TABS.map((item) => <button key={item} type="button" role="tab" aria-selected={tab === item}

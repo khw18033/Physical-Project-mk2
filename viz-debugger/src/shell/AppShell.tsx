@@ -17,7 +17,6 @@ import { ConnectionsPanel } from './ConnectionsPanel.tsx';
 import { HelpOverlay } from './HelpOverlay.tsx';
 import { useMissionBridge } from './missionBridge.ts';
 import { LangSwitch } from './LangSwitch.tsx';
-import { ModeSwitch } from './ModeSwitch.tsx';
 import { ApproachButton, PauseButton, ResumeButton, StopButton } from '../physical/StopButton.tsx';
 import { MoveGateButton } from '../physical/MoveGateButton.tsx';
 import { ResetButton, RestartButton } from '../views/ResetButton.tsx';
@@ -122,7 +121,7 @@ export function AppShell({ debuggerView, onDebuggerHome, onMissionHistory, onOpe
     {mock && <div className="mock-banner" role="status">{mockParts[0]}<b>{t('banner.mock.strong')}</b>{mockParts[1]}</div>}
     {scenario !== null && <div className="scenario-banner" role="status">
       <span className="scenario-banner__head">
-        {t('banner.script')} <b>{scenario.missionId}</b> 「{missionTitle(scenario.missionId, scenario.title)}」 · <b>{t('banner.synthetic')}</b> · {scenarioState}
+        {t('banner.script')} <b>{scenario.missionId}</b> 「{missionTitle(scenario.missionId, scenario.title)}」, <b>{t('banner.synthetic')}</b>, {scenarioState}
         {scenario.playing && !scenarioEnded && <> T+{Math.round(mission.headSec)}s</>}
         {' '}{t('banner.castNote')}
       </span>
@@ -138,11 +137,10 @@ export function AppShell({ debuggerView, onDebuggerHome, onMissionHistory, onOpe
       {legacyParts[0]}<b>{mission.current.missionId}</b>{legacyParts[1]}
     </div>}
     <header className="global-bar">
-      <button className="mission-identity" onClick={onDebuggerHome}><b>{mission.current.missionId}</b><span>{missionTitle(mission.current.missionId, missionLabel(mission.current))}</span><small>{t('bar.subtitle')}</small></button>
+      <button className="mission-identity" onClick={onDebuggerHome}><b>{mission.current.missionId}</b><span>{missionTitle(mission.current.missionId, missionLabel(mission.current))}</span></button>
       {/* 안내 문단 2줄은 우상단 `?` 오버레이로 옮겼다 (사이트 개선 요구 1). */}
       <nav>
-        <ModeSwitch />
-        {/* 언어 세그먼트 — 모드 옆 (영문화 1단계 §3). 라벨은 각 언어를 그 언어로 적는다. */}
+        {/* 모드 스위치는 화면에서 뺐다 (261130). 늘 일반 모드를 쓴다. 대본 재생은 배너의 닫기로 나온다. */}
         <LangSwitch />
         <HelpOverlay scope={manualScope} />
         <span className={`conn conn--${connection.state}`}>{t('conn.state.' + connection.state)}{connection.state === 'reconnecting' ? t('conn.attempts', { n: connection.attempt }) : ''}</span>

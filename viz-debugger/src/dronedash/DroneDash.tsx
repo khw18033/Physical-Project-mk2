@@ -29,7 +29,7 @@ import { CellToggles, GraphGrid, GraphStat, TREND_TICK_MS, deltaWords } from './
 import './dronedash.css';
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-export const fmt = (v: number | null | undefined, d = 1) => (v === null || v === undefined ? '—' : v.toFixed(d));
+export const fmt = (v: number | null | undefined, d = 1) => (v === null || v === undefined ? '-' : v.toFixed(d));
 
 export type Level = 'good' | 'warn' | 'bad' | 'unknown';
 const MARK: Record<Level, string> = { good: '✓', warn: '!', bad: '✕', unknown: '?' };
@@ -148,17 +148,17 @@ function StatusBar({ v, compact }: { v: View; compact?: boolean }) {
     <StatGrid size={compact ? 'compact' : 'full'}>
       <Stat level={linkLevel} label={t('dash.link')} value={v.linkAgeS === null ? t('dash.lost') : `${fmt(v.linkAgeS)} s`}
         sub={f?.link.msgsPerS ? `${fmt(f.link.msgsPerS, 0)}/s` : undefined} />
-      <Stat level={v.mode === null ? 'unknown' : 'good'} label={t('dash.mode')} value={v.mode ?? '—'} />
+      <Stat level={v.mode === null ? 'unknown' : 'good'} label={t('dash.mode')} value={v.mode ?? '-'} />
       <Stat level={v.armed === null ? 'unknown' : v.armed ? 'warn' : 'good'} label={t('dash.armState')}
-        value={v.armed === null ? '—' : v.armed ? t('dash.armed') : t('dash.disarmed')} />
+        value={v.armed === null ? '-' : v.armed ? t('dash.armed') : t('dash.disarmed')} />
       <Stat level={RTK_TILE[level] ?? 'unknown'} label={t('dash.gps.title')} value={t(`rtk.level.${level}`)}
-        sub={`${t('dash.sats', { n: v.sats ?? '—' })}${f?.gps?.hdop !== null && f?.gps?.hdop !== undefined ? ` · HDOP ${fmt(f.gps.hdop, 2)}` : ''}`} />
-      <Stat level={batLevel} label={t('dash.battery')} value={v.batteryPct === null ? '—' : `${Math.round(v.batteryPct)} %`}
+        sub={`${t('dash.sats', { n: v.sats ?? '-' })}${f?.gps?.hdop !== null && f?.gps?.hdop !== undefined ? `, HDOP ${fmt(f.gps.hdop, 2)}` : ''}`} />
+      <Stat level={batLevel} label={t('dash.battery')} value={v.batteryPct === null ? '-' : `${Math.round(v.batteryPct)} %`}
         sub={`${fmt(v.batteryV, 2)} V`} bar={v.batteryPct} />
-      {!compact && f?.ekf && <Stat level={ekfLevel(ekfWorst?.v ?? null)} label="EKF" value={ekfWorst === null ? '—' : fmt(ekfWorst.v, 2)}
+      {!compact && f?.ekf && <Stat level={ekfLevel(ekfWorst?.v ?? null)} label="EKF" value={ekfWorst === null ? '-' : fmt(ekfWorst.v, 2)}
         sub={ekfWorst === null ? undefined : t('dash.ekfWorst', { k: ekfWorst.k.toUpperCase() })}
-        title={ekfKeys.map((k) => `${k.toUpperCase()} ${fmt(f.ekf![k], 2)}`).join(' · ')} />}
-      {!compact && f?.rc && <Stat level={f.rc.rssi === null ? 'unknown' : f.rc.rssi > 50 ? 'good' : f.rc.rssi > 20 ? 'warn' : 'bad'} label="RC" value={f.rc.rssi === null ? '—' : `${f.rc.rssi} %`} />}
+        title={ekfKeys.map((k) => `${k.toUpperCase()} ${fmt(f.ekf![k], 2)}`).join(', ')} />}
+      {!compact && f?.rc && <Stat level={f.rc.rssi === null ? 'unknown' : f.rc.rssi > 50 ? 'good' : f.rc.rssi > 20 ? 'warn' : 'bad'} label="RC" value={f.rc.rssi === null ? '-' : `${f.rc.rssi} %`} />}
       {!compact && f?.clockOffsetS !== null && f?.clockOffsetS !== undefined &&
         <Stat level={Math.abs(f.clockOffsetS) <= 1 ? 'good' : 'bad'} label={t('dash.clock')} value={`${f.clockOffsetS >= 0 ? '+' : ''}${fmt(f.clockOffsetS, 2)} s`} />}
     </StatGrid>
@@ -192,29 +192,29 @@ function StatusGraphs({ v, compact }: { v: View; compact?: boolean }) {
     <GraphGrid compact={compact}>
       <GraphStat now={now} level={linkLevel} label={t('dash.link')} value={v.linkAgeS === null ? t('dash.lost') : `${fmt(v.linkAgeS)} s`}
         graph={line(AGE_KEY, { minSpan: LINK_STALE_S + 0.5, threshold: LINK_STALE_S })} />
-      <GraphStat now={now} level={v.mode === null ? 'unknown' : 'good'} label={t('dash.mode')} value={v.mode ?? '—'}
+      <GraphStat now={now} level={v.mode === null ? 'unknown' : 'good'} label={t('dash.mode')} value={v.mode ?? '-'}
         graph={lane('flight.mode', (code) => code)} />
       <GraphStat now={now} level={v.armed === null ? 'unknown' : v.armed ? 'warn' : 'good'} label={t('dash.armState')}
-        value={v.armed === null ? '—' : v.armed ? t('dash.armed') : t('dash.disarmed')}
+        value={v.armed === null ? '-' : v.armed ? t('dash.armed') : t('dash.disarmed')}
         graph={lane('flight.armed', armedWords, (code) => (code === 'true' ? 'warn' : 'good'))} />
       <GraphStat now={now} level={RTK_TILE[gps] ?? 'unknown'} label={t('dash.gps.title')} value={t(`rtk.level.${gps}`)}
-        title={t('dash.sats', { n: v.sats ?? '—' })}
+        title={t('dash.sats', { n: v.sats ?? '-' })}
         graph={lane('gps.fix', (code) => t(`rtk.level.${rtkLevel(null, code)}`), (code) => RTK_TILE[rtkLevel(null, code)] ?? 'unknown')} />
-      <GraphStat now={now} level={batLevel} label={t('dash.battery')} value={v.batteryPct === null ? '—' : `${Math.round(v.batteryPct)} %`}
+      <GraphStat now={now} level={batLevel} label={t('dash.battery')} value={v.batteryPct === null ? '-' : `${Math.round(v.batteryPct)} %`}
         title={deltaWords(battery, now, 0, '%')} graph={line('battery.remaining_pct', { minSpan: 5, stair: true, threshold: BATTERY_LOW_PCT })} />
-      <GraphStat now={now} level={v.altRelM === null ? 'unknown' : 'good'} label={t('dash.chart.alt')} value={v.altRelM === null ? '—' : `${fmt(v.altRelM)} m`}
+      <GraphStat now={now} level={v.altRelM === null ? 'unknown' : 'good'} label={t('dash.chart.alt')} value={v.altRelM === null ? '-' : `${fmt(v.altRelM)} m`}
         graph={line('altitude.relative_m', { minSpan: 2 })} />
-      <GraphStat now={now} level={v.groundspeed === null ? 'unknown' : 'good'} label={t('dash.chart.speed')} value={v.groundspeed === null ? '—' : `${fmt(v.groundspeed, 2)} m/s`}
+      <GraphStat now={now} level={v.groundspeed === null ? 'unknown' : 'good'} label={t('dash.chart.speed')} value={v.groundspeed === null ? '-' : `${fmt(v.groundspeed, 2)} m/s`}
         graph={line('hud.groundspeed', { minSpan: 1 })} />
       {!compact && <>
-        <GraphStat now={now} level={v.climb === null ? 'unknown' : 'good'} label={t('dash.chart.climb')} value={v.climb === null ? '—' : `${fmt(v.climb, 2)} m/s`}
+        <GraphStat now={now} level={v.climb === null ? 'unknown' : 'good'} label={t('dash.chart.climb')} value={v.climb === null ? '-' : `${fmt(v.climb, 2)} m/s`}
           graph={line('hud.climb', { minSpan: 1 })} />
-        <GraphStat now={now} level={v.batteryV === null ? 'unknown' : 'good'} label={t('dash.chart.voltage')} value={v.batteryV === null ? '—' : `${fmt(v.batteryV, 2)} V`}
+        <GraphStat now={now} level={v.batteryV === null ? 'unknown' : 'good'} label={t('dash.chart.voltage')} value={v.batteryV === null ? '-' : `${fmt(v.batteryV, 2)} V`}
           graph={line('battery.voltage_v', { minSpan: 0.2 })} />
         {f?.ekf && <GraphStat now={now} level={ekfLevel(metricSeries(v.deviceId, 'ekf.worst').at(-1)?.v ?? null)} label="EKF"
           value={fmt(metricSeries(v.deviceId, 'ekf.worst').at(-1)?.v ?? null, 2)} graph={line('ekf.worst', { minSpan: 0.5, threshold: 0.5 })} />}
         {f?.rc && <GraphStat now={now} level={f.rc.rssi === null ? 'unknown' : f.rc.rssi > 50 ? 'good' : f.rc.rssi > 20 ? 'warn' : 'bad'} label="RC"
-          value={f.rc.rssi === null ? '—' : `${f.rc.rssi} %`} graph={line('rc.rssi', { minSpan: 10 })} />}
+          value={f.rc.rssi === null ? '-' : `${f.rc.rssi} %`} graph={line('rc.rssi', { minSpan: 10 })} />}
         {f?.clockOffsetS !== null && f?.clockOffsetS !== undefined && <GraphStat now={now} level={Math.abs(f.clockOffsetS) <= 1 ? 'good' : 'bad'}
           label={t('dash.clock')} value={`${f.clockOffsetS >= 0 ? '+' : ''}${fmt(f.clockOffsetS, 2)} s`} graph={line('clock.offset_s', { minSpan: 0.5 })} />}
       </>}
@@ -269,7 +269,7 @@ export function Compass({ yaw, homeBearing, wind }: { yaw: number | null; homeBe
   const y = yaw ?? 0;
   const marks = Array.from({ length: 36 }, (_, i) => i * 10);
   const label: Record<number, string> = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
-  return <figure className="dash-att">
+  return <figure className="dash-att" title={t('dash.headingCaption')}>
     <svg viewBox={`0 0 ${S} ${S}`} role="img" aria-label={t('dash.heading')}>
       <circle cx={S / 2} cy={S / 2} r={S / 2 - 4} className="dash-cmp-face" />
       <g transform={`rotate(${-y} ${S / 2} ${S / 2})`} opacity={yaw === null ? 0.35 : 1}>
@@ -299,10 +299,10 @@ export function Compass({ yaw, homeBearing, wind }: { yaw: number | null; homeBe
         })()}
       </g>
       <polygon points={`${S / 2},${30} ${S / 2 - 9},${S / 2 + 6} ${S / 2},${S / 2 - 4} ${S / 2 + 9},${S / 2 + 6}`} className="dash-cmp-needle" />
-      <text x={S / 2} y={S / 2 + 40} textAnchor="middle" className="dash-cmp-value">{yaw === null ? '—' : `${Math.round(y)}°`}</text>
+      <text x={S / 2} y={S / 2 + 40} textAnchor="middle" className="dash-cmp-value">{yaw === null ? '-' : `${Math.round(y)}°`}</text>
     </svg>
-    <figcaption>{t('dash.headingCaption')}{wind?.speedMps != null && wind.fromDeg != null
-      && <> · <span className="dash-wind-txt">{t('dash.wind', { v: wind.speedMps.toFixed(1), d: Math.round(wind.fromDeg) })}</span></>}</figcaption>
+    {wind?.speedMps != null && wind.fromDeg != null
+      && <figcaption><span className="dash-wind-txt">{t('dash.wind', { v: wind.speedMps.toFixed(1), d: Math.round(wind.fromDeg) })}</span></figcaption>}
   </figure>;
 }
 
@@ -347,14 +347,14 @@ function GpsPanel({ v }: { v: View }) {
   const rtk = f?.rtk;
   const home = f?.home;
   return <dl className="dash-rows">
-    <Row k={t('dash.gps.fix')} v={<><RtkBadge level={rtkLevel(v.fixType, v.fix)} /> {v.fix ?? '—'}</>} />
-    <Row k={t('dash.gps.sats')} v={v.sats ?? '—'} />
-    <Row k="HDOP · VDOP" v={`${fmt(g?.hdop, 2)} · ${fmt(g?.vdop, 2)}`} level={g?.hdop == null ? undefined : g.hdop <= 1 ? 'good' : g.hdop <= 2 ? 'warn' : 'bad'} />
-    <Row k={t('dash.gps.acc')} v={`${fmt(g?.hAccM, 3)} m · ${fmt(g?.vAccM, 3)} m`} />
-    <Row k={t('dash.gps.baseline')} v={rtk ? `${fmt(rtk.baselineM, 1)} m · ±${rtk.accuracyMm ?? '—'} mm · IAR ${rtk.iarHypotheses ?? '—'}` : '—'} />
-    <Row k={t('dash.gps.pos')} v={v.lat === null ? '—' : `${v.lat.toFixed(7)}, ${v.lon?.toFixed(7)}`} />
-    <Row k={t('dash.gps.alt')} v={`${fmt(v.altRelM, 2)} m${f?.position?.altMslM != null ? ` · MSL ${fmt(f.position.altMslM, 1)} m` : ''}`} />
-    <Row k={t('dash.gps.home')} v={home?.lat != null ? `${home.lat.toFixed(7)}, ${home.lon?.toFixed(7)}` : '—'} />
+    <Row k={t('dash.gps.fix')} v={<><RtkBadge level={rtkLevel(v.fixType, v.fix)} /> {v.fix ?? '-'}</>} />
+    <Row k={t('dash.gps.sats')} v={v.sats ?? '-'} />
+    <Row k="HDOP, VDOP" v={`${fmt(g?.hdop, 2)}, ${fmt(g?.vdop, 2)}`} level={g?.hdop == null ? undefined : g.hdop <= 1 ? 'good' : g.hdop <= 2 ? 'warn' : 'bad'} />
+    <Row k={t('dash.gps.acc')} v={`${fmt(g?.hAccM, 3)} m, ${fmt(g?.vAccM, 3)} m`} />
+    <Row k={t('dash.gps.baseline')} v={rtk ? `${fmt(rtk.baselineM, 1)} m, ±${rtk.accuracyMm ?? '-'} mm, IAR ${rtk.iarHypotheses ?? '-'}` : '-'} />
+    <Row k={t('dash.gps.pos')} v={v.lat === null ? '-' : `${v.lat.toFixed(7)}, ${v.lon?.toFixed(7)}`} />
+    <Row k={t('dash.gps.alt')} v={`${fmt(v.altRelM, 2)} m${f?.position?.altMslM != null ? `, MSL ${fmt(f.position.altMslM, 1)} m` : ''}`} />
+    <Row k={t('dash.gps.home')} v={home?.lat != null ? `${home.lat.toFixed(7)}, ${home.lon?.toFixed(7)}` : '-'} />
   </dl>;
 }
 
@@ -374,7 +374,7 @@ function VibrationPanel({ v }: { v: View }) {
   if (!vib) return <p className="sar-empty">{t('dash.needFcx')}</p>;
   // QGC 기준: 30 m/s² 넘으면 주의, 60 넘으면 위험
   const MAX = 90;
-  return <div className="dash-bars">
+  return <div className="dash-bars" title={t('dash.vibHint', { c: vib.clipping.join(' / ') || '-' })}>
     {(['x', 'y', 'z'] as const).map((k) => {
       const val = vib[k];
       const level: Level = val === null ? 'unknown' : val < 30 ? 'good' : val < 60 ? 'warn' : 'bad';
@@ -385,7 +385,6 @@ function VibrationPanel({ v }: { v: View }) {
         <b>{fmt(val, 1)}</b>
       </div>;
     })}
-    <small className="sar-hint">{t('dash.vibHint', { c: vib.clipping.join(' / ') || '—' })}</small>
   </div>;
 }
 
@@ -395,8 +394,8 @@ function BatteryPanel({ v }: { v: View }) {
   return <>
     <dl className="dash-rows">
       <Row k={t('dash.bat.voltage')} v={`${fmt(v.batteryV, 2)} V`} />
-      <Row k={t('dash.bat.remaining')} v={v.batteryPct === null ? '—' : `${Math.round(v.batteryPct)} %`} />
-      <Row k={t('dash.bat.current')} v={`${fmt(b?.currentA, 1)} A · ${b?.consumedMah ?? '—'} mAh`} />
+      <Row k={t('dash.bat.remaining')} v={v.batteryPct === null ? '-' : `${Math.round(v.batteryPct)} %`} />
+      <Row k={t('dash.bat.current')} v={`${fmt(b?.currentA, 1)} A, ${b?.consumedMah ?? '-'} mAh`} />
       <Row k={t('dash.bat.temp')} v={`${fmt(b?.temperatureC, 1)} °C`} />
     </dl>
     {b && b.cellsV.length > 0 && <div className="dash-bars">
@@ -445,12 +444,12 @@ export function DroneDashCard() {
   if (views.length === 0) return <p className="sar-empty">{t('dash.noDevice')}</p>;
   return <div className="dash-card">
     {views.map((v) => <div key={v.deviceId}>
-      <b>{v.deviceId}</b>{!v.extended && <small className="sar-hint"> · {t('dash.basicOnly')}</small>}
+      <b>{v.deviceId}</b>{!v.extended && <small className="sar-hint">, {t('dash.basicOnly')}</small>}
       <StatusBar v={v} compact />
       <div className="dash-card-numbers">
         <span>{t('dash.altShort')} <b>{fmt(v.altRelM)}</b> m</span>
         <span>{t('dash.speedShort')} <b>{fmt(v.groundspeed)}</b> m/s</span>
-        <span>{t('dash.yawShort')} <b>{v.yawDeg === null ? '—' : Math.round(v.yawDeg)}</b>°</span>
+        <span>{t('dash.yawShort')} <b>{v.yawDeg === null ? '-' : Math.round(v.yawDeg)}</b>°</span>
       </div>
     </div>)}
   </div>;
@@ -470,7 +469,7 @@ export function DroneDashZoom({ deviceId }: { deviceId?: string } = {}) {
     const h = v?.fcx?.home;
     return v && h?.lat != null && h.lon != null && v.lat !== null && v.lon !== null ? bearing({ lat: v.lat, lon: v.lon }, { lat: h.lat, lon: h.lon }) : null;
   }, [v]);
-  if (v === undefined) return <div className="sar-zoom"><p className="sar-empty">{t('dash.noDevice')}</p><p className="sar-hint">{t('dash.howTo')}</p></div>;
+  if (v === undefined) return <div className="sar-zoom"><p className="sar-empty">{t('dash.noDevice')}</p></div>;
   return <div className="sar-zoom dash-zoom">
     <div className="dash-head">
       {deviceId === undefined && views.length > 1 ? <select value={v.deviceId} onChange={(e) => setPick(e.target.value)}>
@@ -479,7 +478,6 @@ export function DroneDashZoom({ deviceId }: { deviceId?: string } = {}) {
       <span className={v.extended ? 'sar-ok' : 'sar-warn'}>{v.extended ? t('dash.extended') : t('dash.basicOnly')}</span>
     </div>
     <StatusGraphs v={v} />
-    {!v.extended && <p className="sar-hint">{t('dash.howTo')}</p>}
     <SarStrip deviceId={v.deviceId} />
     <div className="dash-top">
       <Panel title={t('dash.map')}><DashMap v={v} /></Panel>
@@ -531,7 +529,7 @@ export function DroneDashMini({ deviceId }: { deviceId: string }) {
         <div className="dash-card-numbers">
           <span>{t('dash.altShort')} <b>{fmt(v.altRelM)}</b> m</span>
           <span>{t('dash.speedShort')} <b>{fmt(v.groundspeed)}</b> m/s</span>
-          <span>{t('dash.yawShort')} <b>{v.yawDeg === null ? '—' : Math.round(v.yawDeg)}</b>°</span>
+          <span>{t('dash.yawShort')} <b>{v.yawDeg === null ? '-' : Math.round(v.yawDeg)}</b>°</span>
         </div>
       </div>
     </div>}

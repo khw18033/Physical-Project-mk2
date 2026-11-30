@@ -178,11 +178,11 @@ function CamPane({ root, cam, zoom, stale, recordPrefix }: { root: string; cam: 
     <figcaption className="topcam__cap">
       <b>{camLabel(cam.name)}</b>
       <span className="vn-dim">{front ? t('topcam.metaFront', {
-        target: cam.target || '—',
+        target: cam.target || '-',
         tilt: Math.round(cam.tilt ?? 45),
         fov: Math.round(cam.fov ?? 80),
       }) : t('topcam.meta', {
-        target: cam.target || '—',
+        target: cam.target || '-',
         height: Math.round(cam.height),
         yaw: Math.round(cam.yaw),
         up: cam.heading ? t('topcam.upHeading') : t('topcam.upNorth'),
@@ -194,7 +194,7 @@ function CamPane({ root, cam, zoom, stale, recordPrefix }: { root: string; cam: 
     {zoom && front && <div className="topcam__bar">
       <button type="button" onClick={() => send(root, cam.name, 'zoom=0.8')}>{t('topcam.zoomIn')}</button>
       <button type="button" onClick={() => send(root, cam.name, 'zoom=1.25')}>{t('topcam.zoomOut')}</button>
-      <button type="button" onClick={() => send(root, cam.name, 'tilt=45&fov=80')}>45° · 80°</button>
+      <button type="button" onClick={() => send(root, cam.name, 'tilt=45&fov=80')}>45°, 80°</button>
       <label className="topcam__height">
         {t('topcam.tilt')}
         <input
@@ -250,13 +250,13 @@ export function TopCamView({ url, probe, zoom = false, recordPrefix = '3d' }: {
     {zoom && <div className="topcam__pick">
       <button type="button" className={only === '' ? 'is-on' : ''} onClick={() => setOnly('')}>{t('topcam.both')}</button>
       {probe.cameras.map((c) => <button key={c.name} type="button" className={only === c.name ? 'is-on' : ''} onClick={() => setOnly(c.name)}>{camLabel(c.name)}</button>)}
-      <span className="vn-dim">{t('topcam.hint')}{probe.cameras.some((c) => c.kind === 'front') ? ` · ${t('topcam.hintFront')}` : ''}</span>
     </div>}
     {probe.cameras.length === 0
       ? <p className="vn-line vn-dim">{t('topcam.noCams')}</p>
-      : <div className={`topcam__grid topcam__grid--${cams.length}`}>
+      : <div className={`topcam__grid topcam__grid--${cams.length}`}
+          title={zoom ? `${t('topcam.hint')}${probe.cameras.some((c) => c.kind === 'front') ? `, ${t('topcam.hintFront')}` : ''}` : undefined}>
           {cams.map((c) => <CamPane key={c.name} root={root} cam={c} zoom={zoom} stale={stale} recordPrefix={recordPrefix} />)}
         </div>}
-    <p className="vn-line vn-dim">{t('topcam.line', { url: root })}{stale ? ` · ${t('topcam.stale')}` : ''}{zoom ? '' : ` · ${t('v3d.zoomHint')}`}</p>
+    <p className="vn-line vn-dim">{t('topcam.line', { url: root })}{stale ? `, ${t('topcam.stale')}` : ''}</p>
   </div>;
 }

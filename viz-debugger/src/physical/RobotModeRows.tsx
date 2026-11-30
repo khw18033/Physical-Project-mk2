@@ -27,14 +27,14 @@ const POSTURES = new Set(['locked', 'unlocked', 'prone', 'damped', 'recovering']
 const GAITS = new Set(['default', 'high_speed', 'climb']);
 
 function word(prefix: string, known: ReadonlySet<string>, value: unknown): string {
-  if (typeof value !== 'string' || value === '') return '—';
+  if (typeof value !== 'string' || value === '') return '-';
   return known.has(value) ? t(`${prefix}.${value}`) : value;
 }
 
 function onOff(value: unknown): string {
   if (value === true || value === 'true') return t('rmode.on');
   if (value === false || value === 'false') return t('rmode.off');
-  return '—';
+  return '-';
 }
 
 /** 그 장비의 `robot_modes`. 없으면 null — 이 부품을 안 그린다. */
@@ -48,11 +48,11 @@ export function RobotModeRows({ entityId }: { entityId: string }) {
   useLang();
   const modes = useRobotModes(entityId);
   if (modes === null) return null;
-  const level = typeof modes.speed_level === 'number' || typeof modes.speed_level === 'string' ? String(modes.speed_level) : '—';
-  const height = typeof modes.height_offset_m === 'number' ? `${modes.height_offset_m >= 0 ? '+' : ''}${modes.height_offset_m.toFixed(2)} m` : '—';
+  const level = typeof modes.speed_level === 'number' || typeof modes.speed_level === 'string' ? String(modes.speed_level) : '-';
+  const height = typeof modes.height_offset_m === 'number' ? `${modes.height_offset_m >= 0 ? '+' : ''}${modes.height_offset_m.toFixed(2)} m` : '-';
   const by = (key: 'rmode.byRobot' | 'rmode.byCommand') => <small className="rmode-src">{t(key)}</small>;
   return <dl className="dash-rows rmode">
-    <Row k={t('rmode.fsm')} v={<>{typeof modes.fsm_name === 'string' && modes.fsm_name !== '' ? modes.fsm_name : '—'} {by('rmode.byRobot')}</>} />
+    <Row k={t('rmode.fsm')} v={<>{typeof modes.fsm_name === 'string' && modes.fsm_name !== '' ? modes.fsm_name : '-'} {by('rmode.byRobot')}</>} />
     <Row k={t('rmode.posture')} v={<>{word('rmode.posture', POSTURES, modes.posture)} {by('rmode.byCommand')}</>} />
     <Row k={t('rmode.gait')} v={<>{word('rmode.gait', GAITS, modes.gait)} {by('rmode.byCommand')}</>} />
     <Row k={t('rmode.speedLevel')} v={<>{level} {by('rmode.byRobot')}</>} />

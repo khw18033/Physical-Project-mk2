@@ -97,7 +97,7 @@ class FakeBroker implements MqttLike {
     setTimeout(() => {
       if (this.closed) return;
       if (this.kind === null) {
-        this.emit('error', new Error(`unknown fake device "${this.url}" — use ${FAKE_GO1}, ${FAKE_DRONE} or ${FAKE_EP}`));
+        this.emit('error', new Error(`unknown fake device "${this.url}": use ${FAKE_GO1}, ${FAKE_DRONE} or ${FAKE_EP}`));
         return;
       }
       this.emit('connect');
@@ -811,7 +811,7 @@ class FakeDrone extends FakeDevice {
       await this.wait(400);
       say('[확인] 위치 추정 정상 ✔');
       if (!dryRun && rtkMin > 0) {
-        say(`[RTK] 이륙 전: Fixed ${rtkMin}초 연속 유지 대기 (최대 ${p.rtk_timeout_s ?? 120}초) — 현재 fix RTK_FIXED 위성 22, Fixed 0초 (가짜: 3초로 줄임)`);
+        say(`[RTK] 이륙 전: Fixed ${rtkMin}초 연속 유지 대기 (최대 ${p.rtk_timeout_s ?? 120}초): 현재 fix RTK_FIXED 위성 22, Fixed 0초 (가짜: 3초로 줄임)`);
         await this.wait(3000);
         say(`[RTK] 이륙 전: Fixed ${rtkMin}초 유지 ✔`);
       }
@@ -824,7 +824,7 @@ class FakeDrone extends FakeDevice {
       say(`[경로] 이동 방향 ${patternName}, 헤딩(고정) ${yaw.toFixed(1)}°${pattern === 'rotate' ? '' : `, ${sideName} 먼저, 이동선 ${bearing.toFixed(1)}°`}, ${passes}회`);
       say(`[경로] L  ${L[0].toFixed(7)}, ${L[1].toFixed(7)}  (0m)`);
       if (pattern !== 'rotate') say(`[경로] X  ${X[0].toFixed(7)}, ${X[1].toFixed(7)}  (${length.toFixed(0)}m)`);
-      say(`[경로] 고도 ${alt}m (home 기준 — PX4 가 arm 할 때 home 을 이 자리로 다시 잡는다), 지면 AMSL 62.0m`);
+      say(`[경로] 고도 ${alt}m (home 기준: PX4 가 arm 할 때 home 을 이 자리로 다시 잡는다), 지면 AMSL 62.0m`);
       // 미션 항목 — build_plan 과 같은 순서
       type Item = { kind: string; n: number; text: string };
       const items: Item[] = [];
@@ -850,7 +850,7 @@ class FakeDrone extends FakeDevice {
       for (const item of items) say(`[미션] ${item.text}`);
       say('[미션] 업로드 (' + items.length + '개 항목)...');
       await this.wait(800);
-      say('[미션] FC 수락 ✔ — 내려받아 대조...');
+      say('[미션] FC 수락 ✔: 내려받아 대조...');
       await this.wait(500);
       say(`[미션] 대조 일치 ✔ (${items.length}개 항목 모두 같다)`);
       if (dryRun) {
@@ -862,7 +862,7 @@ class FakeDrone extends FakeDevice {
       say('[명령] arm');
       this.armed = true;
       await this.wait(500);
-      say('[명령] 미션 시작 — 이제부터 FC 가 이륙·왕복·착륙을 스스로 진행한다');
+      say('[명령] 미션 시작: 이제부터 FC 가 이륙/왕복/착륙을 스스로 진행한다');
       this.mode = 'MISSION';
       phase = 'air';
       let lastLive = 0;
@@ -920,17 +920,17 @@ class FakeDrone extends FakeDevice {
       let code = 1;
       if (error instanceof Exit) code = error.code;
       else if (error instanceof Cancelled && this.cancelReason() === 'mode') {
-        say(`[중단] 비행 모드가 ${this.cancelMode()} 로 바뀌었다 — 캡처 OFF. 조종기/FC 가 제어 중이므로 더 명령하지 않는다.`);
+        say(`[중단] 비행 모드가 ${this.cancelMode()} 로 바뀌었다. 캡처 OFF. 조종기/FC 가 제어 중이므로 더 명령하지 않는다.`);
       } else if (error instanceof Cancelled && !this.stopped) {
-        say('[중단] 사용자 중단 (Ctrl+C/SIGTERM) — 캡처 OFF');
+        say('[중단] 사용자 중단 (Ctrl+C/SIGTERM): 캡처 OFF');
         if (phase === 'air') {
-          say(`[중단] ${abort} 명령을 보낸다 — ★ 필요하면 즉시 조종기로 개입할 것 ★`);
+          say(`[중단] ${abort} 명령을 보낸다. ★ 필요하면 즉시 조종기로 개입할 것 ★`);
           void this.abortTo(abort, run.runId);
         }
       }
       for (let n = 1; n <= passes && phase === 'air'; n += 1) if (code !== 0) say(`PASS ${n} start=None end=None`);
       say('[종료]');
-      if (code !== 0 && error instanceof Cancelled && this.cancelReason() === 'stop') this.say(run, '중단됨 — ★ 기체가 공중에 있다면 즉시 조종기로 개입할 것 ★', false);
+      if (code !== 0 && error instanceof Cancelled && this.cancelReason() === 'stop') this.say(run, '중단됨: ★ 기체가 공중에 있다면 즉시 조종기로 개입할 것 ★', false);
       this.exit(run, code);
       this.cancel = null;
     }
@@ -1035,7 +1035,7 @@ class FakeDrone extends FakeDevice {
       for (const item of items) say(`[미션] ${item}`);
       say(`[미션] 업로드 (${items.length}개 항목)...`);
       await this.wait(600);
-      say('[미션] FC 수락 ✔ — 내려받아 대조...');
+      say('[미션] FC 수락 ✔: 내려받아 대조...');
       await this.wait(400);
       say(`[미션] 대조 일치 ✔ (${items.length}개 항목 모두 같다)`);
       if (dryRun) {
@@ -1046,7 +1046,7 @@ class FakeDrone extends FakeDevice {
       say('[명령] arm');
       this.armed = true;
       await this.wait(400);
-      say('[명령] 미션 시작 — 이제부터 FC 가 이륙·단계·착륙을 스스로 진행한다');
+      say('[명령] 미션 시작: 이제부터 FC 가 이륙/단계/착륙을 스스로 진행한다');
       this.mode = 'MISSION';
       phase = 'air';
       const alt = mission.altitudeM;
@@ -1104,7 +1104,7 @@ class FakeDrone extends FakeDevice {
         const posErr = Math.hypot(en, ee) + 0.12;
         const yawErr = yawDiff(this.heading, step.yaw ?? this.heading) + 0.3;
         say(`STEP ${k}/${n} END   t=${t1.toFixed(3)} dur=${(t1 - t0).toFixed(1)}s 목표 오차 ${posErr.toFixed(2)}m 헤딩 ${this.heading.toFixed(1)}°(목표 ${(step.yaw ?? 0).toFixed(1)}°, 오차 ${yawErr.toFixed(1)}°) 고도 ${this.alt.toFixed(1)}m`);
-        results.push(`[결과] 단계 ${k} ${step.label}: 목표 오차 ${posErr.toFixed(2)}m · 기수 오차 ${yawErr.toFixed(1)}°`);
+        results.push(`[결과] 단계 ${k} ${step.label}: 목표 오차 ${posErr.toFixed(2)}m, 기수 오차 ${yawErr.toFixed(1)}°`);
       }
       this.target = null;
       for (const line of results) say(line);
@@ -1115,12 +1115,12 @@ class FakeDrone extends FakeDevice {
       let code = 1;
       if (error instanceof Exit) code = error.code;
       else if (error instanceof Cancelled && this.cancelReason() === 'mode') {
-        say(`[중단] 비행 모드가 ${this.cancelMode()} 로 바뀌었다 — 캡처 OFF. 조종기/FC 가 제어 중이므로 더 명령하지 않는다.`);
+        say(`[중단] 비행 모드가 ${this.cancelMode()} 로 바뀌었다. 캡처 OFF. 조종기/FC 가 제어 중이므로 더 명령하지 않는다.`);
       } else if (error instanceof Cancelled && !this.stopped) {
-        say('[중단] 사용자 중단 (Ctrl+C/SIGTERM) — 캡처 OFF');
+        say('[중단] 사용자 중단 (Ctrl+C/SIGTERM): 캡처 OFF');
         if (phase === 'air') {
           const how = mission.abort;
-          say(`[중단] ${how} 명령을 보낸다 — ★ 필요하면 즉시 조종기로 개입할 것 ★`);
+          say(`[중단] ${how} 명령을 보낸다. ★ 필요하면 즉시 조종기로 개입할 것 ★`);
           void this.abortTo(how, run.runId);
         }
       }
@@ -1156,7 +1156,7 @@ class FakeDrone extends FakeDevice {
     await new Promise((r) => setTimeout(r, 400));
     say(`[상태] arm=${this.armed} 공중=${this.inAir()} 모드=${this.mode} 고도=${this.alt.toFixed(1)}m`);
     if (!this.armed && !this.inAir()) {
-      say('[확인] 이미 지상·disarm 이다 — 명령을 보내지 않는다');
+      say('[확인] 이미 지상/disarm 이다. 명령을 보내지 않는다');
       say('[종료]');
       this.exit(proc, 0);
       return;
@@ -1167,13 +1167,13 @@ class FakeDrone extends FakeDevice {
     say('[캡처] CAP 파일 삭제');
     this.capturing = false;
     const done = this.abortTo(how, proc.runId);
-    if (how === 'hold') { await done; say('[확인] HOLD — 그 자리에 떠 있다. 조종기로 이어받을 것'); say('[종료]'); this.exit(proc, 0); return; }
+    if (how === 'hold') { await done; say('[확인] HOLD: 그 자리에 떠 있다. 조종기로 이어받을 것'); say('[종료]'); this.exit(proc, 0); return; }
     let last = 0;
     while (this.armed && !this.stopped) {
       if (Date.now() - last > 1000) { last = Date.now(); say(`       모드 ${this.mode}  고도 ${this.alt.toFixed(1)}m  공중 ${this.inAir()}`); }
       await new Promise((r) => setTimeout(r, 100));
     }
-    say('[확인] 착륙 · disarm ✔');
+    say('[확인] 착륙, disarm ✔');
     say('[종료]');
     this.exit(proc, 0);
   }

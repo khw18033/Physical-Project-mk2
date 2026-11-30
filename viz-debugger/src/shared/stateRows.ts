@@ -208,7 +208,7 @@ export function stateRows(body: unknown): TelemetryRow[] {
       const severity = plain(record.severity);
       rows.push({
         labelKey: 'dt.warning',
-        value: severity === null ? text : `${severity} · ${text}`,
+        value: severity === null ? text : `${severity}, ${text}`,
         ageS: typeof record.age_s === 'number' ? record.age_s : null,
         onCard: true,
       });

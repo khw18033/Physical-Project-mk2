@@ -20,7 +20,6 @@
  */
 
 import { useLang } from '../shared/language.ts';
-import { Rich } from '../i18n/RichText.tsx';
 import { t } from '../i18n/dict.ts';
 import { useEffect, useState } from 'react';
 import { PendingSource } from './PendingSource.tsx';
@@ -43,7 +42,7 @@ function Value({ value, unit, digits = 0 }: { value: number | null; unit: string
 }
 
 function Row({ label, children, note }: { label: string; children: React.ReactNode; note?: string }) {
-  return <div className="obs__row"><span>{label}</span>{children}{note !== undefined && <small className="obs__note">{note}</small>}</div>;
+  return <div className="obs__row" title={note}><span>{label}</span>{children}</div>;
 }
 
 function kb(bytes: number): number {
@@ -86,12 +85,11 @@ export function ObservabilityPanel() {
   return <section className="devpanel obs">
     <header className="obs__head">
       <button className="obs__toggle" onClick={() => setOpen(false)}>{t('op.2')}</button>
-      <small><Rich id="op.headNote" vars={{ sec: PERIOD_MS / 1000, windows: closed.length }} /></small>
     </header>
 
     <div className="obs__grid">
       <div className="obs__group">
-        <h4>{t('op.traceGroup')} <small>{t('op.axisDBody')}</small></h4>
+        <h4>{t('op.traceGroup')}</h4>
         <Row label={t('op.rate')}><Value value={now.traceRatePerSec} unit={t('op.perSec')} digits={2} /></Row>
         <Row label={t('op.length')}><Value value={now.traceLength} unit={t('op.count')} /></Row>
         <Row label={t('op.bytes')} note={t('op.bytesNote')}><Value value={kb(now.traceBytesEstimate)} unit="KB" digits={1} /></Row>
@@ -100,7 +98,7 @@ export function ObservabilityPanel() {
       </div>
 
       <div className="obs__group">
-        <h4>{t('op.3')} <small>{t('op.foldNote', { ms: FOLD_BUDGET_MS })}</small></h4>
+        <h4 title={t('op.foldNote', { ms: FOLD_BUDGET_MS })}>{t('op.3')}</h4>
         <Row label={t('op.times')}><Value value={now.foldCount} unit={t('op.timesUnit')} /></Row>
         <Row label={t('op.mean')}><Value value={now.foldAvgMs} unit="ms" digits={3} /></Row>
         <Row label={`p95 ${overBudget ? '⚠' : ''}`}><Value value={now.foldP95Ms} unit="ms" digits={3} /></Row>
@@ -109,7 +107,7 @@ export function ObservabilityPanel() {
       </div>
 
       <div className="obs__group">
-        <h4>{t('op.transport')} <small>{t('op.transportNote')}</small></h4>
+        <h4>{t('op.transport')}</h4>
         <Row label={t('op.envelopes')}><Value value={now.envelopeCount} unit={t('op.count')} /></Row>
         <Row label={t('op.recvAvg')}><Value value={now.receiveDelayAvgMs} unit="ms" /></Row>
         <Row label={t('op.recvMax')}><Value value={now.receiveDelayMaxMs} unit="ms" /></Row>
@@ -117,7 +115,7 @@ export function ObservabilityPanel() {
       </div>
 
       <div className="obs__group">
-        <h4>{t('op.screen')} <small>{t('op.screenNote')}</small></h4>
+        <h4>{t('op.screen')}</h4>
         <Row label={t('op.heap')}><Value value={now.jsHeapUsedMb} unit="MB" digits={1} /></Row>
         <Row label={t('op.notifyMarked')}><Value value={now.notifyMarked} unit={t('op.timesUnit')} /></Row>
         <Row label={t('op.notifyFlushed')}><Value value={now.notifyFlushed} unit={t('op.timesUnit')} /></Row>
@@ -127,7 +125,7 @@ export function ObservabilityPanel() {
     {/* 못 재는 것 — 「아직 안 왔다」·「이 환경에서는 못 잰다」·「상대가 없다」는 서로 다른 말이다. */}
     <div className="obs__gaps">
       <h4>{t('op.gaps', { n: gaps.length })}</h4>
-      <ul>{gaps.map((gap) => <li key={gap.key}><b>{gap.label}</b> — {gap.why}</li>)}</ul>
+      <ul>{gaps.map((gap) => <li key={gap.key}><b>{gap.label}</b> - {gap.why}</li>)}</ul>
     </div>
 
     {/* 발행 상대는 아직 없다. 「무엇을 · 누구에게서」가 아니라 「무엇을 · 누구에게」이지만
@@ -136,8 +134,7 @@ export function ObservabilityPanel() {
 
     <div className="obs__actions">
       <button onClick={() => download(observabilityReport())}>{t('op.4')}</button>
-      <button onClick={() => closeWindow()}>{t('op.5')} <small>{t('op.withoutWaiting', { sec: PERIOD_MS / 1000 })}</small></button>
-      <small>{t('op.6')} <code>__vizObservability()</code></small>
+      <button onClick={() => closeWindow()} title={t('op.withoutWaiting', { sec: PERIOD_MS / 1000 })}>{t('op.5')}</button>
     </div>
   </section>;
 }

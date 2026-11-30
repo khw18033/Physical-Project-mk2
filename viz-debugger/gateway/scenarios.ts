@@ -55,7 +55,7 @@ export const SCENARIOS: Scenario[] = [
     title: 'camera-02 침묵 → stale 전이',
     expect:
       'camera-02 카드가 ' + seconds(THRESHOLDS.STALE_MS) + '초 뒤 "판단 불가"로 바뀐다. ' +
-      'availability만 stale이 되고 device_status는 마지막 자기보고(ok)가 그대로 남아 있어야 한다 — ' +
+      'availability만 stale이 되고 device_status는 마지막 자기보고(ok)가 그대로 남아 있어야 한다: ' +
       '두 층이 각각 다른 주체의 말이라는 근거.',
     run({ fleet }) {
       const cam = fleet.cameras.get('camera-02');
@@ -144,7 +144,7 @@ export const SCENARIOS: Scenario[] = [
     expect:
       '다음 명령 1건의 ACK가 ' + SCENARIO_TIMING.ACK_LATE_MS + 'ms 지연 발신되어, ' +
       'command_id만 달고 오는 진행 이벤트가 **매핑보다 먼저** 도착한다. ' +
-      '화면은 그 이벤트를 잃지 않아야 한다 — 데이터 레이어가 보류했다가 매핑이 오면 흡수한다. ' +
+      '화면은 그 이벤트를 잃지 않아야 한다. 데이터 레이어가 보류했다가 매핑이 오면 흡수한다. ' +
       '제어 패널 타임라인에 "보류 후 흡수 N건"이 뜨면 통과.',
     run() {
       ackControl.delayNextMs = SCENARIO_TIMING.ACK_LATE_MS;
@@ -170,7 +170,7 @@ export const SCENARIOS: Scenario[] = [
     name: 'agg-unlabeled',
     title: '집약 표기에서 kind를 빼고 발행한다 (VZ-C-03 가드)',
     expect:
-      '지표 봉투가 { level: "zone", window_sec: 15 } 로, **kind 없이** 내려간다 — 필드 이름이 ' +
+      '지표 봉투가 { level: "zone", window_sec: 15 } 로, **kind 없이** 내려간다. 필드 이름이 ' +
       '어긋난 백엔드를 흉내 낸 것이다. 화면 뱃지가 "원본"이 아니라 **"표기 불명"** 으로 떠야 하고, ' +
       '평균을 적용하면 계산이 수행되지 않으면서 사유가 "표기를 읽을 수 없음"으로 갈려야 한다. ' +
       '되돌리려면 scenario agg-normal.',
@@ -187,7 +187,7 @@ export const SCENARIOS: Scenario[] = [
     title: "집약 표기를 문자열 'aggregated' 로 발행한다 (VZ-C-03 가드)",
     expect:
       "축약형을 'raw' 아닌 문자열로 쓰는 백엔드를 흉내 낸다. 계약이 정의한 축약형은 'raw' 하나뿐이므로 " +
-      '화면은 이 값을 **판단 불가**로 다뤄야 한다 — agg-unlabeled와 같은 결과가 나와야 한다. ' +
+      '화면은 이 값을 **판단 불가**로 다뤄야 한다. agg-unlabeled와 같은 결과가 나와야 한다. ' +
       '되돌리려면 scenario agg-normal.',
     run({ fleet }) {
       const obs = fleet.observability.get('edge-node-a');
@@ -200,7 +200,7 @@ export const SCENARIOS: Scenario[] = [
   {
     name: 'agg-normal',
     title: '집약 표기를 정식 계약값으로 되돌린다 (VZ-C-03)',
-    expect: '뱃지가 다시 "요약 · 구역 · 15초" 로 돌아오고, 평균 적용 시 사유가 "이미 집약된 값"으로 바뀐다.',
+    expect: '뱃지가 다시 "요약, 구역, 15초" 로 돌아오고, 평균 적용 시 사유가 "이미 집약된 값"으로 바뀐다.',
     run({ fleet }) {
       const obs = fleet.observability.get('edge-node-a');
       if (!obs) return 'edge-node-a 관측 노드 없음';
@@ -220,7 +220,7 @@ export const SCENARIOS: Scenario[] = [
       roleState.key = 'zone-503-only';
       return (
         '역할 → ' + ROLES['zone-503-only'].display_name + '. ' +
-        '화면에서 "역할 다시 조회"를 눌러야 반영된다 — 역할은 로그인·토큰 갱신 시점에만 조회되기 때문이다.'
+        '화면에서 "역할 다시 조회"를 눌러야 반영된다. 역할은 로그인/토큰 갱신 시점에만 조회되기 때문이다.'
       );
     },
   },
@@ -238,11 +238,11 @@ export const SCENARIOS: Scenario[] = [
     title: 'actuator-01 통신 두절 → 제어 잠금 (VZ-O-05)',
     expect:
       '수문 제어 버튼이 즉시 잠기고 사유가 표시된다. 잠긴 동안 명령을 보내도 ' +
-      '서버가 거부한다 — 화면 차단은 편의이고 실제 차단은 서버가 한다.',
+      '서버가 거부한다. 화면 차단은 편의이고 실제 차단은 서버가 한다.',
     run({ commands }) {
       commands.lockForCommLoss(
         'actuator-01',
-        '제어노드 하트비트 ' + THRESHOLDS.HEARTBEAT_MISS_COUNT + '회 연속 미수신 — 원격 제어 차단, 안전 상태 유지',
+        '제어노드 하트비트 ' + THRESHOLDS.HEARTBEAT_MISS_COUNT + '회 연속 미수신: 원격 제어 차단, 안전 상태 유지',
       );
       return 'actuator-01 제어 잠금. 해제는 scenario control-unlock.';
     },
@@ -256,7 +256,7 @@ export const SCENARIOS: Scenario[] = [
     run({ commands }) {
       commands.beginRecheck('actuator-01');
       return (
-        '통신 복구 — 실제 상태 재확인 시작. ' +
+        '통신 복구: 실제 상태 재확인 시작. ' +
         seconds(SCENARIO_TIMING.CONTROL_RECHECK_MS) + '초 뒤 잠금 해제.'
       );
     },
@@ -287,7 +287,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: 'vision-delay-200',
-    title: '추론 지연 200ms (기본 · AI-P-01)',
+    title: '추론 지연 200ms (기본, AI-P-01)',
     expect: '15fps에서 0.2초면 결과가 돌아올 때 화면은 약 3프레임 앞서 있다.',
     run({ vision }) {
       vision.inferenceDelayMs = 200;
@@ -296,7 +296,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     name: 'vision-delay-500',
-    title: '추론 지연 500ms — 어긋남이 커지는지 확인',
+    title: '추론 지연 500ms: 어긋남이 커지는지 확인',
     expect: '정합 OFF에서 뒤처진 픽셀 거리가 200ms일 때보다 뚜렷하게 커져야 한다.',
     run({ vision }) {
       vision.inferenceDelayMs = 500;
@@ -345,8 +345,8 @@ export const SCENARIOS: Scenario[] = [
     name: 'vision-edge-off',
     title: '엣지 정밀 인지를 이 배치에서 뺀다 (AI-E-04 선택 기능)',
     expect:
-      '온디바이스 최소 안전 판단만 남는다 — **기본 인지가 멈추지 않아야 한다.** ' +
-      '화면에서 정밀 분류·추적·궤적이 사라지고 진행영역과 접근 변화만 남으며, ' +
+      '온디바이스 최소 안전 판단만 남는다. **기본 인지가 멈추지 않아야 한다.** ' +
+      '화면에서 정밀 분류/추적/궤적이 사라지고 진행영역과 접근 변화만 남으며, ' +
       '"엣지 정밀 인지 결과 없음"이 표시돼야 한다. 값이 안 오는 것을 빈 화면으로 두면 ' +
       '관제사는 고장으로 읽는다. 되돌리려면 scenario vision-edge-on.',
     run({ vision }) {
@@ -357,7 +357,7 @@ export const SCENARIOS: Scenario[] = [
   {
     name: 'vision-edge-on',
     title: '엣지 정밀 인지를 되돌린다 (AI-E-04)',
-    expect: '정밀 분류·추적·궤적이 다시 온다. 온디바이스 결과는 그동안 끊기지 않았어야 한다.',
+    expect: '정밀 분류/추적/궤적이 다시 온다. 온디바이스 결과는 그동안 끊기지 않았어야 한다.',
     run({ vision }) {
       vision.edgeEnabled = true;
       return '엣지 정밀 인지 배치. ' + vision.describe();
@@ -368,11 +368,11 @@ export const SCENARIOS: Scenario[] = [
     title: '다중 관측 연계를 뺀다 → 소스별 추적 유지 (AI-S-02 선택 기능)',
     expect:
       '같은 대상이 **관측 소스마다 따로** 뜬다(추적 id가 `소스:trk-01` 형태로 갈린다). ' +
-      '연계 신뢰도는 **그리지 않는다** — 묶지 못했는데 신뢰도를 띄우면 없는 근거를 만드는 것이다. ' +
-      '화면이 "연계 없음 · 소스별 추적 유지"를 말해야 한다. 되돌리려면 scenario vision-link-on.',
+      '연계 신뢰도는 **그리지 않는다**: 묶지 못했는데 신뢰도를 띄우면 없는 근거를 만드는 것이다. ' +
+      '화면이 "연계 없음, 소스별 추적 유지"를 말해야 한다. 되돌리려면 scenario vision-link-on.',
     run({ vision }) {
       vision.associationEnabled = false;
-      return '다중 관측 연계 미배포 — 소스별 추적 유지. ' + vision.describe();
+      return '다중 관측 연계 미배포: 소스별 추적 유지. ' + vision.describe();
     },
   },
   {
@@ -389,16 +389,16 @@ export const SCENARIOS: Scenario[] = [
     title: '캐시 정책과 실물을 대조한다 (BE-T-06 회신 자체 검증)',
     expect:
       '지금 캐시에 실제로 들어 있는 채널이 회신한 7개 안에만 있어야 한다. ' +
-      '**금지 3개(command_result·video_frame·detections)가 하나라도 있으면 위반이다** — ' +
+      '**금지 3개(command_result/video_frame/detections)가 하나라도 있으면 위반이다**: ' +
       '남에게 요구한 것을 내 목 서버가 어기고 있는 상태다. 결과가 이 메시지에 그대로 나온다.',
     run({ hub }) {
       const keys = hub.cachedKeys();
       const seen = [...new Set(keys.map((k) => k.split('|')[1]))].sort();
       const violations = seen.filter((c) => CACHE_POLICY[c as keyof typeof CACHE_POLICY]?.cache !== true);
       const lines = [
-        '캐시 키 ' + keys.length + '건 · 채널 ' + seen.join(', '),
+        '캐시 키 ' + keys.length + '건, 채널 ' + seen.join(', '),
         '허용(회신) ' + CACHEABLE_CHANNELS.join(', '),
-        '금지·불필요 ' + NON_CACHEABLE_CHANNELS.join(', '),
+        '금지/불필요 ' + NON_CACHEABLE_CHANNELS.join(', '),
         violations.length === 0
           ? '→ 위반 0건. 회신한 정책과 실물이 일치한다.'
           : '→ 위반 ' + violations.length + '건: ' + violations.join(', '),
@@ -417,7 +417,7 @@ export const SCENARIOS: Scenario[] = [
     run() {
       commandLatency.oneWayMs = SCENARIO_TIMING.COMMAND_ONE_WAY_SLOW_MS;
       return (
-        '왕복 지연 주입 — 한 방향 ' + commandLatency.oneWayMs + 'ms (말단 응답 ' +
+        '왕복 지연 주입: 한 방향 ' + commandLatency.oneWayMs + 'ms (말단 응답 ' +
         commandLatency.oneWayMs * 2 + 'ms). 제어 패널에서 수문 명령을 눌러 확인할 것.'
       );
     },

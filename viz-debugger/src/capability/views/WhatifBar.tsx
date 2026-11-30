@@ -30,7 +30,7 @@ import { OVERRIDE_ALL, type CapOverride, type CapOverrides } from '../types.ts';
 function describe(entry: CapOverride): readonly string[] {
   const out: string[] = [];
   if (entry.excludeProviders !== null && entry.excludeProviders.length > 0) {
-    out.push(t('cap.whatif.excl', { list: entry.excludeProviders.join(' · ') }));
+    out.push(t('cap.whatif.excl', { list: entry.excludeProviders.join(', ') }));
   }
   if (entry.tags !== null) out.push(t('cap.whatif.tagCount', { n: entry.tags.length }));
   if (entry.budget !== null && entry.budget.computeUnits !== null) {

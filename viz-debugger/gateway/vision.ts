@@ -469,7 +469,7 @@ export class VisionEmitter {
         origin: {
           tier: 'edge',
           kind: 'precise',
-          label: '엣지 정밀 분류·추적',
+          label: '엣지 정밀 분류/추적',
           // AI-E-04 — 선택 기능이다. 이 배치에 없을 수 있다.
           optional: true,
         },
@@ -490,12 +490,12 @@ export class VisionEmitter {
 
   describe(): string {
     return (
-      '온디바이스 ' + VISION.DEVICE_DELAY_MS + 'ms · 엣지 ' +
+      '온디바이스 ' + VISION.DEVICE_DELAY_MS + 'ms, 엣지 ' +
       (this.edgeEnabled ? this.inferenceDelayMs + 'ms' : '미배포') +
-      ' · 연계 ' + (this.associationEnabled ? '있음' : '없음(소스별 추적)') +
-      ' · 추론 해상도 ' + this.inferenceWidth + 'x' + this.inferenceHeight +
-      ' · 표시 ' + VISION.DISPLAY_WIDTH + 'x' + VISION.DISPLAY_HEIGHT +
-      ' · bbox ' + this.bboxFormat
+      ', 연계 ' + (this.associationEnabled ? '있음' : '없음(소스별 추적)') +
+      ', 추론 해상도 ' + this.inferenceWidth + 'x' + this.inferenceHeight +
+      ', 표시 ' + VISION.DISPLAY_WIDTH + 'x' + VISION.DISPLAY_HEIGHT +
+      ', bbox ' + this.bboxFormat
     );
   }
 }

@@ -22,7 +22,7 @@ import { deviceCandidates, subscribeDeviceIdentity } from '../physical/deviceIde
 import {
   bindKey, customized, DEFAULT_EXTRA_KEYS, extraActions, KEY_PRESETS, keyLabel, manualConfig, manualEnabled, manualModeOf, MOTIONS,
   motionSupport, resetSpeed, seedDefaultExtraKeys, setKeyCapture, setManualEnabled, setPreset, setSpeed, setStep, sharedKeys, STEP_DEG_RANGE,
-  STEP_M_RANGE, STEP_VX_RANGE, STOP_KEY, unbindKey, useManualState, type BindResult, type BindSlot,
+  STEP_M_RANGE, STOP_KEY, unbindKey, useManualState, type BindResult, type BindSlot,
 } from '../physical/manualControl.ts';
 import { RUN_MODE_ACTION, TELEOP_LIMITS } from '../physical/presets.ts';
 import { manualBlock, sendRunMode, useManualEvents } from '../physical/manualDispatch.ts';
@@ -89,9 +89,9 @@ function RunModeSection({ deviceId }: { deviceId: string }) {
           onClick={(event) => { pick(false); event.currentTarget.blur(); }}>{t('manual.run.live')}</button>
       </nav>
     </header>
-    <p className="manual-note">
-      {t(current === null ? 'manual.run.unknown' : current ? 'manual.run.dryWhy' : 'manual.run.liveWhy')}
-    </p>
+    {current !== false && <p className="manual-note">
+      {t(current === null ? 'manual.run.unknown' : 'manual.run.dryWhy')}
+    </p>}
     {note !== '' && <p className="manual-warn">{note}</p>}
   </section>;
 }
@@ -161,7 +161,6 @@ export function ManualControlTab({ deviceId }: { deviceId: string }) {
       </button>
       <div>
         <b>{t(mode === 'velocity' ? 'manual.mode.velocity' : 'manual.mode.step')}</b>
-        <small>{t(mode === 'velocity' ? 'manual.mode.velocityWhy' : 'manual.mode.stepWhy')}</small>
       </div>
       {enabled && <p className={block === null ? 'manual-tab__state' : 'manual-tab__state manual-tab__state--blocked'}>
         {block === null ? t('manual.state.ready') : t(`manual.block.${block}`)}
@@ -176,7 +175,7 @@ export function ManualControlTab({ deviceId }: { deviceId: string }) {
     </section>}
 
     {shared.length > 0 && <p className="manual-warn">{t('manual.shared', {
-      keys: shared.map(([key, ids]) => `${keyLabel(key)} (${ids.join(', ')})`).join(' · '),
+      keys: shared.map(([key, ids]) => `${keyLabel(key)} (${ids.join(', ')})`).join(', '),
     })}</p>}
 
     <section className="manual-tab__section">
@@ -201,7 +200,7 @@ export function ManualControlTab({ deviceId }: { deviceId: string }) {
             <td>{t('manual.stop')}</td>
             <td><span className="manual-key manual-key--fixed">{keyLabel(STOP_KEY)}</span></td>
             <td />
-            <td><small>{t('manual.stopWhy')}</small></td>
+            <td />
           </tr>
         </tbody>
       </table>
@@ -217,8 +216,7 @@ export function ManualControlTab({ deviceId }: { deviceId: string }) {
           : <table className="manual-table">
             <thead><tr><th>{t('manual.col.action')}</th><th>{t('manual.col.key')}</th><th /></tr></thead>
             <tbody>{extras.map((action) => <tr key={action}>
-              <td><code>{action}</code>
-                {DEFAULT_EXTRA_KEYS[action] !== undefined && <><br /><small>{t(`manual.extra.hint.${action}`)}</small></>}</td>
+              <td><code title={DEFAULT_EXTRA_KEYS[action] !== undefined ? t(`manual.extra.hint.${action}`) : undefined}>{action}</code></td>
               {keyCell({ kind: 'extra', action }, config.extraKeys[action] ?? null)}
             </tr>)}</tbody>
           </table>}
@@ -242,9 +240,6 @@ export function ManualControlTab({ deviceId }: { deviceId: string }) {
             onCommit={(value) => setSpeed(deviceId, { vyaw: value })} /> rad/s
         </label>
       </div>
-      <p className="manual-note">{mode === 'velocity'
-        ? t('manual.speed.whyVelocity', { vx: TELEOP_LIMITS.vx.max, vy: TELEOP_LIMITS.vy.max, vyaw: TELEOP_LIMITS.vyaw.max })
-        : t('manual.speed.whyStep', { max: STEP_VX_RANGE.max })}</p>
     </section>
 
     {mode === 'step' && <section className="manual-tab__section">
@@ -259,10 +254,8 @@ export function ManualControlTab({ deviceId }: { deviceId: string }) {
             onCommit={(value) => setStep(deviceId, { stepDeg: value })} /> °
         </label>
       </div>
-      <p className="manual-note">{t('manual.step.why')}</p>
     </section>}
 
-    <p className="manual-note">{t('manual.rules')}</p>
     {events[deviceId] !== undefined && <p className="manual-tab__last"><ManualEventLine event={events[deviceId]} /></p>}
   </div>;
 }

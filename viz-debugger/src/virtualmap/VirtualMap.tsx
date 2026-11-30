@@ -24,8 +24,6 @@ import { TopCamView, useTopCamProbe } from './TopCamView.tsx';
 import { RecordFrame } from '../record/RecordFrame.tsx';
 import { displayMission, useMission } from '../data/scenario.ts';
 import { useSlotBindings } from '../data/slots.ts';
-import { getLang } from '../shared/language.ts';
-import placesTopology from '../../../places/places.json';
 import type { ScenarioEvent } from '../model/types.ts';
 
 type Point = { x: number; z: number };
@@ -82,14 +80,6 @@ function along(path: Array<[number, number]>, f: number): Point {
 /** 머리까지 흘러온 사건 중 그 태스크의 첫 사건(상태가 맞는 것). */
 function firstAt(trace: readonly ScenarioEvent[], taskId: string, headSec: number, statuses: readonly string[]): ScenarioEvent | null {
   return trace.find((event) => event.nodeId === taskId && event.atSec <= headSec && statuses.includes(event.status)) ?? null;
-}
-
-function placeLabel(placeId: string | undefined): string {
-  if (placeId === undefined) return '';
-  const place = (placesTopology as { places: Array<{ place_id: string; label: string; label_en?: string }> }).places
-    .find((item) => item.place_id === placeId);
-  if (place === undefined) return placeId;
-  return getLang() === 'en' ? place.label_en ?? place.label : place.label;
 }
 
 function TwoDMap({ headSec, zoom }: { headSec: number; zoom: boolean }) {
@@ -174,13 +164,12 @@ function TwoDMap({ headSec, zoom }: { headSec: number; zoom: boolean }) {
       {devices.map((device) => <li key={device.slot}>
         <i style={{ background: device.color }}>{device.mark}</i>
         {t('vmap.slotLine', { slot: slotLabel(device.slot), device: device.bound ?? t('vmap.unbound'), x: fmt(device.at.x), z: fmt(device.at.z) })}
-        {device.moving && <small> · {t('vmap.moving', { pct: Math.round(device.fraction * 100) })}</small>}
+        {device.moving && <small>, {t('vmap.moving', { pct: Math.round(device.fraction * 100) })}</small>}
       </li>)}
       <li>{located
         ? t('vmap.targetAt', { target: targetName, x: fmt(spec.target.x), z: fmt(spec.target.z) })
         : t('vmap.targetUnknown', { target: targetName })}</li>
     </ul>
-    {zoom && <p className="vn-line vn-dim">{t('vmap.twoDLine', { place: placeLabel(spec.place) })}</p>}
   </div>;
 }
 

@@ -112,7 +112,7 @@ export function reconcile(config: CanvasConfig, taskIds: ReadonlySet<string>): {
   if (lost.length === 0) return { config, notices: [] };
   return {
     config: { ...config, nodes },
-    notices: [t('canvas.lostTasks', { tasks: [...new Set(lost)].join(' · ') })],
+    notices: [t('canvas.lostTasks', { tasks: [...new Set(lost)].join(', ') })],
   };
 }
 

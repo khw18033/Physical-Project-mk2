@@ -20,7 +20,7 @@ export function TwinSection({ entityId }: { entityId: string }) {
   const seen = connectedDevice(entityId);
   return <>
     <dl className="device-facts">
-      <div><dt>{t('twin.factUrl')}</dt><dd><code>{facts?.url ?? '—'}</code></dd></div>
+      <div><dt>{t('twin.factUrl')}</dt><dd><code>{facts?.url ?? '-'}</code></dd></div>
       <div><dt>{t('twin.factName')}</dt><dd>{facts?.nameFrom === 'tailscale' ? t('twin.nameTailscale') : t('twin.nameAddress')}</dd></div>
       <div><dt>{t('twin.factKind')}</dt><dd>{facts?.kind === 'topcam' ? t('twin.kindTopcam') : t('twin.kindPage')}</dd></div>
       <div><dt>{t('fcam.factLast')}</dt><dd>{seen === null
