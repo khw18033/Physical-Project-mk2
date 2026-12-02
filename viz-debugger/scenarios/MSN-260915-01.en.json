@@ -18,7 +18,7 @@
     "목적지 도착": "Reached the destination",
     "재탐색이 걸리지 않은 채 브리지가 경로 끝(mode 99)을 알린다": "The bridge reports the end of the path (mode 99) with no re-search in between",
     "장애물 탐지부터 반복": "Repeat from obstacle detection",
-    "목적지 전 — 장애물 탐지부터 반복": "Before the destination — repeat from obstacle detection"
+    "목적지 전: 장애물 탐지부터 반복": "Before the destination — repeat from obstacle detection"
   },
   "match_en": {
     "must": [

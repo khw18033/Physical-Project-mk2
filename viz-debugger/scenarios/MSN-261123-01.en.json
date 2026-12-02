@@ -32,7 +32,7 @@
     "수락": "Accepted",
     "정지 응답이 4초 안에 오지 않았다": "No stop answer arrived within 4 s",
     "탐지 준비": "Prepare detection",
-    "45° 회전 · 각도 표시": "Turn 45° · mark the angle",
+    "45° 회전, 각도 표시": "Turn 45° · mark the angle",
     "문이 있는 위치 산출": "Locate the door",
     "data_stream 이 대상의 방위와 거리를 낸다": "data_stream reports the target’s bearing and distance"
   },

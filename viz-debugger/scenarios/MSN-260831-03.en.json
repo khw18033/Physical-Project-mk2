@@ -18,7 +18,7 @@
     "위험 수위 10초 유지 판정": "Decide whether the danger level held for 10 s",
     "위험 수위 도달 후 유지 ≥ 10초": "Held ≥ 10 s after reaching the danger level",
     "close_gate 발행": "Publish close_gate",
-    "ACK·상관 키 수신": "Receive the ACK and correlation key",
+    "ACK/상관 키 수신": "Receive the ACK and correlation key",
     "개도율 0% 확인": "Confirm 0% opening",
     "하락 구간 누적": "Accumulate the falling interval",
     "하락 3분 지속 판정": "Decide whether the fall held for 3 minutes",

@@ -32,7 +32,7 @@
     "직육면체 윤곽(윗면과 옆면 두 면)을 검출. 폭 0.5m로 추정되어 박스로 판단.": "Detected a cuboid outline (top and two sides). Width estimated at 0.5 m, judged a box.",
     "박스로 볼 직육면체 윤곽이 없다.": "There is no cuboid outline that reads as a box.",
     "탐지 준비": "Prepare detection",
-    "45° 회전 · 각도 표시": "Turn 45° · mark the angle",
+    "45° 회전, 각도 표시": "Turn 45° · mark the angle",
     "박스가 있는 위치 산출": "Locate the box",
     "data_stream 이 대상의 방위와 거리를 낸다": "data_stream reports the target’s bearing and distance",
     "경로가 data_stream 위치만으로 산출된다": "The path is computed from the data_stream position alone"
