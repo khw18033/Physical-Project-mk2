@@ -18,8 +18,10 @@ import { t } from '../../i18n/dict.ts';
 import { getLang, useLang } from '../../shared/language.ts';
 import { currentMission } from '../../data/scenario.ts';
 import {
-  SCAN_STOP_RANGE, canForceScanDistance, forceScanDistance, issueScanApproach, retryScanQuery, scanStopDistance, scanStopEdited, setScanStopDistance, useScanApproach, useScanStopVersion,
+  SCAN_STOP_RANGE, calibrateScanFromActual, canForceScanDistance, forceScanDistance, issueScanApproach, retryScanQuery, scanCalibEdited,
+  scanStopDistance, scanStopEdited, setScanDistanceCalib, setScanStopDistance, useScanApproach, useScanDistanceCalib, useScanStopVersion,
 } from '../../physical/scanApproachRun.ts';
+import { SCAN_CALIB_RANGE } from '../../physical/scanApproach.ts';
 import { scanClient } from './ScanClient.ts';
 import { recordFileUrl, scanImagePath } from '../../record/recordClient.ts';
 import { isReplayingRecord } from '../../record/replayMode.ts';
@@ -202,11 +204,66 @@ function StopDistanceField({ missionId, locked: lockedByRun }: { missionId: stri
   </div>;
 }
 
+/**
+ * **거리 보정식 칸** (261202). `실제 = a × 잰 거리 + b` 의 a · b 를 고치거나, 이 판의 실측 거리를 넣어 a 를 맞춘다.
+ * 바꾸면 이동 전 경로를 다시 세고, 다시 센 경로는 「이 경로로 이동」을 눌러야 나간다. 값은 새로고침해도 남는다.
+ */
+function DistanceCalibField({ locked: lockedByRun }: { locked: boolean }) {
+  useLang();
+  const calib = useScanDistanceCalib();
+  const approach = useScanApproach();
+  const replay = isReplayingRecord();
+  const locked = lockedByRun || replay;
+  const shown = replay && approach?.input.calib !== undefined ? approach.input.calib : calib;
+  const measured = approach?.input.best?.distance_m ?? null;
+  const [a, setA] = useState<string | null>(null);
+  const [b, setB] = useState<string | null>(null);
+  const [actual, setActual] = useState('');
+  const [bad, setBad] = useState<string | null>(null);
+  const num = (text: string) => Number(text.trim().replace(',', '.'));
+  const applyAB = () => {
+    if (a === null && b === null) return;
+    const ok = setScanDistanceCalib({ scale: a === null ? calib.scale : num(a), offsetM: b === null ? calib.offsetM : num(b) });
+    setBad(ok ? null : t('sd.calib.bad', {
+      amin: SCAN_CALIB_RANGE.scale.min, amax: SCAN_CALIB_RANGE.scale.max, bmin: SCAN_CALIB_RANGE.offsetM.min, bmax: SCAN_CALIB_RANGE.offsetM.max,
+    }));
+    if (ok) { setA(null); setB(null); }
+  };
+  const applyActual = () => {
+    const ok = actual.trim() !== '' && calibrateScanFromActual(num(actual) / 100);
+    setBad(ok ? null : t('sd.calib.badActual'));
+    if (ok) setActual('');
+  };
+  const field = (value: string | null, fallback: number, set: (v: string) => void, step: number) => <input
+    type="number" inputMode="decimal" step={step} disabled={locked} value={value ?? String(fallback)}
+    onChange={(event) => { set(event.target.value); setBad(null); }} onBlur={applyAB}
+    onKeyDown={(event) => { if (event.key === 'Enter') applyAB(); }}
+  />;
+  return <div className="scan-stop">
+    <label title={replay ? t('sd.calib.replay') : locked ? t('sd.stop.locked') : t('sd.calib.title')}>
+      <span>{t('sd.calib.label')}</span>
+      {t('sd.calib.formulaA')} {field(a, shown.scale, setA, 0.01)} {t('sd.calib.formulaB')} {field(b, shown.offsetM, setB, 0.05)} m
+      {!replay && scanCalibEdited() && <small>{t('sd.stop.edited')}</small>}
+    </label>
+    {!locked && measured !== null && <label title={t('sd.calib.actualTitle', { m: measured.toFixed(2) })}>
+      <span>{t('sd.calib.actualLabel')}</span>
+      <input type="number" inputMode="decimal" step={1} min={1} value={actual} placeholder="135"
+        onChange={(event) => { setActual(event.target.value); setBad(null); }}
+        onKeyDown={(event) => { if (event.key === 'Enter') applyActual(); }} /> cm
+      <button type="button" onClick={applyActual}>{t('sd.calib.actualApply', { m: measured.toFixed(2) })}</button>
+    </label>}
+    {bad !== null && <p className="scan-facts__bad">{bad}</p>}
+  </div>;
+}
+
 function Approach({ missionId }: { missionId: string }) {
   useLang();
   const approach = useScanApproach();
   const run = useScanRun();
-  const field = <StopDistanceField missionId={missionId} locked={approach?.issued === true} />;
+  const field = <>
+    <StopDistanceField missionId={missionId} locked={approach?.issued === true} />
+    <DistanceCalibField locked={approach?.issued === true} />
+  </>;
   if (approach === null) return <div>{field}<p className="scan-facts__wait">{t('sd.waitPlan')}</p></div>;
   const { plan } = approach;
   // 261202 — 거리를 못 믿어 섰으면 사람이 그 판정을 넘길 수 있다. 누르면 계획이 서고, 「이 경로로 이동」을 또 눌러야 나간다.

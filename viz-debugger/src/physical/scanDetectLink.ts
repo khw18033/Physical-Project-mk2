@@ -30,7 +30,7 @@ import { prepState, subscribePrep } from './prepStage.ts';
 import { issueStepsToEnd } from './robotCommands.ts';
 import {
   emitScanNode as emit, issueScanApproach, scanPlanPayload, scanStopDistance, scanStopEdited, setScanApproach as setApproach,
-  setScanQueryRetry,
+  scanDistanceCalib, setScanQueryRetry,
 } from './scanApproachRun.ts';
 import { clientForDevice, robotClient } from './robotClient.ts';
 import { pickMissionRobot, pinMissionRobot } from './missionRobot.ts';
@@ -97,7 +97,7 @@ function onResult(missionId: string, outcome: ScanRunOutcome & { ok: true }, sca
   const stopDistanceM = scanStopDistance(missionId, params.stop_distance_max_m);
   const input = {
     best: result.best, stopDistanceM,
-    headingStartDeg: outcome.headingStartDeg, headingEndDeg: outcome.headingEndDeg, testMode: detectState().testMode,
+    headingStartDeg: outcome.headingStartDeg, headingEndDeg: outcome.headingEndDeg, testMode: detectState().testMode, calib: scanDistanceCalib(),
   };
   const plan = planScanApproach(input);
   emit(missionId, 'T-B1', plan.ok ? 'done' : 'failed', scanPlanPayload(plan, stopDistanceM, scanStopEdited(missionId)));

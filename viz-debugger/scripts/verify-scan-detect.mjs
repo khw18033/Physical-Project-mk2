@@ -332,7 +332,7 @@ await withMock({ mode: 'ok' }, async (base, log) => {
   if (firePlan.ok) {
     const fwd = firePlan.steps.find((s) => s.action === 'move_forward')?.parameters.distance_m;
     check(Math.abs(fwd - Number((1.686 * 0.85 - 0.2).toFixed(3))) < 1e-9, `소화기 예시의 직진이 ${fwd} — 1.686 × 0.85 − 0.2 여야 한다`);
-    check(firePlan.notes.some((n) => n.key === 'sd.plan.trust'), '거리 믿음 비율 메모가 안 붙었다');
+    check(firePlan.notes.some((n) => n.key === 'sd.plan.calib'), '거리 믿음 비율 메모가 안 붙었다');
   }
   // 문 예시 → 전진하지 않는다. 사유에 distance_note 가 실린다.
   const doorPlan = at(door.best);
@@ -345,6 +345,26 @@ await withMock({ mode: 'ok' }, async (base, log) => {
     `거리 무시에 계획이 안 섰거나 메모 · 직진이 틀리다 (${JSON.stringify(forcedPlan)})`);
   const forcedValid = planScanApproach({ best: fire.best, stopDistanceM: 0.2, headingStartDeg: 0, headingEndDeg: 0, testMode: false, forceDistance: true });
   check(forcedValid.ok && !forcedValid.notes.some((n) => n.key === 'sd.plan.distanceForced'), '대조군: valid 거리에 거리 무시 메모가 붙었다');
+  // 261202 — 거리 보정식: 실제 = a × 잰 거리 + b. 없으면 0.85 × 잰 거리(위 소화기 판과 같다), 범위 밖이면 기본으로.
+  const calibPlan = (calib) => planScanApproach({ best: fire.best, stopDistanceM: 0.2, headingStartDeg: 0, headingEndDeg: 0, testMode: false, calib });
+  const c1 = calibPlan({ scale: 0.6, offsetM: 0.1 });
+  check(c1.ok && Math.abs(c1.plannedForwardM - (0.6 * 1.686 + 0.1 - 0.2)) < 1e-9 && c1.notes.some((n) => n.key === 'sd.plan.calib' && n.vars?.a === 0.6 && n.vars?.b === 0.1),
+    `보정식이 직진에 안 들어갔다 (${JSON.stringify(c1.ok ? [c1.plannedForwardM, c1.notes] : c1)})`);
+  const cBad = calibPlan({ scale: 0, offsetM: 0 });
+  check(cBad.ok && Math.abs(cBad.plannedForwardM - (1.686 * 0.85 - 0.2)) < 1e-9, '범위 밖 보정식(a 0)이 기본으로 안 돌아갔다');
+  // 실측으로 맞추기 — a = 실측 ÷ 잰 거리, b 0. 이동 전 계획은 그 자리에서 다시 세고 승인을 기다린다.
+  const runMod = await load('src', 'physical', 'scanApproachRun.ts');
+  const baseInput = { best: fire.best, stopDistanceM: 0.2, headingStartDeg: 0, headingEndDeg: 0, testMode: false };
+  runMod.setScanApproach({ scanId: 'C', missionId: 'MSN-261123-03', plan: planScanApproach(baseInput), input: baseInput, issued: false, waitingApproval: false });
+  check(runMod.calibrateScanFromActual(1.35), '실측으로 맞추기가 거절됐다');
+  const cal = runMod.scanDistanceCalib();
+  check(Math.abs(cal.scale - Number((1.35 / 1.686).toFixed(4))) < 1e-9 && cal.offsetM === 0, `실측으로 맞춘 a · b 가 틀리다 (${JSON.stringify(cal)})`);
+  const after = runMod.scanApproachState();
+  check(after?.plan.ok && Math.abs(after.plan.plannedForwardM - (cal.scale * 1.686 - 0.2)) < 1e-9 && after.waitingApproval === true,
+    `실측으로 맞춘 뒤 계획을 다시 세지 않았거나 승인을 안 기다린다 (${JSON.stringify(after?.plan.ok ? after.plan.plannedForwardM : after)})`);
+  check(!runMod.calibrateScanFromActual(0) && !runMod.setScanDistanceCalib({ scale: 5, offsetM: 0 }), '대조군: 0 cm · a 5 를 받았다');
+  runMod.setScanDistanceCalib({ scale: 0.85, offsetM: 0 });
+  runMod.setScanApproach(null);
   // distance_source 로 갈래를 나누지 않는다 — measured 라도 valid 면 가고, ground_line 이라도 valid 가 아니면 안 간다.
   check(at({ ...fire.best, distance_source: 'measured' }).ok, 'valid 인 measured 거리를 막았다 — distance_valid 만 봐야 한다');
   check(!at({ ...fire.best, distance_valid: false }).ok, 'valid 가 아닌 ground_line 거리로 계획이 섰다');

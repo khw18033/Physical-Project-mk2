@@ -13,7 +13,9 @@ import { issueStepsToEnd } from './robotCommands.ts';
 import { missionClient } from './robotClient.ts';
 import { elapsedSec, markApproachIssued, robotSession } from './robotSession.ts';
 import { t } from '../i18n/dict.ts';
-import { planScanApproach, type ScanApproachPlan, type ScanPlanInput } from './scanApproach.ts';
+import {
+  planScanApproach, SCAN_DISTANCE_CALIB_DEFAULT, validCalib, type ScanApproachPlan, type ScanDistanceCalib, type ScanPlanInput,
+} from './scanApproach.ts';
 
 let seq = 6_000_000;
 
@@ -118,6 +120,63 @@ export function setScanStopDistance(missionId: string, meters: number): boolean 
   setScanApproach({ ...current, plan, input, waitingApproval: plan.ok });
   emitScanNode(missionId, 'T-B1', plan.ok ? 'done' : 'failed', scanPlanPayload(plan, meters, true));
   return true;
+}
+
+// ── 거리 보정식 (261202 — 실물 Go1 거리 판정) ─────────────────────────────────
+//
+// `실제 거리 = a × 잰 거리 + b`. 「이동 경로 산출」(T-B1) 상세에서 a · b 를 고치거나, 그 판의 **실측 거리**를 넣어
+// a 를 맞춘다(b 는 0). 카메라 성질이라 편과 상관없이 하나이고 `localStorage` 에 남아 새로고침해도 이어진다.
+// 아직 이동이 안 나간 계획이 있으면 그 자리에서 다시 세고, 다시 센 경로는 「이 경로로 이동」을 눌러야 나간다.
+
+const CALIB_KEY = 'viz.scan.distanceCalib';
+const calibListeners = new Set<() => void>();
+let calib: ScanDistanceCalib = readCalib();
+
+function readCalib(): ScanDistanceCalib {
+  try {
+    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(CALIB_KEY);
+    const saved = raw === null ? null : JSON.parse(raw) as Partial<ScanDistanceCalib>;
+    const next = { scale: Number(saved?.scale), offsetM: Number(saved?.offsetM) };
+    return saved !== null && validCalib(next) ? next : SCAN_DISTANCE_CALIB_DEFAULT;
+  } catch {
+    return SCAN_DISTANCE_CALIB_DEFAULT;
+  }
+}
+
+export function scanDistanceCalib(): ScanDistanceCalib { return calib; }
+export function scanCalibEdited(): boolean {
+  return calib.scale !== SCAN_DISTANCE_CALIB_DEFAULT.scale || calib.offsetM !== SCAN_DISTANCE_CALIB_DEFAULT.offsetM;
+}
+export function useScanDistanceCalib(): ScanDistanceCalib {
+  return useSyncExternalStore((l) => { calibListeners.add(l); return () => { calibListeners.delete(l); }; }, () => calib, () => calib);
+}
+
+/** 보정식을 바꾼다. 범위 밖이면 false. 이동 전 계획이 있으면 다시 센다. */
+export function setScanDistanceCalib(next: ScanDistanceCalib): boolean {
+  if (!validCalib(next)) return false;
+  calib = { scale: next.scale, offsetM: next.offsetM };
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(CALIB_KEY, JSON.stringify(calib)); } catch { /* 저장 못 해도 이 화면에서는 쓴다 */ }
+  for (const listener of calibListeners) listener();
+  const current = approach;
+  if (current === null || current.issued) return true;
+  const input = { ...current.input, calib };
+  const plan = planScanApproach(input);
+  setScanApproach({ ...current, plan, input, waitingApproval: plan.ok });
+  emitScanNode(current.missionId, 'T-B1', plan.ok ? 'done' : 'failed', {
+    ...scanPlanPayload(plan, input.stopDistanceM, scanStopEdited(current.missionId)), calib,
+  });
+  return true;
+}
+
+/**
+ * **그 판의 실측 거리로 a 를 맞춘다** — a = 실측 ÷ 잰 거리, b = 0. 지금 판에 잰 거리가 없으면 false.
+ * 예: 잰 거리 2.10 m · 실측 1.35 m → a = 0.643.
+ */
+export function calibrateScanFromActual(actualM: number): boolean {
+  const measured = approach?.input.best?.distance_m;
+  if (typeof measured !== 'number' || !Number.isFinite(measured) || measured <= 0) return false;
+  if (!Number.isFinite(actualM) || actualM <= 0) return false;
+  return setScanDistanceCalib({ scale: Number((actualM / measured).toFixed(4)), offsetM: 0 });
 }
 
 /** 「거리 무시하고 진행」을 누를 수 있는가 — 거리를 못 믿어 선 계획이고, 값은 실려 있고, 아직 안 나갔고, 정지 전이다. */
