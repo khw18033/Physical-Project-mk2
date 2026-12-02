@@ -199,12 +199,17 @@ const legacyTitle = () => t('utter.legacyMove');
  */
 // 261124 — 예시에서 뺀 편(`hideExample`, 옛 @ 편)은 목록에만 안 보인다. 매칭에는 그대로 선다.
 // 261127 — 옛 탐지 방식(`detectSource: 'legacy'`, `:8000` 탐지기)의 편도 모두 뺀다. 편과 매칭은 그대로다.
+// 261202 — 옛 박스 편(MSN-261027-01)만 다시 보인다. 새 박스 편(MSN-261123-02)과 문장이 같아서, 예시를 눌러도 어느 편이
+// 맞춰질지는 연결 판 탐지 방식이 정한다. 그래서 옛 편 줄에는 「옛 탐지기 (:8000)」를 붙여 구별한다.
+const LEGACY_EXAMPLES: ReadonlySet<string> = new Set(['MSN-261027-01']);
 const DEMO_SENTENCES = SCRIPT_LIBRARY.filter(
-  (entry) => entry.script?.hideExample !== true && entry.script?.detectSource !== 'legacy',
+  (entry) => entry.script?.hideExample !== true
+    && (entry.script?.detectSource !== 'legacy' || LEGACY_EXAMPLES.has(entry.missionId)),
 ).map((entry) => ({
   missionId: entry.missionId,
   title: entry.script?.title ?? legacyTitle(),
   text: entry.script?.utterance.text ?? legacyScenario.utterance.text,
+  legacyDetect: entry.script?.detectSource === 'legacy',
 }));
 
 /**
@@ -986,7 +991,7 @@ export function UtterancePanel({ fallbackText }: { fallbackText: string }) {
                 onClick={() => { setManual(demo.text); setManualOpen(true); }}>
                 “{demo.text}”
               </button>
-              <small>{demo.missionId}, {demo.title}</small>
+              <small>{demo.missionId}, {demo.title}{demo.legacyDetect ? `, ${t('sd.source.legacy')}` : ''}</small>
             </li>
           ))}
         </ul>

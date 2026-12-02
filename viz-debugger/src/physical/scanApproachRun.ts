@@ -120,6 +120,29 @@ export function setScanStopDistance(missionId: string, meters: number): boolean 
   return true;
 }
 
+/** 「거리 무시하고 진행」을 누를 수 있는가 — 거리를 못 믿어 선 계획이고, 값은 실려 있고, 아직 안 나갔고, 정지 전이다. */
+export function canForceScanDistance(current: ScanApproachState = approach): boolean {
+  if (current === null || current.issued || current.plan.ok || current.plan.reason.key !== 'sd.plan.distanceInvalid') return false;
+  const meters = current.input.best?.distance_m;
+  return typeof meters === 'number' && Number.isFinite(meters) && robotSession().stopped === null;
+}
+
+/**
+ * **거리를 못 믿는다는 판정을 사람이 넘긴다** (261202). 실린 거리로 계획을 다시 세고, 세운 계획은 「이 경로로 이동」을 눌러야
+ * 나간다(승인 설정과 상관없이) — 부풀린 거리일 수 있으니 직진 거리를 보고 누르게. 정지 거리를 바꿔 다시 세도 이 선택은 남는다.
+ */
+export function forceScanDistance(): boolean {
+  const current = approach;
+  if (current === null || !canForceScanDistance(current)) return false;
+  const input = { ...current.input, forceDistance: true };
+  const plan = planScanApproach(input);
+  setScanApproach({ ...current, plan, input, waitingApproval: plan.ok });
+  emitScanNode(current.missionId, 'T-B1', plan.ok ? 'done' : 'failed', {
+    ...scanPlanPayload(plan, input.stopDistanceM, scanStopEdited(current.missionId)), distance_forced: true,
+  });
+  return plan.ok;
+}
+
 /** 임무 이력에 싣는 모양 (261124). */
 export function recordableScanApproach(): Omit<NonNullable<ScanApproachState>, 'waitingApproval'> | null {
   if (approach === null) return null;

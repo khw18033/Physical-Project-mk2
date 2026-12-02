@@ -12,14 +12,14 @@
  * 고를 수 있는 판(`--mode`, 검사 스크립트는 `scanMockHandler({ mode })`):
  *   ok               정상 — `--found-deg`(기본 90) 각도에서 찾는다
  *   no-stream        prepare 가 failed + no_stream
- *   no-vision        prepare 가 failed + no_vision
+ *   no-vision        prepare 가 failed + no_vision — `--no-vision-tries`(기본 끝없음)번까지만, 그 뒤엔 받는다
  *   reject           prepare 가 failed + 반영 거절(profile_rejected)
- *   prepare-timeout  ready 가 영영 안 온다(loading 에 머문다)
+ *   prepare-timeout  ready 가 안 온다(loading 에 머문다) — `--timeout-tries`(기본 끝없음)번째 준비까지만, 그 뒤엔 ready
  *   failed           finish 뒤 result 가 failed
  *   best-null        done + best null (찾지 못함)
  *   distance-invalid best 의 distance_valid false
  *   no-focal         best 에 bearing_note (초점 거리 모름 — 방위가 각도 정면, data_stream 회신 §4.2)
- *   frame-gaps       `--gap-degs`(기본 135,180) 각도의 mark 가 frame_captured false
+ *   frame-gaps       `--gap-degs`(기본 135,180) 각도의 mark 가 frame_captured false — `--gap-tries`(기본 끝없음)번까지만, 그 뒤엔 잡는다
  *   profile-changed  result 의 profile_version 이 prepare 때와 다르다
  *   result-timeout   finish 뒤 running 에 머문다
  *   extinguisher     261124 요청서 예시 — 13:35 소화기 판을 지금 규칙으로 다시 판정한 것(180° · 바닥선 1.686 m · valid ·
@@ -113,19 +113,20 @@ function frameSvg(scanId, deg, kind, found) {
  */
 export function scanMockHandler(options = {}) {
   const opt = {
-    mode: 'ok', foundDeg: 90, gapDegs: [135, 180], loadMs: 1500, markMs: 600, resultMs: 1500,
+    mode: 'ok', foundDeg: 90, gapDegs: [135, 180], gapTries: Infinity, noVisionTries: Infinity, timeoutTries: Infinity, loadMs: 1500, markMs: 600, resultMs: 1500,
     bearing: 96.4, distance: 2.35, stream: 'robot1', ...options,
   };
   const log = options.log ?? [];
   /** scan_id → 판 */
   const scans = new Map();
   let profileVersion = 11;
+  let prepareCount = 0;
 
   const busy = () => [...scans.values()].find((scan) => !TERMINAL.has(scan.state)) ?? null;
 
   function stateOf(scan) {
     const now = Date.now();
-    if (scan.state === 'loading' && opt.mode !== 'prepare-timeout' && now >= scan.readyAt) scan.state = 'ready';
+    if (scan.state === 'loading' && !scan.stuck && now >= scan.readyAt) scan.state = 'ready';
     if (scan.state === 'running' && opt.mode !== 'result-timeout' && now >= scan.doneAt) {
       scan.state = opt.mode === 'failed' ? 'failed' : 'done';
       if (scan.state === 'failed') scan.error = 'model_error';
@@ -236,13 +237,18 @@ export function scanMockHandler(options = {}) {
           return;
         }
       }
-      const failure = { 'no-stream': 'no_stream', 'no-vision': 'no_vision', reject: 'profile_rejected: out of GPU memory' }[opt.mode];
+      // 261202 — `noVisionTries` 번까지만 no_vision, 그 뒤 준비는 받는다(실물 targeted 가 5초 남짓에 한 장일 때 흉내).
+      prepareCount += 1;
+      const failure = opt.mode === 'no-vision' && prepareCount > opt.noVisionTries ? undefined
+        : { 'no-stream': 'no_stream', 'no-vision': 'no_vision', reject: 'profile_rejected: out of GPU memory' }[opt.mode];
       profileVersion += 1;
       const scan = {
         scan_id: id, device: body.device, target, query: target === 'object' ? body.query ?? null : null, query_ko: body.query_ko ?? null,
         query_used: queryUsed, query_source: querySource,
         targets: target === 'object' ? [queryUsed] : TARGETS[target],
         state: failure === undefined ? 'loading' : 'failed', error: failure ?? null,
+        // 261202 — prepare-timeout 은 `timeoutTries` 번째 준비까지만 loading 에 머문다(비전 첫 모델 적재 흉내).
+        stuck: opt.mode === 'prepare-timeout' && prepareCount <= opt.timeoutTries,
         readyAt: Date.now() + opt.loadMs, doneAt: Infinity, marks: new Map(), lastFrame: 18300,
         profile_version: profileVersion,
       };
@@ -268,7 +274,11 @@ export function scanMockHandler(options = {}) {
       scan.state = 'collecting';
       const deg = angleOf(body.rotation_deg);
       await wait(opt.markMs);
-      const gap = opt.mode === 'frame-gaps' && opt.gapDegs.map(angleOf).includes(deg);
+      // 261202 — 같은 각도에 다시 낸 mark 는 앞 표시를 덮는다. `gapTries` 번까지만 못 잡고 그 뒤엔 잡는다.
+      scan.markTries = scan.markTries ?? new Map();
+      const tries = (scan.markTries.get(deg) ?? 0) + 1;
+      scan.markTries.set(deg, tries);
+      const gap = opt.mode === 'frame-gaps' && opt.gapDegs.map(angleOf).includes(deg) && tries <= opt.gapTries;
       scan.lastFrame += 9;
       const mark = gap
         ? { frame_captured: false, frame_n: null, captured_at: null }
@@ -336,6 +346,9 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
     mode: arg('mode', 'ok'),
     foundDeg: Number(arg('found-deg', '90')),
     gapDegs: arg('gap-degs', '135,180').split(',').map(Number),
+    gapTries: Number(arg('gap-tries', 'Infinity')),
+    noVisionTries: Number(arg('no-vision-tries', 'Infinity')),
+    timeoutTries: Number(arg('timeout-tries', 'Infinity')),
     loadMs: Number(arg('load-ms', '1500')),
     markMs: Number(arg('mark-ms', '600')),
     resultMs: Number(arg('result-ms', '1500')),

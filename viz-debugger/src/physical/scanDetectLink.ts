@@ -198,7 +198,7 @@ async function launch(missionId: string, runKey: number, typedQuery: string | nu
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     now: () => Date.now(),
   });
-  if (outcome.ok) onResult(missionId, outcome, scanId);
+  if (outcome.ok) onResult(missionId, outcome, outcome.scanId);
 }
 
 function check(): void {

@@ -18,7 +18,7 @@ import { t } from '../../i18n/dict.ts';
 import { getLang, useLang } from '../../shared/language.ts';
 import { currentMission } from '../../data/scenario.ts';
 import {
-  SCAN_STOP_RANGE, issueScanApproach, retryScanQuery, scanStopDistance, scanStopEdited, setScanStopDistance, useScanApproach, useScanStopVersion,
+  SCAN_STOP_RANGE, canForceScanDistance, forceScanDistance, issueScanApproach, retryScanQuery, scanStopDistance, scanStopEdited, setScanStopDistance, useScanApproach, useScanStopVersion,
 } from '../../physical/scanApproachRun.ts';
 import { scanClient } from './ScanClient.ts';
 import { recordFileUrl, scanImagePath } from '../../record/recordClient.ts';
@@ -209,7 +209,11 @@ function Approach({ missionId }: { missionId: string }) {
   const field = <StopDistanceField missionId={missionId} locked={approach?.issued === true} />;
   if (approach === null) return <div>{field}<p className="scan-facts__wait">{t('sd.waitPlan')}</p></div>;
   const { plan } = approach;
-  if (!plan.ok) return <div>{field}<p className="scan-facts__bad">{t(plan.reason.key, plan.reason.vars)}</p></div>;
+  // 261202 — 거리를 못 믿어 섰으면 사람이 그 판정을 넘길 수 있다. 누르면 계획이 서고, 「이 경로로 이동」을 또 눌러야 나간다.
+  if (!plan.ok) return <div>{field}<p className="scan-facts__bad">{t(plan.reason.key, plan.reason.vars)}</p>
+    {canForceScanDistance(approach) && <button type="button" className="scan-approve" title={t('sd.forceDistance.title')}
+      onClick={() => { forceScanDistance(); }}>{t('sd.forceDistance')}</button>}
+  </div>;
   return <div>
     {field}
     <dl className="scan-facts">

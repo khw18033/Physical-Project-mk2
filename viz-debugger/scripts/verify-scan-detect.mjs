@@ -137,7 +137,7 @@ await withMock({ mode: 'ok' }, async (base, log) => {
 // ── 2. 실패 갈래: 어느 것도 이동 계획이 서면 안 된다 ──────────────────────
 const branches = [
   { name: 'no-stream', mock: { mode: 'no-stream' }, stage: 'prepare' },
-  { name: 'no-vision', mock: { mode: 'no-vision' }, stage: 'prepare' },
+  { name: 'no-vision', mock: { mode: 'no-vision' }, run: { limits: { noVisionRetryMs: 150, noVisionGapMs: 20 } }, stage: 'prepare' },
   { name: 'reject', mock: { mode: 'reject' }, stage: 'prepare' },
   { name: 'prepare-timeout', mock: { mode: 'prepare-timeout' }, run: { limits: { prepareLimitMs: 300 } }, stage: 'prepare', code: 'timeout' },
   { name: 'failed', mock: { mode: 'failed' }, stage: 'result' },
@@ -179,13 +179,39 @@ for (const mode of ['best-null', 'distance-invalid']) {
   });
 }
 
-// 프레임 없음 둘 — 그 각도만 비고 결과는 받는다.
-await withMock({ mode: 'frame-gaps', gapDegs: [135, 180] }, async (base) => {
-  const run = await runOnce(base);
-  check(run.outcome.ok, 'frame-gaps: 결과를 받아야 한다');
-  const failedAngles = run.emits.filter((e) => e.status === 'failed' && e.taskId.startsWith('T-A4-')).map((e) => e.taskId).sort();
-  check(failedAngles.join(',') === 'T-A4-3,T-A4-4', `frame-gaps: 빈 각도가 틀리다 (${failedAngles})`);
-  check(run.turns === 8, 'frame-gaps: 프레임 없음에 회전이 멈췄다');
+// 261202 — 준비가 no_vision 이면 새 판 번호로 다시 청하고, 받으면 그 번호로 끝까지 간다.
+await withMock({ mode: 'no-vision', noVisionTries: 2 }, async (base, log) => {
+  const run = await runOnce(base, { limits: { noVisionGapMs: 20 }, scanId: 'S' });
+  const prepares = log.filter((r) => r.path === '/scan/prepare').map((r) => r.body.scan_id);
+  check(prepares.join(',') === 'S,S-r2,S-r3', `no-vision(다시 청하기): 준비 번호가 틀리다 (${prepares})`);
+  check(run.outcome.ok && run.outcome.scanId === 'S-r3', `no-vision(다시 청하기): 결과를 못 받았거나 번호가 틀리다 (${JSON.stringify(run.outcome.ok ? run.outcome.scanId : run.outcome)})`);
+  check(log.filter((r) => r.path === '/scan/mark').every((r) => r.body.scan_id === 'S-r3'), 'no-vision(다시 청하기): mark 가 받은 판 번호로 안 나갔다');
+  const folded = run.events.reduce((state, event) => reduceScan(state, event), null);
+  check(folded?.scanId === 'S-r3' && folded.result?.state === 'done', 'no-vision(다시 청하기): 저장소가 마지막 판 번호를 안 따랐다');
+});
+
+// 261202 — 프레임 없음이면 그 각도에 서서 mark 를 다시 내고, 그림을 받은 뒤에만 다음 회전으로 간다.
+await withMock({ mode: 'frame-gaps', gapDegs: [135, 180], gapTries: 2 }, async (base, log) => {
+  const run = await runOnce(base, { limits: { markRetryMs: 20 } });
+  check(run.outcome.ok, 'frame-gaps(다시 내기): 결과를 받아야 한다');
+  check(run.turns === 8, `frame-gaps(다시 내기): 회전이 8번이 아니다 (${run.turns})`);
+  const marksAt = (deg) => log.filter((r) => r.path === '/scan/mark' && r.body.rotation_deg === deg).length;
+  check(marksAt(135) === 3 && marksAt(180) === 3 && marksAt(90) === 1, `frame-gaps(다시 내기): mark 횟수가 틀리다 (135° ${marksAt(135)}, 180° ${marksAt(180)}, 90° ${marksAt(90)})`);
+  // 135° 의 mark 셋이 모두 turn(3) 보다 먼저 — 그림을 받기 전에 돌지 않았다.
+  const turn3 = run.timeline.findIndex((e) => e.kind === 'turn-sent' && e.index === 3);
+  const lastMark3 = run.timeline.map((e, i) => (e.kind === 'mark' && e.index === 3 ? i : -1)).filter((i) => i >= 0).pop();
+  check(turn3 > lastMark3, 'frame-gaps(다시 내기): 그림을 받기 전에 다음 회전이 나갔다');
+  const folded = run.events.reduce((state, event) => reduceScan(state, event), null);
+  check(folded?.angles.every((a) => a.captured === true), 'frame-gaps(다시 내기): 다시 받은 각도가 저장소에 수집됨이 아니다');
+  check(!run.emits.some((e) => e.status === 'failed' && e.taskId.startsWith('T-A4-')), 'frame-gaps(다시 내기): 받은 각도가 실패로 칠해졌다');
+});
+// 한도 안에 끝내 못 받으면 판을 멈춘다 — 그 각도에서 더 돌지 않고 finish 도 없다.
+await withMock({ mode: 'frame-gaps', gapDegs: [135] }, async (base, log) => {
+  const run = await runOnce(base, { limits: { markLimitMs: 150, markRetryMs: 20 } });
+  check(!run.outcome.ok && run.outcome.stage === 'mark' && run.outcome.code === 'no_frame', `frame-gaps(한도): mark 단계 no_frame 으로 멈춰야 한다 (${JSON.stringify(run.outcome)})`);
+  check(run.turns === 3, `frame-gaps(한도): 그림 없는 각도에서 돌았다 (회전 ${run.turns})`);
+  check(!log.some((r) => r.path === '/scan/finish'), 'frame-gaps(한도): finish 가 나갔다');
+  check(log.filter((r) => r.path === '/scan/mark' && r.body.rotation_deg === 135).length >= 2, 'frame-gaps(한도): 다시 내지 않았다');
 });
 
 // 프로필 바뀜 — 결과의 번호가 ready 때와 다르면 움직이지 않는다.
@@ -198,6 +224,21 @@ await withMock({ mode: 'ok' }, async (base) => {
   const run = await runOnce(base);
   const folded = run.events.reduce((state, event) => reduceScan(state, event), null);
   check(run.outcome.ok && !profileChanged(folded.profileVersion, run.outcome.result), 'ok 판을 프로필 바뀜으로 읽었다 (대조군)');
+});
+
+// 261202 — 첫 준비가 시간 초과면 앞 판을 취소하고 새 번호로 한 번 더 청한다(비전 첫 모델 적재). 두 번째가 ready 면 끝까지 간다.
+await withMock({ mode: 'prepare-timeout', timeoutTries: 1 }, async (base, log) => {
+  const run = await runOnce(base, { limits: { prepareLimitMs: 300 }, scanId: 'T' });
+  const prepares = log.filter((r) => r.path === '/scan/prepare').map((r) => r.body.scan_id);
+  check(prepares.join(',') === 'T,T-r2', `준비 시간 초과(다시 청하기): 준비 번호가 틀리다 (${prepares})`);
+  check(log.some((r) => r.path === '/scan/cancel' && r.body.scan_id === 'T'), '준비 시간 초과(다시 청하기): 앞 판을 취소하지 않았다');
+  check(run.outcome.ok && run.outcome.scanId === 'T-r2', `준비 시간 초과(다시 청하기): 결과를 못 받았다 (${JSON.stringify(run.outcome.ok ? run.outcome.scanId : run.outcome)})`);
+});
+// 다시 청한 것도 시간 초과면 거기서 멈춘다 — 끝없이 청하지 않는다.
+await withMock({ mode: 'prepare-timeout' }, async (base, log) => {
+  const run = await runOnce(base, { limits: { prepareLimitMs: 200 } });
+  check(!run.outcome.ok && run.outcome.code === 'timeout', `준비 시간 초과(한도): timeout 으로 멈춰야 한다 (${JSON.stringify(run.outcome)})`);
+  check(log.filter((r) => r.path === '/scan/prepare').length === 2, `준비 시간 초과(한도): 준비를 두 번만 청해야 한다 (${log.filter((r) => r.path === '/scan/prepare').length})`);
 });
 
 // 409 — 다른 판이 도는 중이면 prepare 가 busy 로 끝난다.
@@ -297,6 +338,13 @@ await withMock({ mode: 'ok' }, async (base, log) => {
   const doorPlan = at(door.best);
   check(!doorPlan.ok && doorPlan.reason.key === 'sd.plan.distanceInvalid' && String(doorPlan.reason.vars?.note).includes('outside 50-300 cm'),
     `문 예시에 계획이 섰거나 distance_note 가 빠졌다 (${JSON.stringify(doorPlan)})`);
+  // 261202 — 사람이 「거리 무시하고 진행」을 누르면(forceDistance) 실린 거리로 계획이 서고 메모가 붙는다.
+  const forcedPlan = planScanApproach({ best: door.best, stopDistanceM: 0.2, headingStartDeg: 0, headingEndDeg: 0, testMode: false, forceDistance: true });
+  check(forcedPlan.ok && forcedPlan.notes.some((n) => n.key === 'sd.plan.distanceForced' && String(n.vars?.note).includes('outside 50-300 cm'))
+    && Math.abs(forcedPlan.plannedForwardM - (5.819 * 0.85 - 0.2)) < 1e-9 && forcedPlan.confirm === 'isolated',
+    `거리 무시에 계획이 안 섰거나 메모 · 직진이 틀리다 (${JSON.stringify(forcedPlan)})`);
+  const forcedValid = planScanApproach({ best: fire.best, stopDistanceM: 0.2, headingStartDeg: 0, headingEndDeg: 0, testMode: false, forceDistance: true });
+  check(forcedValid.ok && !forcedValid.notes.some((n) => n.key === 'sd.plan.distanceForced'), '대조군: valid 거리에 거리 무시 메모가 붙었다');
   // distance_source 로 갈래를 나누지 않는다 — measured 라도 valid 면 가고, ground_line 이라도 valid 가 아니면 안 간다.
   check(at({ ...fire.best, distance_source: 'measured' }).ok, 'valid 인 measured 거리를 막았다 — distance_valid 만 봐야 한다');
   check(!at({ ...fire.best, distance_valid: false }).ok, 'valid 가 아닌 ground_line 거리로 계획이 섰다');
@@ -367,4 +415,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`);
   process.exit(1);
 }
-console.log('✅ 통과 — 순서(turn 완료 → mark) · 실패 갈래 10 · 프레임 없음 · 프로필 바뀜 · 409 · @ 질의 · 지난 판 거르기 · 경로 계산 · 응답 모양');
+console.log('✅ 통과 — 순서(turn 완료 → mark) · 실패 갈래 10 · 프레임 없음(다시 내기 · 한도) · 프로필 바뀜 · 409 · @ 질의 · 지난 판 거르기 · 경로 계산 · 응답 모양');

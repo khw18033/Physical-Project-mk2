@@ -79,6 +79,11 @@ export type ScanPlanInput = {
   headingEndDeg: number | null;
   /** 「테스트」면 직진에 상한(`TEST_FORWARD_M`)을 건다 — 옛 계획과 같다. */
   testMode: boolean;
+  /**
+   * **사람이 「거리 무시하고 진행」을 눌렀다** (261202). `distance_valid` 가 거짓이어도 실린 `distance_m` 으로 계획을 세운다.
+   * 메모(`sd.plan.distanceForced`)가 붙고, 세운 계획은 사람이 「이 경로로 이동」을 눌러야 나간다(`forceScanDistance`).
+   */
+  forceDistance?: boolean;
 };
 
 /** 시작 · 끝 방위 → 회전 오차(오른쪽 +). 하나라도 없으면 null. */
@@ -91,11 +96,13 @@ export function scanDrift(headingStartDeg: number | null, headingEndDeg: number 
 export function planScanApproach(input: ScanPlanInput): ScanApproachPlan {
   const { best } = input;
   if (best === null) return { ok: false, reason: { key: 'sd.plan.notFound' } };
-  if (!best.distance_valid) return { ok: false, reason: { key: 'sd.plan.distanceInvalid', vars: { note: best.distance_note ?? '' } } };
+  const forced = !best.distance_valid && input.forceDistance === true;
+  if (!best.distance_valid && !forced) return { ok: false, reason: { key: 'sd.plan.distanceInvalid', vars: { note: best.distance_note ?? '' } } };
   if (best.distance_m === null || !Number.isFinite(best.distance_m)) return { ok: false, reason: { key: 'sd.plan.noDistance' } };
   if (!Number.isFinite(best.bearing_deg)) return { ok: false, reason: { key: 'sd.plan.noBearing' } };
 
   const notes: ScanPlanKey[] = [];
+  if (forced) notes.push({ key: 'sd.plan.distanceForced', vars: { note: best.distance_note ?? '' } });
   const driftDeg = scanDrift(input.headingStartDeg, input.headingEndDeg);
   if (driftDeg === null) notes.push({ key: 'sd.plan.noDrift' });
   const raw = best.bearing_deg - (driftDeg ?? 0);
