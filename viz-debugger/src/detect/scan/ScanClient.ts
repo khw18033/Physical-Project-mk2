@@ -34,8 +34,12 @@ export type ScanFailure = {
 };
 export type ScanCall<T> = { ok: true; value: T } | ScanFailure;
 
-/** 창구마다 기다리는 한도(ms). `mark` 는 data_stream 이 2초 안에 답하기로 했다 — 망 지연 몫을 얹는다(요청 문서 §6). */
-export const SCAN_CALL_MS = { prepare: 8000, status: 4000, mark: 3500, finish: 4000, result: 4000, cancel: 4000 } as const;
+/**
+ * 창구마다 기다리는 한도(ms). `mark` 는 처음에 data_stream 이 2초 안에 답하기로 했다(요청 문서 §6).
+ * 261202 — data_stream 이 `scan_desk.py` 의 `CAPTURE_S` 를 1.85초 → 7초로 늘렸다(실물 targeted 가 한 장에 1.5~2.5초).
+ * 웹은 그보다 넉넉히 10초를 기다린다 — 서버가 7초 끝에 잡아도 끊지 않게.
+ */
+export const SCAN_CALL_MS = { prepare: 8000, status: 4000, mark: 10_000, finish: 4000, result: 4000, cancel: 4000 } as const;
 
 const trim = (base: string) => base.trim().replace(/\/+$/, '');
 
