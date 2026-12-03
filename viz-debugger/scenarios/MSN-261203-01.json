@@ -1,0 +1,304 @@
+{
+  "missionId": "MSN-261203-01",
+  "title": "사각지대로 가서 확인",
+  "world": "registry",
+  "robotFlow": "blind-spot",
+  "utterance": {
+    "text": "사각지대로 가서 확인해줘",
+    "engine": "script",
+    "confidence": 1,
+    "audioRef": null
+  },
+  "match": {
+    "must": [
+      [
+        "사각지대",
+        "사각 지대"
+      ]
+    ],
+    "any": [
+      "가서",
+      "이동",
+      "가줘",
+      "가봐",
+      "확인하러",
+      "가자"
+    ],
+    "normalize": "공백 제거 · 소문자"
+  },
+  "cast": [
+    "robot-01"
+  ],
+  "durationSec": 180,
+  "params": {
+    "note": "사각지대 · 로봇 위치는 data_stream 디지털 트윈(twin_stream:twin)에서 받는다. 경로는 화면이 계산한다(src/blindspot/plan.ts)."
+  },
+  "milestones": [
+    {
+      "id": "MS-A",
+      "title": "준비",
+      "assignedTargets": [
+        "robot-01"
+      ]
+    },
+    {
+      "id": "MS-B",
+      "title": "사각지대 산출",
+      "assignedTargets": [
+        "robot-01"
+      ]
+    },
+    {
+      "id": "MS-C",
+      "title": "이동, 돌발 대응",
+      "assignedTargets": [
+        "robot-01"
+      ]
+    },
+    {
+      "id": "MS-D",
+      "title": "탐지, 확인",
+      "assignedTargets": [
+        "robot-01"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T-D0",
+      "title": "트윈 연결 확인",
+      "milestone": "MS-A",
+      "deps": [],
+      "target": "robot-01",
+      "nodeKind": "sense",
+      "actionItems": []
+    },
+    {
+      "id": "T-D1",
+      "title": "로봇 시작 위치",
+      "milestone": "MS-A",
+      "deps": [],
+      "target": "robot-01",
+      "nodeKind": "sense",
+      "actionItems": []
+    },
+    {
+      "id": "T-D2",
+      "title": "사각지대 지도",
+      "milestone": "MS-B",
+      "deps": [
+        "T-D0",
+        "T-D1"
+      ],
+      "target": "robot-01",
+      "nodeKind": "sense",
+      "actionItems": []
+    },
+    {
+      "id": "T-D3",
+      "title": "목표와 관측 지점",
+      "milestone": "MS-B",
+      "deps": [
+        "T-D2"
+      ],
+      "target": "robot-01",
+      "nodeKind": "decide",
+      "actionItems": []
+    },
+    {
+      "id": "T-D4",
+      "title": "경로 산출 (A*)",
+      "milestone": "MS-C",
+      "deps": [
+        "T-D3"
+      ],
+      "target": "robot-01",
+      "nodeKind": "decide",
+      "actionItems": []
+    },
+    {
+      "id": "T-D5",
+      "title": "이동",
+      "milestone": "MS-C",
+      "deps": [
+        "T-D4"
+      ],
+      "target": "robot-01",
+      "nodeKind": "act",
+      "actionItems": []
+    },
+    {
+      "id": "T-D6",
+      "title": "돌발 감지",
+      "milestone": "MS-C",
+      "deps": [
+        "T-D5"
+      ],
+      "target": "robot-01",
+      "nodeKind": "sense",
+      "actionItems": []
+    },
+    {
+      "id": "T-D7",
+      "title": "경로 재탐색",
+      "milestone": "MS-C",
+      "deps": [
+        "T-D6"
+      ],
+      "target": "robot-01",
+      "nodeKind": "decide",
+      "actionItems": []
+    },
+    {
+      "id": "T-D8",
+      "title": "우회 이동",
+      "milestone": "MS-C",
+      "deps": [
+        "T-D7"
+      ],
+      "target": "robot-01",
+      "nodeKind": "act",
+      "actionItems": []
+    },
+    {
+      "id": "T-D9",
+      "title": "사각지대 바라보기, 탐지",
+      "milestone": "MS-D",
+      "deps": [
+        "T-D5",
+        "T-D8"
+      ],
+      "target": "robot-01",
+      "nodeKind": "act",
+      "actionItems": []
+    },
+    {
+      "id": "T-D10",
+      "title": "채워짐 확인",
+      "milestone": "MS-D",
+      "deps": [
+        "T-D9"
+      ],
+      "target": "robot-01",
+      "nodeKind": "verify",
+      "actionItems": []
+    },
+    {
+      "id": "T-D11",
+      "title": "보고",
+      "milestone": "MS-D",
+      "deps": [
+        "T-D10"
+      ],
+      "target": "robot-01",
+      "nodeKind": "report",
+      "actionItems": []
+    }
+  ],
+  "refEdges": [
+    {
+      "from": "T-D8",
+      "to": "T-D6",
+      "label": "다시 막힘",
+      "note": "다시 막히면 돌발 감지부터 attempt 를 올려 다시 켜진다. deps 에 넣으면 순환이라 점선 참조 엣지로만 그린다"
+    }
+  ],
+  "events": [
+    {
+      "seq": 1,
+      "atSec": 0,
+      "nodeId": "T-D0",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    },
+    {
+      "seq": 2,
+      "atSec": 0,
+      "nodeId": "T-D1",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    },
+    {
+      "seq": 3,
+      "atSec": 0,
+      "nodeId": "T-D2",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    },
+    {
+      "seq": 4,
+      "atSec": 0,
+      "nodeId": "T-D3",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    },
+    {
+      "seq": 5,
+      "atSec": 0,
+      "nodeId": "T-D4",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    },
+    {
+      "seq": 6,
+      "atSec": 0,
+      "nodeId": "T-D5",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    },
+    {
+      "seq": 7,
+      "atSec": 0,
+      "nodeId": "T-D6",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    },
+    {
+      "seq": 8,
+      "atSec": 0,
+      "nodeId": "T-D7",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    },
+    {
+      "seq": 9,
+      "atSec": 0,
+      "nodeId": "T-D8",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    },
+    {
+      "seq": 10,
+      "atSec": 0,
+      "nodeId": "T-D9",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    },
+    {
+      "seq": 11,
+      "atSec": 0,
+      "nodeId": "T-D10",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    },
+    {
+      "seq": 12,
+      "atSec": 0,
+      "nodeId": "T-D11",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    }
+  ]
+}

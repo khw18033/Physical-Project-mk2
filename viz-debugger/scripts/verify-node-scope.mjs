@@ -167,6 +167,8 @@ const EXPECTED = {
   'MSN-261123-01': ['device-risk', 'metrics'],
   'MSN-261123-02': ['device-risk', 'metrics'],
   'MSN-261123-03': ['device-risk', 'metrics'],
+  // 14편(261203 사각지대 탐지) — 세계 채널을 안 몬다(worldTimeline 없음). 쓰는 노드(트윈 요약 맵)는 축 표 밖이다.
+  'MSN-261203-01': [],
 };
 function checkScripts(list) {
   const f = [];
@@ -204,6 +206,7 @@ const PANEL_EXPECTED = {
   'MSN-261123-01': ['risk', 'control', 'metrics-push', 'video'],
   'MSN-261123-02': ['risk', 'control', 'metrics-push', 'video'],
   'MSN-261123-03': ['risk', 'control', 'metrics-push', 'video'],
+  'MSN-261203-01': ['risk', 'zone-map', 'device-grid', 'control', 'metrics-query', 'metrics-push', 'video'],
 };
 for (const script of scripts) {
   const got = collapsedPanels(script).sort();

@@ -34,7 +34,8 @@ import {
   actionsOfTask, attachedToNode, neverAnswered, planAdjustments, stillWaiting,
   type ActionStatus, type FoldedAction,
 } from '../data/actionTrace.ts';
-import { localDriven, relayDriven, scanDetectFlow, scanFlow } from '../scenarios/library.ts';
+import { blindSpotFlow, localDriven, relayDriven, scanDetectFlow, scanFlow } from '../scenarios/library.ts';
+import { BlindSpotFacts } from '../blindspot/BlindSpotViews.tsx';
 import { ScanDetectFacts } from '../detect/scan/ScanDetectViews.tsx';
 import { ApproachApprovalToggle } from '../physical/ApproachApproval.tsx';
 import { isNavTask } from '../physical/navLink.ts';
@@ -301,6 +302,8 @@ export function ActionModal({ task, view, device, failure, rewind, second, onClo
       {task.id === 'T-B2' && scanFlow(view.missionId) && <ApproachApprovalToggle missionId={view.missionId} />}
       {/* 261123 — data_stream 스캔 흐름: 준비 · 각도 그림 · 위치 · 근거 · 경로 · 이동 승인. */}
       {scanDetectFlow(view.missionId) && <ScanDetectFacts taskId={task.id} />}
+      {/* 261203 — 사각지대 탐지: 사유 · 수치 · 요약 미니맵 · 막혔을 때 사람의 선택 · 시작 위치 찍기. */}
+      {blindSpotFlow(view.missionId) && <BlindSpotFacts taskId={task.id} />}
       {task.id === 'T-B2' && <ApproachFacts />}
       {/* **중계 편은 화면이 명령을 안 낸다** (260915) — 로봇은 유니티가 몬다. 대신 pi1 이 전해 준 것을 붙인다. */}
       {relay

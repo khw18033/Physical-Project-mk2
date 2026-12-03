@@ -1696,3 +1696,16 @@ button.flight-armed:not(:disabled){color:#fff!important;border-color:#8f1d22!imp
 .dms-card{min-width:0;overflow:hidden}
 .dms-card__oneline{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dms-card__head small{font-size:11.5px}
+/* 사각지대 탐지 (261203) — 디지털 트윈 요약 미니맵 · 노드 상세 */
+.twin-mini svg{display:block;max-width:100%;height:auto;border:1px solid #d9dee6;border-radius:6px}
+.twin-mini__legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:4px 0 0;font-size:11px;color:#3a4150}
+.twin-mini__legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:-6px}
+.twin-mini__legend i.twin-mini__line{height:3px;width:12px;border-radius:1px}
+.twin-mini__hint{margin:4px 0 0;font-size:12px;color:#17693b;font-weight:700}
+.twin-mini__ages{margin:2px 0 0;font-size:11px;color:#657286}
+.twin-mini__warn{margin:2px 0 0;font-size:12px;color:#9a5b00}
+.twin-map{display:grid;gap:4px}
+.twin-map__zone{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px}
+.twin-map__zone small{color:#657286}
+.blind-facts__ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.blind-facts__ask p{flex-basis:100%;margin:0}

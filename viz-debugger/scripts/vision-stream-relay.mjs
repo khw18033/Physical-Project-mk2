@@ -38,10 +38,16 @@
  *   GET /vision-stream/placement?redis=<redis://host:port>   → `{ plan, nodes }` 요약 JSON
  *
  * 키는 그 두 스트림으로 고정이라 쿼리로 받지 않는다.
+ *
+ * **261203 — 다섯째 경로 `twin`.** 사각지대 탐지 임무와 「트윈 요약 맵」 노드가 data_stream 디지털 트윈 러너의
+ * `twin_stream:<구역>` 에서 kind 마다 최신 한 건을 받는다(`twin-redis-latest.mjs`). 런처는 구역을 `twin` 으로 띄운다.
+ *
+ *   GET /vision-stream/twin?redis=<redis://host:port>&zone=<구역>   → `{ map, coverage, labels, hud, robots, … }` 요약 JSON
  */
 
 import { KEY_PART, readLatest } from './vision-redis-latest.mjs';
 import { readPlacement } from './vision-redis-placement.mjs';
+import { readTwin } from './twin-redis-latest.mjs';
 
 import { firstJpeg } from './autodrive-ai-relay.mjs';
 
@@ -60,9 +66,16 @@ export function visionRelayTarget(url) {
   const [path, query = ''] = String(url).split('?');
   if (!path.startsWith(`${VISION_RELAY_URL}/`)) return null;
   const kind = path.slice(VISION_RELAY_URL.length + 1);
-  if (kind !== 'health' && kind !== 'frame' && kind !== 'latest' && kind !== 'placement') return { error: '열린 경로는 health, frame, latest, placement 넷뿐입니다' };
+  if (kind !== 'health' && kind !== 'frame' && kind !== 'latest' && kind !== 'placement' && kind !== 'twin') return { error: '열린 경로는 health, frame, latest, placement, twin 다섯뿐입니다' };
   const params = new URLSearchParams(query);
   if (kind === 'latest') return redisTarget(params);
+  if (kind === 'twin') {
+    const got = redisAddress(params);
+    if ('error' in got) return got;
+    const zone = params.get('zone') ?? 'twin';
+    if (!KEY_PART.test(zone)) return { error: '구역 이름 형식이 아닙니다' };
+    return { kind, ...got, key: `twin_stream:${zone}` };
+  }
   if (kind === 'placement') {
     const got = redisAddress(params);
     return 'error' in got ? got : { kind, ...got };
@@ -186,14 +199,24 @@ async function relayPlacement(res, target, placementReader) {
   }
 }
 
-/** 미들웨어 본체. `fetcher` · `reader` · `placementReader` 는 검사가 갈아 끼운다. */
-export function handleVisionStream(req, res, next, fetcher = globalThis.fetch, reader = readLatest, placementReader = readPlacement) {
+async function relayTwin(res, target, twinReader) {
+  try {
+    const got = await twinReader({ host: target.host, port: target.port, key: target.key });
+    send(res, 200, JSON.stringify(got), 'application/json; charset=utf-8');
+  } catch (error) {
+    fail(res, 502, `Redis 를 못 읽었습니다: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/** 미들웨어 본체. `fetcher` · `reader` · `placementReader` · `twinReader` 는 검사가 갈아 끼운다. */
+export function handleVisionStream(req, res, next, fetcher = globalThis.fetch, reader = readLatest, placementReader = readPlacement, twinReader = readTwin) {
   const target = visionRelayTarget(req.url ?? '');
   if (target === null) return next();
   if ((req.method ?? 'GET') !== 'GET') { fail(res, 405, 'GET 만 받습니다'); return undefined; }
   if ('error' in target) { fail(res, 400, target.error); return undefined; }
   if (target.kind === 'latest') return relayLatest(res, target, reader);
   if (target.kind === 'placement') return relayPlacement(res, target, placementReader);
+  if (target.kind === 'twin') return relayTwin(res, target, twinReader);
   return target.kind === 'health'
     ? relayHealth(res, target.upstream, fetcher)
     : relayFrame(res, target.upstream, fetcher);

@@ -96,13 +96,15 @@ export type ViewNodeKindId =
   | 'virtual-map' | 'device-cam' | 'obstacle-log'
   | 'sar' | 'recon-3d' | 'virtual-3d'
   | 'vision-stream'
+  // 261203 — 디지털 트윈 요약 맵(사각지대 탐지). 서비스가 미는 값이라 축 표(`AXIS_NODES`)에 없다.
+  | 'twin-map'
   // 261002 — 드론 파트. 대본이 아니라 드론이 미는 값이라 축 표(`AXIS_NODES`)에 없다.
   | 'drone-rtk' | 'sar-pass' | 'drone-dash';
 
 /** 표에 등장하는 종류들. 등록된 렌더러와 어긋나면 `verify:node-scope` 가 잡는다. */
 export const SCENARIO_NODE_KINDS: readonly ViewNodeKindId[] =
   ['device-risk', 'control', 'metrics', 'video', 'robot', 'detect-cam', 'detect-reason', 'detect-map', 'autodrive-cam',
-    'virtual-map', 'device-cam', 'obstacle-log', 'sar', 'recon-3d', 'virtual-3d', 'vision-stream', 'drone-rtk', 'sar-pass', 'drone-dash'];
+    'virtual-map', 'device-cam', 'obstacle-log', 'sar', 'recon-3d', 'virtual-3d', 'vision-stream', 'twin-map', 'drone-rtk', 'sar-pass', 'drone-dash'];
 
 // `robot` 은 **축 표(`AXIS_NODES`)에 없다** — 일부러다 (260910).
 //

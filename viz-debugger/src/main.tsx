@@ -62,6 +62,7 @@ import { startObstacleWatch } from './autodrive/watch.ts';
 import { startTaskRunner } from './physical/taskRunner.ts';
 import { startApproachAuto } from './physical/approachAuto.ts';
 import { startScanDetectLink } from './physical/scanDetectLink.ts';
+import { startBlindLink } from './physical/blindLink.ts';
 import { pullDetectSource } from './detect/scan/detectSourceSync.ts';
 import { startManualDispatch } from './physical/manualDispatch.ts';
 import { ManualControlBadge } from './views/ManualControlBadge.tsx';
@@ -643,6 +644,8 @@ export function MissionDebugger({ navigation, planApproval }: { navigation?: Deb
    * 이동을 몬다. 탐지 방식 설정은 기동 때 게이트웨이에서 받아 온다 — 화면과 게이트웨이가 같은 편을 고르게.
    */
   useEffect(() => startScanDetectLink(), []);
+  // 사각지대 탐지 (261203) — 디지털 트윈 사각지대로 이동 · 막히면 정지 후 재탐색(`physical/blindLink.ts`).
+  useEffect(() => startBlindLink(), []);
   useEffect(() => { void pullDetectSource(); }, []);
   /**
    * **로봇 수동 제어의 키 처리기** (261005). 카드 창이 아니라 여기 건다 — 카드를 닫고 카메라 화면을 보면서도

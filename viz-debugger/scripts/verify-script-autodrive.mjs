@@ -163,7 +163,8 @@ for (const id of [...SCRIPT_IDS.filter((id) => id !== AUTO_ID && readScript(id).
   // 260928 — **선언 없는 편은 관문을 안 연다.** 전에는 반대였고, 그래서 체계 전체가 문 찾기 편에 귀속돼 있었다.
   // 관문을 여는 것은 `robotFlow: 'door-scan'` 을 선언한 편(지금은 시연 편 하나)뿐이다.
   // 261123 — data_stream 스캔 흐름(`scan-detect`)도 로봇 관문을 연다(`scanFlow()`).
-  const wants = readScript(id)?.robotFlow === 'door-scan' || readScript(id)?.robotFlow === 'scan-detect';
+  // 261203 — 사각지대 탐지 흐름(`blind-spot`)도 연다 — 화면이 Go1 에 turn · move_forward 를 낸다(`physical/blindLink.ts`).
+  const wants = readScript(id)?.robotFlow === 'door-scan' || readScript(id)?.robotFlow === 'scan-detect' || readScript(id)?.robotFlow === 'blind-spot';
   if (opensRobotGate(id) !== wants) failures.push(`opensRobotGate() 가 ${id} 에서 ${opensRobotGate(id)} — 문 찾기 흐름을 선언한 편만 연다`);
 }
 

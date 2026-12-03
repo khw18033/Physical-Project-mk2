@@ -239,7 +239,7 @@ export type ScriptScenario = {
    * 없는 편이 전부 그 흐름을 탔고, 그래서 다른 임무의 「임무 시작」에도 실물 로봇이 문 찾기 스캔을 돌 수 있었다.
    * 가르는 자리는 `library.ts` 의 `doorScanFlow()` 하나다.
    */
-  robotFlow?: 'door-scan' | 'scan-detect';
+  robotFlow?: 'door-scan' | 'scan-detect' | 'blind-spot';
   /**
    * **data_stream 스캔 흐름이 무엇을 찾는가** (261123 — `robotFlow: 'scan-detect'` 일 때만). data_stream 창구에 보내는
    * `target` 이다 — `door` 는 `demo_door`, `box` 는 `demo_box`, `object` 는 발화의 `@` 를 영어로 옮긴 이름으로 찾는다.

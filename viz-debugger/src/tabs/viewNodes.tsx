@@ -84,6 +84,7 @@ import { DroneDashCard, DroneDashZoom } from '../dronedash/DroneDash.tsx';
 import { Virtual3D } from '../virtualmap/Virtual3D.tsx';
 import { CuedVideo } from '../imagery/CuedVideo.tsx';
 import { AiCuedCam } from '../autodrive/views/AutodriveViews.tsx';
+import { TwinMapNode } from '../blindspot/BlindSpotViews.tsx';
 
 /** 화면이 쓰는 로봇 id. 하드웨어 id 로 바꾸는 것은 경계 안쪽(`hardwareTarget`) 일이다. */
 const ROBOT_ENTITY = 'robot-01';
@@ -477,6 +478,16 @@ export const VIEW_NODE_RENDERERS: readonly ViewNodeEntry[] = [
     // **재생 머리를 넘긴다** (260914) — 도면은 T-A1 이 끝난 뒤에 뜨고, 되감으면 그 시각을 따른다.
     summary: (scope) => <NodeGate card kind="detect-map"><DetectMap headSec={scope.headSec} /></NodeGate>,
     zoom: (scope) => <NodeGate kind="detect-map"><DetectMap zoom headSec={scope.headSec} /></NodeGate>,
+  },
+  {
+    // 디지털 트윈 요약 맵 (261203 — 사각지대 탐지 · 계획서 §6-1). data_stream 트윈 러너가 Redis 에 미는 값을 그린다 —
+    // 대본이 아니라 서비스 값이라 축 표에 없다. 원점(360) · 카메라 · 로봇 · 사각지대(목적지) · 경로를 한 장으로.
+    kind: 'twin-map',
+    shape: 'media',
+    labelKey: 'viewnode.twinMap',
+    hintKey: 'viewnode.twinMap.hint',
+    summary: () => <NodeGate card kind="twin-map"><TwinMapNode /></NodeGate>,
+    zoom: () => <NodeGate kind="twin-map"><TwinMapNode zoom /></NodeGate>,
   },
   {
     kind: 'robot',

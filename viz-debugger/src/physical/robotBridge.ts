@@ -23,7 +23,8 @@ import { robotClients } from './robotClient.ts';
 import { isScanHold, isScanRelease, uplinkWords, viewpointIndexOf, type UplinkMessage } from './uplink.ts';
 import { isReplayingRecord } from '../record/replayMode.ts';
 import { offerScanFrame } from './scanGate.ts';
-import { localDriven } from '../scenarios/library.ts';
+import { blindSpotFlow, localDriven } from '../scenarios/library.ts';
+import { wasBlindHalted } from '../blindspot/blindStore.ts';
 
 /**
  * uplink 하나를 화면 상태로. 되돌려주는 것은 뷰포인트 열에 넣은 프레임 수다.
@@ -182,7 +183,8 @@ export function receiveUplink(
    * `taskRunner.ts` 가 한 번 칠한다. 시각 축도 다르다 — 여기 `atSec` 은 승인 뒤 초이고 그 편의 머리는 판의 시각이다.
    * 응답 줄(`noteCommandLog` · `recordAnswered`)은 위에서 이미 적었고, 아래 실패 알림도 그대로 올린다.
    */
-  const paintsNodes = !localDriven(missionId);
+  // 사각지대 탐지 편(261203)도 같다 — 이동 하나가 0.5 m 걸음 여럿이고, 노드는 실행기(`blindRun.ts`)가 칠한다.
+  const paintsNodes = !localDriven(missionId) && !blindSpotFlow(missionId);
   if (paintsNodes && appended > 0) advanceRobotHead(missionId, atSec);
 
   // **태스크 노드도 로봇이 민다** (260910 지적). 대본 타이머가 멈춰 있으므로 노드 상태가
@@ -200,6 +202,8 @@ export function receiveUplink(
    */
   for (const effect of effects) {
     if (effect.kind !== 'task-failed') continue;
+    // 사각지대 탐지 실행기가 막힘으로 일부러 멈춘 걸음 — 고장이 아니다(노드 T-D6 이 사유를 든다).
+    if (wasBlindHalted(effect.commandId)) continue;
     const action = robotSession().commands[effect.commandId]?.action ?? null;
     const who = effect.taskId === NO_NODE ? (action ?? t('rb.unnamed')) : `${effect.taskId}${action === null ? '' : `, ${action}`}`;
     const why = [effect.code, effect.message].filter((v) => v !== null && v !== '').join(' ');
