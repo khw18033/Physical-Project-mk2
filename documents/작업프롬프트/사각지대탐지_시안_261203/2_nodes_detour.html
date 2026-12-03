@@ -1,23 +1,23 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>사각지대 탐지 — 노드 배치 (detour)</title><link rel="stylesheet" href="base.css"><script src="minimap.js"></script></head>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>사각지대 탐지: 노드 배치 (detour)</title><link rel="stylesheet" href="base.css"><script src="minimap.js"></script></head>
 <body>
 <div class="panel">
-  <h2>사각지대 탐지 임무 · 노드 배치 — 돌발 — 사람이 경로를 막아 우회</h2>
-  <p class="sub">시안 (2026-12-03) · 태스크 그래프(실행 노드) + 팔레트 뷰 노드 「트윈 요약 맵」(twin-map). 값은 예시다.</p>
+  <h2>사각지대 탐지 임무 노드 배치: 돌발, 사람이 경로를 막아 우회</h2>
+  <p class="sub">시안 (2026-12-03). 태스크 그래프(실행 노드) + 팔레트 뷰 노드 「트윈 요약 맵」(twin-map). 값은 예시다.</p>
   <div id="g"></div>
-  <p class="note">T-D5 는 「중단」(노랑 점선), 우회 갈래에 주황 불이 들어온다. 원래 T-D5 → T-D9 선은 흐려진다. 다시 막히면 T-D6~T-D8 이 「다시 실행 · attempt 2」 로 켜진다(아래 ↺ 점선).</p>
+  <p class="note">T-D5 는 「중단」(노랑 점선), 우회 갈래에 주황 불이 들어온다. 원래 T-D5 → T-D9 선은 흐려진다. 다시 막히면 T-D6~T-D8 이 「다시 실행 (attempt 2)」 로 켜진다(아래 ↺ 점선).</p>
 </div>
 <div class="row" style="margin-top:16px">
   <div class="panel viewnode">
-    <div class="vhead"><h3>트윈 요약 맵</h3><span class="kind">뷰 노드 · twin-map</span></div>
+    <div class="vhead"><h3>트윈 요약 맵</h3><span class="kind">뷰 노드 (twin-map)</span></div>
     <div id="m"></div>
   </div>
   <div class="panel" style="flex:1">
     <h3>읽는 법</h3>
-    <p class="note"><span class="tag">MS-A</span>트윈 연결 · 로봇 시작 위치를 twin_stream(<b>robot_pose</b>)에서 받는다.<br>
-    <span class="tag">MS-B</span><b>coverage</b> 칸에서 사각지대를 묶고 목적지 · 관측 지점을 고른다.<br>
-    <span class="tag">MS-C</span>A* 경로를 0.5 m 걸음으로 간다. 걸음마다 막힘(앞 카메라 · 트윈 사람 위치)을 본다. 막히면 정지 → 3 s 대기 → 재탐색 → 우회.<br>
+    <p class="note"><span class="tag">MS-A</span>트윈 연결과 로봇 시작 위치를 twin_stream(<b>robot_pose</b>)에서 받는다.<br>
+    <span class="tag">MS-B</span><b>coverage</b> 칸에서 사각지대를 묶고 목적지와 관측 지점을 고른다.<br>
+    <span class="tag">MS-C</span>A* 경로를 0.5 m 걸음으로 간다. 걸음마다 막힘(앞 카메라, 트윈 사람 위치)을 본다. 막히면 정지 → 3 s 대기 → 재탐색 → 우회.<br>
     <span class="tag">MS-D</span>사각지대를 바라보고, 다음 coverage 에서 칸이 채워졌는지 확인한 뒤 보고한다.</p>
-    <p class="note">오른쪽 아래 「트윈 요약 맵」은 임무 내내 떠 있는 뷰 노드다. 같은 그림이 T-D2 · T-D3 · T-D4 · T-D7 노드 상세에도 들어간다.</p>
+    <p class="note">오른쪽 아래 「트윈 요약 맵」은 임무 내내 떠 있는 뷰 노드다. 같은 그림이 T-D2, T-D3, T-D4, T-D7 노드 상세에도 들어간다.</p>
   </div>
 </div>
 <script>drawGraph(document.getElementById('g'), 'detour'); drawMiniMap(document.getElementById('m'), { mode: 'detour', w: 366, h: 420 });</script>

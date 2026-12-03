@@ -21,7 +21,7 @@ const BLIND = [                                  // 사각지대 묶음
   { id: 'B', x: [5.25, 6.5], y: [-3.0, -2.25] },
 ];
 const CAMS = [
-  { name: '360 (원점)', x: 0, y: 0, pano: true },
+  { name: '360', x: 0, y: 0, pano: true },
   { name: 'realsense', x: 6.2, y: 2.7, yaw: -135, fov: 87, range: 3.2 },
 ];
 const START = [0.8, -1.5];
@@ -107,7 +107,7 @@ function drawMiniMap(host, { mode = 'normal', w = 380, h = 420, legend = true, a
       const [fx, fy] = P(b.x[1] + 0.05, b.y[0] + 0.2);
       svg.appendChild(el('line', { x1: fx, y1: fy, x2: fx, y2: fy - 22, stroke: C.target, 'stroke-width': 2 }));
       svg.appendChild(el('path', { d: `M${fx},${fy - 22} l14,5 l-14,5 z`, fill: C.target }));
-      svg.appendChild(el('text', { x: fx - 4, y: fy - 26, 'text-anchor': 'end', 'font-size': small ? 10.5 : 12, 'font-weight': 700, fill: C.target }, `목적지 · 사각지대 ${b.id}`));
+      svg.appendChild(el('text', { x: fx - 4, y: fy - 26, 'text-anchor': 'end', 'font-size': small ? 10.5 : 12, 'font-weight': 700, fill: C.target }, `목적지: 사각지대 ${b.id}`));
     } else if (!small) {
       svg.appendChild(el('text', { x: tx, y: ty - 6, 'text-anchor': 'middle', 'font-size': 10.5, fill: C.blind }, `사각지대 ${b.id}`));
     }
@@ -132,7 +132,7 @@ function drawMiniMap(host, { mode = 'normal', w = 380, h = 420, legend = true, a
     svg.appendChild(line([...PATH2.slice(0, at.i), at.p], { stroke: C.detour, 'stroke-width': 3, 'stroke-opacity': 0.35 }));
     svg.appendChild(line([at.p, ...PATH2.slice(at.i)], { stroke: C.detour, 'stroke-width': 3.2 }));
     const [sx2, sy2] = P(STOP[0], STOP[1]);
-    svg.appendChild(el('text', { x: sx2 + 8, y: sy2 + 16, 'font-size': small ? 10 : 11, fill: '#9a3412', 'font-weight': 700 }, '■ 정지 · 재탐색'));
+    svg.appendChild(el('text', { x: sx2 + 8, y: sy2 + 16, 'font-size': small ? 10 : 11, fill: '#9a3412', 'font-weight': 700 }, '■ 정지 후 재탐색'));
     svg.appendChild(el('circle', { cx: qx, cy: qy, r: 6, fill: C.person }));
     svg.appendChild(el('text', { x: qx - 10, y: qy - 8, 'text-anchor': 'end', 'font-size': small ? 10.5 : 11.5, fill: C.person, 'font-weight': 700 }, '사람'));
     if (!small) svg.appendChild(el('text', { x: P(3.4, -1.75)[0], y: P(3.4, -1.75)[1], 'font-size': 11, fill: C.detour, 'font-weight': 700 }, '우회 경로'));
@@ -153,7 +153,7 @@ function drawMiniMap(host, { mode = 'normal', w = 380, h = 420, legend = true, a
       svg.appendChild(el('line', { x1: px - 9, y1: py, x2: px - 30, y2: py, stroke: C.cam, 'stroke-width': 1.4, 'marker-end': `url(#ar${uid})` }));
       svg.appendChild(el('text', { x: px + 2, y: py - 33, 'font-size': 9.5, fill: C.cam }, 'x 앞'));
       svg.appendChild(el('text', { x: px - 34, y: py - 5, 'font-size': 9.5, fill: C.cam, 'text-anchor': 'end' }, 'y'));
-      svg.appendChild(el('text', { x: px + 12, y: py + 14, 'font-size': small ? 10.5 : 11.5, 'font-weight': 700, fill: C.cam }, '원점 · 360'));
+      svg.appendChild(el('text', { x: px + 12, y: py + 14, 'font-size': small ? 10.5 : 11.5, 'font-weight': 700, fill: C.cam }, '원점 (360)'));
     } else {
       svg.appendChild(tri(P, c.x, c.y, c.yaw, 9, C.cam));
       const [tx, ty] = P(c.x, c.y);
@@ -176,14 +176,14 @@ function drawMiniMap(host, { mode = 'normal', w = 380, h = 420, legend = true, a
   }
   // 나이
   if (ages) {
-    const txt = mode === 'normal' ? '사각지대 6 s 전 · 로봇 1 s 전 (매칭) · 카메라 2 s 전' : '사각지대 4 s 전 · 로봇 1 s 전 (주행 기록) · 사람 2 s 전';
+    const txt = mode === 'normal' ? '사각지대 6초 전, 로봇 1초 전 (매칭), 카메라 2초 전' : '사각지대 4초 전, 로봇 1초 전 (주행 기록), 사람 2초 전';
     svg.appendChild(el('text', { x: pad, y: 19, 'font-size': 11, fill: '#657286' }, txt));
   }
   // 범례
   if (legend) {
     const items = [
       ['cam', '카메라'], ['robot', '로봇'], ['occ', '장애물'], ['blind', '사각지대'], ['target', '목적지'],
-      ['path', '경로'], ...(mode === 'detour' ? [['old', '버린 경로'], ['detour', '우회'], ['person', '사람 · 막힘']] : []),
+      ['path', '경로'], ...(mode === 'detour' ? [['old', '버린 경로'], ['detour', '우회'], ['person', '사람, 막힘']] : []),
     ];
     let lx2 = pad, ly2 = h - (small ? 26 : 30);
     for (const [k, label] of items) {
@@ -235,17 +235,17 @@ function drawGraph(host, mode) {
   const col = i => X0 + i * GX;
   const yTop = 92, yMain = 140, yLow = 300;
   const N = {
-    'T-D0': [col(0), 70, '트윈 연결 확인', 'done', 'twin_stream:zoneA\nmap_id zoneA-1a2b'],
-    'T-D1': [col(0), 200, '시작 위치', 'done', 'go1-001 (0.8, −1.5) 30°\n위치 근거: 매칭'],
-    'T-D2': [col(1), yMain, '사각지대 지도', 'done', '묶음 2개 · 3.2 m²\n요약 맵 ▸'],
-    'T-D3': [col(2), yMain, '목표 · 관측 지점', 'done', '사각지대 A 2.3 m²\n관측 (4.9, 0.4)'],
-    'T-D4': [col(3), yMain, '경로 산출 (A*)', 'done', '4.6 m · 걸음 12'],
+    'T-D0': [col(0), 70, '트윈 연결 확인', 'done', 'twin_stream:twin\nmap_id twin-1a2b'],
+    'T-D1': [col(0), 200, '시작 위치', 'done', 'go1-001 (0.8, -1.5) 30°\n위치 근거: 매칭'],
+    'T-D2': [col(1), yMain, '사각지대 지도', 'done', '묶음 2개, 3.2 m²\n요약 맵 ▸'],
+    'T-D3': [col(2), yMain, '목표와 관측 지점', 'done', '사각지대 A 2.3 m²\n관측 (4.9, 0.4)'],
+    'T-D4': [col(3), yMain, '경로 산출 (A*)', 'done', '4.6 m, 걸음 12'],
     'T-D5': [col(4), yMain, '이동', mode === 'normal' ? 'running' : 'skipped', mode === 'normal' ? '1.2 / 4.6 m' : '막힘으로 중단\n1.6 / 4.6 m'],
     'T-D6': [col(5), yLow, '돌발 감지', mode === 'normal' ? 'not_executed' : 'failed', mode === 'normal' ? '돌발 없음' : '사람 0.85 m 앞\n근거: 앞 카메라'],
     'T-D7': [col(6), yLow, '경로 재탐색', mode === 'normal' ? 'not_executed' : 'done', mode === 'normal' ? '' : '3 s 기다려도 막힘\n우회 4.1 m (원래 3.0 m)'],
     'T-D8': [col(7), yLow, '우회 이동', mode === 'normal' ? 'not_executed' : 'running', mode === 'normal' ? '' : '1.3 / 4.1 m'],
-    'T-D9': [col(8), yMain, '사각지대 바라보기 · 탐지', 'pending', ''],
-    'T-D10': [col(9), yMain, '채워짐 확인', 'pending', 'coverage 칸 70 % ↑'],
+    'T-D9': [col(8), yMain, '사각지대 바라보기, 탐지', 'pending', ''],
+    'T-D10': [col(9), yMain, '채워짐 확인', 'pending', 'coverage 칸 70% 이상'],
     'T-D11': [col(10), yMain, '보고', 'pending', ''],
   };
   const totalW = col(10) + W + X0, totalH = 480;
@@ -258,7 +258,7 @@ function drawGraph(host, mode) {
   }
   svg.appendChild(defs);
   // 이정표 띠
-  const MS = [['MS-A 준비', 0, 0], ['MS-B 사각지대 산출', 1, 2], ['MS-C 이동 · 돌발 대응', 3, 7], ['MS-D 탐지 · 확인', 8, 10]];
+  const MS = [['MS-A 준비', 0, 0], ['MS-B 사각지대 산출', 1, 2], ['MS-C 이동, 돌발 대응', 3, 7], ['MS-D 탐지, 확인', 8, 10]];
   MS.forEach(([t, a, b], k) => {
     const x = col(a) - 10, wd = col(b) + W + 10 - x;
     svg.appendChild(el('rect', { x, y: 12, width: wd, height: totalH - 24, rx: 10, fill: k % 2 ? '#f6f8fb' : '#fbfcfd', stroke: '#e3e7ed' }));
