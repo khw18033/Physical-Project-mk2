@@ -77,8 +77,10 @@ function planOf(id) {
     if ((position.get(dep) ?? -1) > (position.get(task.id) ?? -1)) failures.push(`01 순서가 의존성을 어긴다: ${dep} 가 ${task.id} 뒤에 온다`);
   }
 
-  const two = planOf('MSN-260831-02');
-  if (!two.runnable || two.fills.length !== 2) failures.push(`02 는 실행 가능 · 채울 값 2칸이어야 한다 (runnable=${two.runnable}, fills=${two.fills.length})`);
+  const two = planOf('MSN-261203-01');
+  // 261203: 정답셋 2편을 사각지대 탐지 새 편으로 바꿨다 — act 셋(이동 · 우회 이동 · 바라보기)에 turn 셋 + move_forward 둘.
+  // 각도 · 거리는 실행이 경로에서 정하는 값이라 생성 시점에 비어 있다(채울 값 5칸).
+  if (!two.runnable || two.fills.length !== 5) failures.push(`02 는 실행 가능 · 채울 값 5칸이어야 한다 (runnable=${two.runnable}, fills=${two.fills.length})`);
 
   const three = planOf('MSN-260831-03');
   if (three.runnable) failures.push('03 (수문) 이 실행 가능으로 나왔다 — 수문은 2단계다');

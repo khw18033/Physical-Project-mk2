@@ -2,12 +2,12 @@
   "missionId": "MSN-261203-01",
   "note": "본문은 원본(MSN-*.json)이 든다. 여기는 **화면에 뜨는 문구의 영어**와 영어 조회 규칙뿐이다.",
   "phrases": {
-    "사각지대로 가서 확인": "Go and check the blind spot",
-    "사각지대로 가서 확인해줘": "Go and check the blind spot",
-    "준비": "Prepare",
-    "사각지대 산출": "Find the blind spots",
+    "고정 카메라 사각지대 탐지": "Fixed camera blind spot detection",
+    "고정 카메라의 사각지대를 탐지해줘": "Detect the blind spots of the fixed cameras",
+    "준비, 사각지대 산출": "Prepare, find the blind spots",
     "이동, 돌발 대응": "Move, handle incidents",
     "탐지, 확인": "Detect, confirm",
+    "10분 지난 사각지대 재탐색": "Re-check blind spots after 10 minutes",
     "트윈 연결 확인": "Check the twin connection",
     "로봇 시작 위치": "Robot start position",
     "사각지대 지도": "Blind spot map",
@@ -20,7 +20,10 @@
     "사각지대 바라보기, 탐지": "Face the blind spot, detect",
     "채워짐 확인": "Confirm it is covered",
     "보고": "Report",
-    "다시 막힘": "Blocked again"
+    "탐지 시각 감시": "Watch the last detection times",
+    "재탐색 판정": "Decide to re-check",
+    "다시 막힘": "Blocked again",
+    "재탐색": "Re-check"
   },
   "match_en": {
     "must": [
@@ -30,11 +33,15 @@
       ]
     ],
     "any": [
+      "detect",
+      "camera",
+      "fixed",
       "go",
       "move",
       "check",
       "visit",
-      "drive"
+      "drive",
+      "patrol"
     ]
   }
 }

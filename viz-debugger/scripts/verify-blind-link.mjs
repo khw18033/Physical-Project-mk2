@@ -10,6 +10,8 @@
 //  4. 길이 없을 때 사람에게 묻지 않고 혼자 계속 돈다 · 「임무 중단」을 골랐는데 간다.
 //  5. 정지 뒤에 명령이 더 나간다 · 트윈이 없는데 움직인다.
 //  6. 직진 한 걸음이 0.5 m 를 넘는다(걸음 사이에 막힘을 못 본다).
+//  7. 순찰(261203 · 끝없는 임무): 한 곳을 보고 끝나 버린다 · 방금 본 곳으로 바로 다시 간다 · 처음 보는 곳이나
+//     기준 시간이 지난 곳이 생겼는데 다시 안 돈다 · 「순찰 끝내기」를 눌렀는데 계속 돈다.
 // 대조군 포함.
 
 import { join } from 'node:path';
@@ -30,6 +32,8 @@ const check = (ok, message) => { if (!ok) failures.push(message); };
 const LIMITS = {
   ...BLIND_LIMITS, connectWaitMs: 300, poseWaitMs: 300, poseFreshMs: 60_000, quietMaxMs: 60_000, waitClearMs: 120,
   noRouteWaitMs: 300, noRouteRetryMs: 80, coverageWaitMs: 3000, pollMs: 8, poseSettleMs: 60, maxReplans: 5,
+  // 순찰은 끝이 없다 — 판 하나를 보는 검사는 한 바퀴에서 끊는다(⑩ ⑪ 이 순찰을 본다).
+  maxCycles: 1, watchPollMs: 20,
 };
 const inside = (p, r) => p.x >= r.x[0] && p.x < r.x[1] && p.y >= r.y[0] && p.y < r.y[1];
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -105,7 +109,7 @@ async function runCase(opts = {}) {
     now: () => Date.now(),
     manualStart: () => opts.manual ?? null,
     takeChoice: () => {
-      if (opts.choice && state.phase === 'ask') { const c = opts.choice; state.askSeen = view().ask; opts.choice = null; return c; }
+      if (opts.choice && state.phase === (opts.choicePhase ?? 'ask')) { const c = opts.choice; state.askSeen = view().ask; opts.choice = null; return c; }
       return null;
     },
     update: (patch) => { state.updates.push(patch); if (patch.phase) state.phase = patch.phase; },
@@ -128,7 +132,9 @@ async function runCase(opts = {}) {
   if (process.env.BLIND_DEBUG) console.log(opts.name, JSON.stringify(outcome), state.emits.map((e) => `${e.taskId}:${e.status}${e.attempt > 1 ? '#' + e.attempt : ''}`).join(' '));
   const statusOf = (id) => state.emits.filter((e) => e.taskId === id).map((e) => e.status);
   const last = (id) => state.emits.filter((e) => e.taskId === id).at(-1) ?? null;
-  return { outcome, state, statusOf, last, view: view(), scene };
+  // 감시(T-D12)로 가면 목표 · 관측 지점을 비운다 — 마지막으로 세운 것을 돌려준다.
+  const planned = state.updates.filter((u) => u.view).at(-1)?.view ?? null;
+  return { outcome, state, statusOf, last, view: { ...view(), view: planned }, scene };
 }
 
 const firstPlan = planRoute(sceneCoverage(mockScene()), mockScene().start);
@@ -249,6 +255,32 @@ const midFirst = (() => {
   check(outcome.ok && last('T-D11')?.payload.result === 'bs.report.noBlind' && state.moves.length === 0, `사각지대가 없는데 ${JSON.stringify(last('T-D11'))} 움직임 ${state.moves.length}`);
 }
 
+// ── 10. 순찰 — 다음 사각지대 · 기준 시간 지난 곳 다시 ─────────────────────
+{
+  const { outcome, state, statusOf } = await runCase({ name: '순찰', limits: { maxCycles: 3, rescanMs: 400 } });
+  check(outcome.ok && outcome.cycles === 3 && outcome.ended === 'limit', `세 바퀴를 안 돌았다: ${JSON.stringify(outcome)}`);
+  const targets = state.emits.filter((e) => e.taskId === 'T-D3' && e.status === 'done').map((e) => e.payload.blind);
+  check(targets.length === 3, `바퀴마다 목표를 하나씩 안 골랐다: ${targets.join(',')}`);
+  check(targets[0] !== targets[1], `방금 본 곳(${targets[0]})으로 바로 다시 갔다: ${targets.join(',')}`);
+  check(targets[2] === targets[0], `기준 시간이 지난 첫 곳을 다시 안 봤다: ${targets.join(',')}`);
+  const whys = state.emits.filter((e) => e.taskId === 'T-D13' && e.payload.result === 'bs.d13.rescan').map((e) => e.payload.why);
+  check(whys[0] === 'bs.d13.new' && whys[1] === 'bs.d13.stale', `재탐색 까닭이 「처음 보는 곳 → 시간 지남」이 아니다: ${whys.join(',')}`);
+  const d0 = state.emits.filter((e) => e.taskId === 'T-D0' && e.status === 'rerunning').map((e) => e.attempt);
+  check(d0.join(',') === '2,3', `T-D0 이 바퀴마다 attempt 를 올려 다시 켜지지 않았다: ${d0.join(',')}`);
+  check(statusOf('T-D12').includes('rerunning'), `T-D12(감시)가 다시 켜지지 않았다: ${statusOf('T-D12')}`);
+  check(statusOf('T-D6').every((st) => st === 'not_executed'), `돌발이 없는 순찰에서 우회 갈래가 켜졌다: ${statusOf('T-D6')}`);
+  controls.push(`순찰: 목표 ${targets.join(' → ')}, 까닭 ${whys.map((w) => w.replace('bs.d13.', '')).join(' → ')}`);
+}
+
+// ── 11. 순찰 끝내기 — 감시 중에 사람이 끝낸다 ──────────────────────────────
+{
+  const { outcome, state, last } = await runCase({ name: '순찰 끝내기', choice: 'finish', choicePhase: 'watch', limits: { maxCycles: Number.POSITIVE_INFINITY, rescanMs: 60_000 } });
+  check(outcome.ok && outcome.ended === 'finish' && outcome.cycles === 1 && state.emits.filter((e) => e.taskId === 'T-D0').every((e) => e.attempt === 1), `감시 중 끝내기를 눌렀는데 ${JSON.stringify(outcome)}`);
+  check(last('T-D13')?.payload.result === 'bs.d13.finished', `끝낸 판의 T-D13 이 ${JSON.stringify(last('T-D13'))}`);
+  const endAt = state.updates.findIndex((u) => u.phase === 'done');
+  check(endAt >= 0 && !state.updates.slice(endAt + 1).some((u) => u.phase !== undefined), '끝낸 뒤에도 단계가 바뀌었다');
+}
+
 // 돌연변이 확인 (261203): 사람 판정(isPerson)을 끄면 ② 가 「사람에게 0.02 m 까지 다가갔다」로, 걷는 중 halt 를 빼면 ④ 가 실패한다.
 controls.push('사람 판 최소 거리는 ② 가 잰다 (0.55 m 넘어야 통과)');
 
@@ -259,4 +291,4 @@ if (real.length > 0) {
   for (const f of real) console.error(`  - ${f}`);
   process.exit(1);
 }
-console.log('✅ verify:blind-link — 평소 · 사람 막힘 우회 · 잠깐 막힘 재개 · 앞 카메라 멈춤 · 길 없음 묻기 · 정지 · 트윈 없음 · 수동 시작 · 사각지대 없음');
+console.log('✅ verify:blind-link — 평소 · 사람 막힘 우회 · 잠깐 막힘 재개 · 앞 카메라 멈춤 · 길 없음 묻기 · 정지 · 트윈 없음 · 수동 시작 · 사각지대 없음 · 순찰 · 순찰 끝내기');

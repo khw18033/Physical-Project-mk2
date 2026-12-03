@@ -51,7 +51,7 @@ const scenarioDir = join(vizRoot, 'scenarios');
 const outDir = join(repoRoot, 'gen-lab', 'goldset');
 
 /** 뽑는 편. 순서는 보고서 표의 순서다. */
-const MISSIONS = ['MSN-260831-01', 'MSN-260831-02', 'MSN-260831-03'];
+const MISSIONS = ['MSN-260831-01', 'MSN-261203-01', 'MSN-260831-03'];
 
 /** 손으로 적은 액션 아이템 정답 (머리말). 동작 이름의 어휘는 장비 추출기가 낸 표다. */
 const handActions = JSON.parse(readFileSync(join(outDir, 'action-items.json'), 'utf8'));
@@ -137,7 +137,8 @@ const readMatch = (id, raw) => {
  *
  * `to` 는 엣지에서 그대로 나온다(엣지가 가리키는 태스크의 마일스톤). `when` 은 대본의
  * 참조 엣지에 없다. **`fail` 로 채운다** — 되돌아감은 판정이 어긋났을 때 일어나기 때문이고,
- * 2편이 그 예다(`T-27b` 의 기준이 「경과 ≤ 600초」이고 **초과**가 재탐색 조건이다).
+ * 2편이 그 예다(`T-27b` 의 기준이 「경과 ≤ 600초」이고 **초과**가 재탐색 조건이다). 261203 에 2편을 사각지대 탐지
+ * 새 편(MSN-261203-01)으로 바꿨고, 그 편의 `T-D13 → T-D0`(10분 넘으면 재탐색)도 같은 관례다.
  *
  * **이것은 추론이다.** 지금 되돌아감이 있는 편이 하나뿐이라 관례가 곧 그 한 편이고,
  * 편이 늘면 그때 다시 봐야 한다. 관례가 틀린 편이 생기면 이 함수가 아니라 대본이
@@ -150,6 +151,9 @@ function repeatOfMilestone(raw, tasks) {
     const from = milestoneOf.get(edge.from);
     const to = milestoneOf.get(edge.to);
     if (from === undefined || to === undefined) continue; // 태스크를 못 찾으면 지어내지 않는다
+    // 한 마일스톤 안에서 되돌아가는 엣지(MSN-261203-01 의 「다시 막힘」 T-D8 → T-D6)는 마일스톤 단위 되풀이가 아니다.
+    // 올리면 자기 자신으로 가는 repeat_of 가 생기고, 규칙이 그것을 끝 노드 → 첫 노드로 펴서 대본에 없는 엣지를 만든다.
+    if (from === to) continue;
     out.set(from, { to, when: 'fail' });
   }
   return out;

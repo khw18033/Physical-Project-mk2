@@ -29,7 +29,6 @@
 import { getLang, type Lang } from '../shared/language.ts';
 import en260826 from '../../scenarios/MSN-260826-01.en.json' with { type: 'json' };
 import en260831a from '../../scenarios/MSN-260831-01.en.json' with { type: 'json' };
-import en260831b from '../../scenarios/MSN-260831-02.en.json' with { type: 'json' };
 import en260831c from '../../scenarios/MSN-260831-03.en.json' with { type: 'json' };
 import en260909 from '../../scenarios/MSN-260909-01.en.json' with { type: 'json' };
 import en260915 from '../../scenarios/MSN-260915-01.en.json' with { type: 'json' };
@@ -49,7 +48,7 @@ type Sidecar = {
   match_en?: ScriptMatch;
 };
 
-const SIDECARS = [en260826, en260831a, en260831b, en260831c, en260909, en260915, en260927, en260929, en260929b, en261027, en261123a, en261123b, en261123c, en261203] as unknown as Sidecar[];
+const SIDECARS = [en260826, en260831a, en260831c, en260909, en260915, en260927, en260929, en260929b, en261027, en261123a, en261123b, en261123c, en261203] as unknown as Sidecar[];
 
 const BY_ID = new Map<string, Sidecar>(SIDECARS.map((s) => [s.missionId, s]));
 

@@ -15,7 +15,7 @@
 //     노드 분화 이전 편과 기존 예시가 통째로 무효가 된다.
 //
 // 대조군 포함 — 규칙을 무력화한 사본이 반드시 실패로 잡히는지까지 본다.
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeScratch } from './lib/scratch.mjs';
@@ -41,34 +41,32 @@ const gold = readdirSync(goldDir)
  */
 const BASELINE = {
   'MSN-260831-01': { tasks: 17, restored: 17 },
-  'MSN-260831-02': { tasks: 18, restored: 13 },
   'MSN-260831-03': { tasks: 16, restored: 16 },
+  // 261203: 옛 2편(MSN-260831-02 · 13/18)을 지우고 사각지대 탐지 새 편으로 바꿨다. 처음 잰 값이다.
+  'MSN-261203-01': { tasks: 14, restored: 9 },
 };
 
 /**
- * 복원하지 못한 자리와 **왜 못하는지.**
+ * 복원하지 못한 자리와 **왜 못하는지.** 다섯 다 새 2편(MSN-261203-01 · 261203 에 옛 2편을 대신)이고 뿌리는 셋이다.
  *
- * 다섯 다 대본 2편(재탐색 루프)이고 뿌리는 둘이다.
- *
- *  ① `sense` 를 매달지 않는 규칙의 대가 (T-23c · T-25c, 그리고 그 여파인 T-24a · T-26a)
- *     — 2편 MS-C 의 「칸 스캔」(sense)은 앞의 「대상 칸으로 이동」(act) 결과를 보는 것이라
- *       매달려야 하는데, 1편 MS-D 의 「위치 발행」(sense)은 앞의 「복도 경로 추종」(act)과
- *       **병렬**이어야 한다. 둘은 (종류·대상·순서)가 완전히 같다 — robot-01 의 act 뒤에
- *       오는 robot-01 의 sense. 구조만 보고는 가를 수 없다.
- *     — `sense` 도 직전에 매달게 해 보면 2편은 17/18 로 올라가지만 **1편의 합류가 사라지고**
- *       (17/17 → 14/17) 네 편 전체에서 합류가 0이 된다. 지시서가 예로 든 바로 그 합류이고,
- *       「병렬은 제약이 없어서 남는 것」이라는 규칙의 요지가 함께 무너진다. 그래서 안 바꿨다.
- *  ② 마일스톤을 멀리 건너뛰는 참조 (T-27a)
- *     — 2편 MS-F 의 「칸별 마지막 탐지 시각 감시」가 MS-B 의 「맵 칸 표시 발행」(T-22c)에
- *       매달린다. 직전 블록이 아니라 다섯 블록 앞이다. 「감시는 표시가 생긴 뒤부터」라는
- *       **의미**에서 나온 엣지라 구조 규칙으로는 낼 수 없다.
+ *  ① 마일스톤을 합쳐 한 블록 안에 뿌리가 둘이다 (T-D2, 그 여파로 T-D4 · T-D6)
+ *     — 「준비, 사각지대 산출」(MS-A)은 사용자가 「준비」와 「사각지대 산출」을 합친 것이다(261203). 트윈 연결(T-D0)과
+ *       시작 위치(T-D1)가 둘 다 sense 이고 사각지대 지도(T-D2)도 sense 라 규칙은 셋을 병렬로 둔다. 정답은 T-D2 가 앞의 둘을
+ *       기다린다 — sense 끼리의 순서는 의미(「지도를 보려면 먼저 붙어야 한다」)라 구조로는 못 낸다.
+ *     — 그 여파로 MS-A 의 끝 노드가 T-D0 · T-D1 · T-D3 셋이 되고, 다음 블록의 첫 노드(T-D4)와 돌발 감지(T-D6, sense 라 블록
+ *       첫 노드에 매달림)가 셋 다에 매달린다.
+ *  ② 우회 갈래는 직렬이 아니다 (T-D8)
+ *     — 우회 이동(T-D8)은 재탐색(T-D7)만 기다린다. 규칙은 블록 안 act 를 앞 act(T-D5)에도 매단다. 「막히면 이 갈래로」는
+ *       배타 분기인데 마일스톤 주석은 마일스톤 단위라 한 블록 안의 갈래를 못 적는다.
+ *  ③ 갈래 뒤 합류 (T-D9)
+ *     — 탐지(T-D9)는 이동(T-D5) 또는 우회 이동(T-D8) 뒤다. 규칙은 블록의 끝 노드 하나(T-D8)에만 매단다.
  */
 const KNOWN_GAPS = [
-  { mission: 'MSN-260831-02', task: 'T-23c', rule: ['T-22c'], gold: ['T-23b'], why: '① sense 는 매달지 않는다 — 1편 MS-D 의 병렬과 구조가 같아 가를 수 없다' },
-  { mission: 'MSN-260831-02', task: 'T-24a', rule: ['T-23b', 'T-23c'], gold: ['T-23c'], why: '① 의 여파 — T-23c 가 블록 안에서 떠 있어 끝 노드가 둘이 됐다' },
-  { mission: 'MSN-260831-02', task: 'T-25c', rule: ['T-24b'], gold: ['T-25b'], why: '① 과 같다' },
-  { mission: 'MSN-260831-02', task: 'T-26a', rule: ['T-25b', 'T-25c'], gold: ['T-25c'], why: '① 의 여파 — 위와 같다' },
-  { mission: 'MSN-260831-02', task: 'T-27a', rule: ['T-26b'], gold: ['T-22c'], why: '② 다섯 블록을 건너뛰는 의미 엣지 — 구조 규칙으로는 낼 수 없다' },
+  { mission: 'MSN-261203-01', task: 'T-D2', rule: [], gold: ['T-D0', 'T-D1'], why: '① 합친 마일스톤 안의 sense 셋 — 순서가 의미라 구조로 못 낸다' },
+  { mission: 'MSN-261203-01', task: 'T-D4', rule: ['T-D0', 'T-D1', 'T-D3'], gold: ['T-D3'], why: '① 의 여파 — MS-A 끝 노드가 셋이 됐다' },
+  { mission: 'MSN-261203-01', task: 'T-D6', rule: ['T-D0', 'T-D1', 'T-D3'], gold: ['T-D5'], why: '① 의 여파 + sense 는 블록 첫 노드처럼 앞 블록에 매달린다' },
+  { mission: 'MSN-261203-01', task: 'T-D8', rule: ['T-D5', 'T-D7'], gold: ['T-D7'], why: '② 한 블록 안의 우회 갈래 — 마일스톤 주석으로 못 적는다' },
+  { mission: 'MSN-261203-01', task: 'T-D9', rule: ['T-D8'], gold: ['T-D5', 'T-D8'], why: '③ 갈래 뒤 합류 — 규칙은 블록 끝 노드 하나에만 매단다' },
 ];
 
 const nodesOf = (mission) => mission.tasks.map((task) => ({
@@ -217,9 +215,9 @@ const unlabeled = gold.filter((mission) => !mission.shape.labeled).map((mission)
 // 이 주석이 정답셋으로 옮겨 갈지는 **생성이 실제로 그것을 만들기 시작하는 3단계**에서
 // 정한다 (`extract-goldset.mjs` 가 지금은 일부러 안 뽑는다).
 const PLAN_ANNOTATIONS = {
-  // 대본 2편의 재탐색 — MS-F 의 판정이 fail 이면 MS-C 로 되돌아간다.
-  // (판정은 T-27b 이고 기준이 「경과 ≤ 600초」라 초과가 곧 fail 이다.)
-  'MSN-260831-02': [{ id: 'MS-F', repeatOf: { to: 'MS-C', when: 'fail' } }],
+  // 새 2편(261203)의 재탐색 — MS-D 의 판정이 fail 이면 MS-A 로 되돌아간다.
+  // (판정은 T-D13 이고 기준이 「경과 ≤ 600초」라 초과가 곧 fail 이다. 옛 2편 MS-F → MS-C 를 옮긴 것.)
+  'MSN-261203-01': [{ id: 'MS-D', repeatOf: { to: 'MS-A', when: 'fail' } }],
 };
 
 {
@@ -242,7 +240,9 @@ const PLAN_ANNOTATIONS = {
     // 되돌아가는 것은 **`deps` 에 없어야 한다** — layout 의 depths() 가 무한 재귀한다.
     if (hasCycle(result.deps)) failures.push(`${mission.mission_id}: 주석을 넘겼더니 deps 에 순환이 생겼다 — refEdges 와 deps 를 섞었다`);
     const script = JSON.parse(readFileSync(join(vizRoot, 'scenarios', `${mission.mission_id}.json`), 'utf8'));
-    const want = (script.refEdges ?? []).map((edge) => `${edge.from}→${edge.to}`).sort();
+    // 한 마일스톤 안에서 되돌아가는 엣지(새 2편 「다시 막힘」 T-D8 → T-D6)는 마일스톤 주석이 낼 몫이 아니다(extract-goldset 과 같은 규칙).
+    const msOf = new Map(script.tasks.map((task) => [task.id, task.milestone]));
+    const want = (script.refEdges ?? []).filter((edge) => msOf.get(edge.from) !== msOf.get(edge.to)).map((edge) => `${edge.from}→${edge.to}`).sort();
     const got = (result.refEdges ?? []).map((edge) => `${edge.from}→${edge.to}`).sort();
     if (JSON.stringify(got) !== JSON.stringify(want)) {
       failures.push(
@@ -321,7 +321,7 @@ const PLAN_ANNOTATIONS = {
       { id: 'MS-B', branch: { from: 'MS-A', when: 'pass' } },
       { id: 'MS-C', branch: { from: 'MS-A', when: 'fail' } },
     ];
-    const two = gold.find((mission) => mission.mission_id === 'MSN-260831-02');
+    const two = gold.find((mission) => mission.mission_id === 'MSN-261203-01');
     const mutants = [
       {
         name: '갈래를 직렬로 되돌린 사본',
@@ -334,7 +334,7 @@ const PLAN_ANNOTATIONS = {
         name: '되돌아감을 안 내는 사본',
         from: '    refEdges.push({',
         to: '    if (0 as number) refEdges.push({',
-        broken: (module) => module.solveDeps(nodesOf(two), PLAN_ANNOTATIONS['MSN-260831-02']).refEdges.length === 0,
+        broken: (module) => module.solveDeps(nodesOf(two), PLAN_ANNOTATIONS['MSN-261203-01']).refEdges.length === 0,
       },
     ];
     for (const [index, mutant] of mutants.entries()) {
@@ -418,9 +418,11 @@ if (unlabeled.length > 0) {
 // 만들기 시작하는 3단계**에서 정한다. 여기서는 원본을 본다.
 {
   const scriptDir = join(vizRoot, 'scenarios');
-  const scripts = readdirSync(scriptDir)
-    .filter((name) => /^MSN-260831-\d+\.json$/.test(name))
-    .map((name) => JSON.parse(readFileSync(join(scriptDir, name), 'utf8')));
+  // 정답셋 편의 대본(261203 에 옛 2편 MSN-260831-02 을 새 편 MSN-261203-01 로 바꿨다).
+  const scripts = gold
+    .map((mission) => join(scriptDir, `${mission.mission_id}.json`))
+    .filter((path) => existsSync(path))
+    .map((path) => JSON.parse(readFileSync(path, 'utf8')));
   const withLoops = scripts.filter((mission) => (mission.refEdges ?? []).length > 0);
   if (withLoops.length === 0) {
     failures.push('되돌아가는 엣지를 가진 대본이 하나도 없다 — 표현 적합성을 확인할 원본이 사라졌다');
@@ -432,6 +434,11 @@ if (unlabeled.length > 0) {
       const toMilestone = mission.tasks.find((task) => task.id === edge.to)?.milestone;
       if (fromMilestone === undefined || toMilestone === undefined) {
         failures.push(`${mission.missionId}: refEdge ${edge.from}→${edge.to} 의 태스크가 어느 마일스톤 것인지 모른다`);
+        continue;
+      }
+      // 한 마일스톤 안의 되돌아감(「다시 막힘」)은 마일스톤 단위 표현의 몫이 아니다 — 대본의 그림용 엣지로 남는다.
+      if (fromMilestone === toMilestone) {
+        console.log(`   ${mission.missionId} 마일스톤 안 되돌아감 ${edge.from}→${edge.to} (${fromMilestone}) — 마일스톤 단위로 안 올린다`);
         continue;
       }
       // 마일스톤 단위로 적은 것을 태스크로 펴는 규칙: **끝 노드 → 첫 노드.**

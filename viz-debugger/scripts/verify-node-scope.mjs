@@ -147,7 +147,6 @@ if (!shellSource.includes('nowPlaying(')) failures.push('셸이 「지금」 안
 // ── ⑤ 세 편의 「쓰는 노드」 — 지시서 표를 못으로 박는다 ───────────────────────
 const EXPECTED = {
   'MSN-260831-01': ['device-risk', 'metrics', 'video'],
-  'MSN-260831-02': ['device-risk', 'metrics', 'video'],
   'MSN-260831-03': ['device-risk', 'control', 'metrics'],
   // 5편(260909 시연) — 자리와 속도만 몬다. 액추에이터 명령이 없고(로봇은 ACTION_CATALOG 밖)
   // 영상 축도 없다 — 근거 이미지는 아직 없어서 자리만 비워 두었다(지시서 §5).
@@ -194,7 +193,6 @@ function collapsedPanels(script) {
 }
 const PANEL_EXPECTED = {
   'MSN-260831-01': ['risk', 'control', 'metrics-push'],
-  'MSN-260831-02': ['risk', 'control', 'metrics-push'],
   'MSN-260831-03': ['risk', 'zone-map', 'metrics-push', 'video'],
   'MSN-260909-01': ['risk', 'control', 'metrics-push', 'video'],
   'MSN-260915-01': ['risk', 'control', 'metrics-push', 'video'],
@@ -266,5 +264,5 @@ if (failures.length) {
 console.log(`✅ 축→노드 표(${Object.keys(AXIS_NODES).length}축)와 패널→축 표(${SCENARIO_PANELS.length}패널)의 아귀 — 양방향 대조, 빈 칸 없음`);
 console.log(`✅ 어휘 — 표의 종류 ${SCENARIO_NODE_KINDS.length}종이 등록된 렌더러와 같고, 이름표는 표에 없다(렌더러가 원천)`);
 console.log('✅ 화면과 표 — 게이트가 표의 id 만 쓰고 표의 패널을 전부 누군가 접는다 · 접힘은 시나리오 모드에서만 · 팔레트는 흐리게만 하고 막지 않는다');
-console.log('✅ 쓰는 노드 — 1편 장치·지표·영상 · 2편 장치·지표·영상 · 3편 장치·제어·지표 (팔레트와 노드 접힘이 서로 어긋나지 않음)');
+console.log('✅ 쓰는 노드 — 1편 장치·지표·영상 · 3편 장치·제어·지표 (2편은 261203 에 지웠다) (팔레트와 노드 접힘이 서로 어긋나지 않음)');
 console.log(`✅ 음성 대조군 ${controls.length}건 전부 검출 — ${controls.join(' · ')}`);

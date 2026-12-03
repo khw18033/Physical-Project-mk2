@@ -1,10 +1,10 @@
 {
   "missionId": "MSN-261203-01",
-  "title": "사각지대로 가서 확인",
+  "title": "고정 카메라 사각지대 탐지",
   "world": "registry",
   "robotFlow": "blind-spot",
   "utterance": {
-    "text": "사각지대로 가서 확인해줘",
+    "text": "고정 카메라의 사각지대를 탐지해줘",
     "engine": "script",
     "confidence": 1,
     "audioRef": null
@@ -17,49 +17,56 @@
       ]
     ],
     "any": [
+      "탐지",
+      "카메라",
+      "고정",
       "가서",
       "이동",
       "가줘",
       "가봐",
-      "확인하러",
-      "가자"
+      "확인",
+      "순찰"
     ],
     "normalize": "공백 제거 · 소문자"
   },
   "cast": [
+    "camera-02",
     "robot-01"
   ],
-  "durationSec": 180,
+  "durationSec": 900,
   "params": {
-    "note": "사각지대 · 로봇 위치는 data_stream 디지털 트윈(twin_stream:twin)에서 받는다. 경로는 화면이 계산한다(src/blindspot/plan.ts)."
+    "rescan_threshold_sec": 600,
+    "note": "사각지대 · 로봇 위치는 data_stream 디지털 트윈(twin_stream:twin)에서 받는다. 사각지대는 고정 카메라(원점 360 카메라와 다른 고정 카메라)가 못 보는 칸이다. 경로는 화면이 계산한다(src/blindspot/plan.ts). 끝내기 전까지 되풀이한다. 처음 보는 사각지대나 마지막 탐지가 rescan_threshold_sec 을 넘은 사각지대가 생기면 다시 간다."
   },
   "milestones": [
     {
       "id": "MS-A",
-      "title": "준비",
+      "title": "준비, 사각지대 산출",
       "assignedTargets": [
+        "camera-02",
         "robot-01"
       ]
     },
     {
       "id": "MS-B",
-      "title": "사각지대 산출",
-      "assignedTargets": [
-        "robot-01"
-      ]
-    },
-    {
-      "id": "MS-C",
       "title": "이동, 돌발 대응",
       "assignedTargets": [
         "robot-01"
       ]
     },
     {
-      "id": "MS-D",
+      "id": "MS-C",
       "title": "탐지, 확인",
       "assignedTargets": [
-        "robot-01"
+        "robot-01",
+        "camera-02"
+      ]
+    },
+    {
+      "id": "MS-D",
+      "title": "10분 지난 사각지대 재탐색",
+      "assignedTargets": [
+        "camera-02"
       ]
     }
   ],
@@ -69,7 +76,7 @@
       "title": "트윈 연결 확인",
       "milestone": "MS-A",
       "deps": [],
-      "target": "robot-01",
+      "target": "camera-02",
       "nodeKind": "sense",
       "actionItems": []
     },
@@ -85,19 +92,19 @@
     {
       "id": "T-D2",
       "title": "사각지대 지도",
-      "milestone": "MS-B",
+      "milestone": "MS-A",
       "deps": [
         "T-D0",
         "T-D1"
       ],
-      "target": "robot-01",
+      "target": "camera-02",
       "nodeKind": "sense",
       "actionItems": []
     },
     {
       "id": "T-D3",
       "title": "목표와 관측 지점",
-      "milestone": "MS-B",
+      "milestone": "MS-A",
       "deps": [
         "T-D2"
       ],
@@ -108,7 +115,7 @@
     {
       "id": "T-D4",
       "title": "경로 산출 (A*)",
-      "milestone": "MS-C",
+      "milestone": "MS-B",
       "deps": [
         "T-D3"
       ],
@@ -119,7 +126,7 @@
     {
       "id": "T-D5",
       "title": "이동",
-      "milestone": "MS-C",
+      "milestone": "MS-B",
       "deps": [
         "T-D4"
       ],
@@ -130,7 +137,7 @@
     {
       "id": "T-D6",
       "title": "돌발 감지",
-      "milestone": "MS-C",
+      "milestone": "MS-B",
       "deps": [
         "T-D5"
       ],
@@ -141,7 +148,7 @@
     {
       "id": "T-D7",
       "title": "경로 재탐색",
-      "milestone": "MS-C",
+      "milestone": "MS-B",
       "deps": [
         "T-D6"
       ],
@@ -152,7 +159,7 @@
     {
       "id": "T-D8",
       "title": "우회 이동",
-      "milestone": "MS-C",
+      "milestone": "MS-B",
       "deps": [
         "T-D7"
       ],
@@ -163,7 +170,7 @@
     {
       "id": "T-D9",
       "title": "사각지대 바라보기, 탐지",
-      "milestone": "MS-D",
+      "milestone": "MS-C",
       "deps": [
         "T-D5",
         "T-D8"
@@ -175,23 +182,45 @@
     {
       "id": "T-D10",
       "title": "채워짐 확인",
-      "milestone": "MS-D",
+      "milestone": "MS-C",
       "deps": [
         "T-D9"
       ],
-      "target": "robot-01",
+      "target": "camera-02",
       "nodeKind": "verify",
       "actionItems": []
     },
     {
       "id": "T-D11",
       "title": "보고",
-      "milestone": "MS-D",
+      "milestone": "MS-C",
       "deps": [
         "T-D10"
       ],
       "target": "robot-01",
       "nodeKind": "report",
+      "actionItems": []
+    },
+    {
+      "id": "T-D12",
+      "title": "탐지 시각 감시",
+      "milestone": "MS-D",
+      "deps": [
+        "T-D11"
+      ],
+      "target": "camera-02",
+      "nodeKind": "sense",
+      "actionItems": []
+    },
+    {
+      "id": "T-D13",
+      "title": "재탐색 판정",
+      "milestone": "MS-D",
+      "deps": [
+        "T-D12"
+      ],
+      "target": "camera-02",
+      "nodeKind": "decide",
       "actionItems": []
     }
   ],
@@ -201,6 +230,12 @@
       "to": "T-D6",
       "label": "다시 막힘",
       "note": "다시 막히면 돌발 감지부터 attempt 를 올려 다시 켜진다. deps 에 넣으면 순환이라 점선 참조 엣지로만 그린다"
+    },
+    {
+      "from": "T-D13",
+      "to": "T-D0",
+      "label": "재탐색",
+      "note": "처음 보는 사각지대가 있거나 마지막 탐지가 10분(params.rescan_threshold_sec)을 넘은 사각지대가 생기면 T-D0 부터 attempt 를 올려 다시 돈다. 사람이 끝내기 전까지 되풀이한다"
     }
   ],
   "events": [
@@ -296,6 +331,22 @@
       "seq": 12,
       "atSec": 0,
       "nodeId": "T-D11",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    },
+    {
+      "seq": 13,
+      "atSec": 0,
+      "nodeId": "T-D12",
+      "status": "pending",
+      "kind": "created",
+      "producedBy": "backend"
+    },
+    {
+      "seq": 14,
+      "atSec": 0,
+      "nodeId": "T-D13",
       "status": "pending",
       "kind": "created",
       "producedBy": "backend"

@@ -2,7 +2,8 @@
  * src/blindspot/BlindSpotViews.tsx (261203 신설 — 사각지대 탐지 화면)
  *
  *   TwinMapNode      팔레트 뷰 노드 `twin-map` — 디지털 트윈 요약 미니맵(계획서 §6-1). 임무 내내 떠 있다
- *   BlindSpotFacts   노드 상세(T-D0 ~ T-D11) — 사유 · 수치를 사람 말로, 몇 노드에는 미니맵과 버튼
+ *   BlindSpotFacts   노드 상세(T-D0 ~ T-D13) — 사유 · 수치를 사람 말로, 몇 노드에는 미니맵과 버튼
+ *                    T-D12(감시)는 가 본 사각지대 목록 · 다음 재탐색까지 남은 시간 · 「순찰 끝내기」
  *
  * 실행기 모듈(`physical/blindLink.ts`)을 끌어오지 않는다 — 사람이 누르는 것은 `blindStore.ts` 에 적고 실행기가 읽는다.
  * 화면 글자에는 가운뎃점과 줄표를 쓰지 않는다(11-30 문구 규칙 · 계획서 §6-2).
@@ -72,7 +73,28 @@ function valueText(value: unknown): string {
 }
 
 /** 노드 상세에 미니맵을 넣는 노드. */
-const MAP_TASKS = new Set(['T-D1', 'T-D2', 'T-D3', 'T-D4', 'T-D5', 'T-D7', 'T-D8']);
+const MAP_TASKS = new Set(['T-D1', 'T-D2', 'T-D3', 'T-D4', 'T-D5', 'T-D7', 'T-D8', 'T-D12']);
+
+/** 감시 노드 — 가 본 사각지대와 다음 재탐색. 끝없는 임무라 여기서 사람이 끝낸다. */
+function WatchPanel() {
+  useLang();
+  const run = useBlindRun();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  if (run === null) return null;
+  const watching = run.phase === 'watch';
+  return <div className="blind-facts__watch">
+    <p className="scan-facts__wait">{t('bs.watch.cycle', { n: run.cycle })}{watching ? ` ${run.nextDueS === null ? t('bs.watch.nothing') : t('bs.watch.next', { s: run.nextDueS })}` : ''}</p>
+    {run.visits.length > 0 && <>
+      <h5>{t('bs.watch.visits')}</h5>
+      <ul>{run.visits.map((v) => {
+        const ago = Math.max(0, Math.round((now - v.atMs) / 1000));
+        return <li key={`${v.id}-${v.atMs}`}>{v.ok ? t('bs.watch.visit', { id: v.id, ago, filled: v.filled ?? '-' }) : t('bs.watch.visitFail', { id: v.id, ago })}</li>;
+      })}</ul>
+    </>}
+    {watching && <div className="blind-facts__ask"><button type="button" onClick={() => chooseBlind('finish')}>{t('bs.watch.finish')}</button></div>}
+  </div>;
+}
 
 export function BlindSpotFacts({ taskId }: { taskId: string }) {
   useLang();
@@ -100,6 +122,7 @@ export function BlindSpotFacts({ taskId }: { taskId: string }) {
       <button type="button" onClick={() => chooseBlind('next')}>{t('bs.ask.next')}</button>
       <button type="button" onClick={() => chooseBlind('abort')}>{t('bs.ask.abort')}</button>
     </div>}
+    {taskId === 'T-D12' && <WatchPanel />}
     {picking && <p className="scan-facts__bad">{t('bs.facts.pickStart', { source: run?.source ?? '-' })}{manual === null ? '' : ` ${t('bs.facts.picked', { x: manual.x.toFixed(2), y: manual.y.toFixed(2), deg: manual.yawDeg })}`}</p>}
     {(MAP_TASKS.has(taskId) || picking) && <LiveMiniMap width={420} height={380} pick={picking} />}
   </section>;

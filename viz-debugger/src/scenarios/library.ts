@@ -13,7 +13,6 @@
 
 import legacySidecar from '../../scenarios/MSN-260826-01.match.json' with { type: 'json' };
 import script01 from '../../scenarios/MSN-260831-01.json' with { type: 'json' };
-import script02 from '../../scenarios/MSN-260831-02.json' with { type: 'json' };
 import script03 from '../../scenarios/MSN-260831-03.json' with { type: 'json' };
 import script04 from '../../scenarios/MSN-260909-01.json' with { type: 'json' };
 import script05 from '../../scenarios/MSN-260915-01.json' with { type: 'json' };
@@ -28,7 +27,7 @@ import script13 from '../../scenarios/MSN-261203-01.json' with { type: 'json' };
 import { LEGACY_ID, SCRIPT_IDS } from './manifest.ts';
 import type { ScriptLibraryEntry, ScriptScenario } from './types.ts';
 
-const scripts = [script01, script02, script03, script04, script05, script06, script07, script08, script09, script10, script11, script12, script13] as unknown as ScriptScenario[];
+const scripts = [script01, script03, script04, script05, script06, script07, script08, script09, script10, script11, script12, script13] as unknown as ScriptScenario[];
 
 // 목록(manifest)과 실물(import)의 대조 — 대본을 더할 때 한쪽만 늘면 여기서 즉시 죽는다.
 {

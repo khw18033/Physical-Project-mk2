@@ -183,7 +183,7 @@
     },
     {
       "task_id": "T-43d",
-      "title": "ACK·상관 키 수신",
+      "title": "ACK/상관 키 수신",
       "milestone_id": "MS-C",
       "node_kind": "verify",
       "target": "actuator-01",
@@ -249,7 +249,7 @@
     },
     {
       "task_id": "T-44d",
-      "title": "ACK·상관 키 수신",
+      "title": "ACK/상관 키 수신",
       "milestone_id": "MS-D",
       "node_kind": "verify",
       "target": "actuator-01",

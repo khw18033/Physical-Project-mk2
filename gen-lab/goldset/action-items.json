@@ -14,9 +14,10 @@
       "T-15b": { "actions": [{ "action": "abort" }], "why": "3 m 안 정지 구동. 도착 정지는 abort 다 (approachPlan 의 도착 정지와 같은 이름)" },
       "T-17a": { "actions": [], "why": "자원 해제 — target 이 null 이다. 명령을 받을 장비가 없다" }
     },
-    "MSN-260831-02": {
-      "T-23b": { "actions": [{ "action": "move_forward" }], "why": "목표 칸으로 이동" },
-      "T-25b": { "actions": [{ "action": "move_forward" }], "why": "다음 칸으로 이동" }
+    "MSN-261203-01": {
+      "T-D5": { "actions": [{ "action": "turn" }, { "action": "move_forward" }], "why": "관측 지점으로 이동 (경로의 꺾는 점마다 돌고 걷는다)" },
+      "T-D8": { "actions": [{ "action": "turn" }, { "action": "move_forward" }], "why": "막힌 자리를 피해 우회 이동" },
+      "T-D9": { "actions": [{ "action": "turn" }], "why": "사각지대 쪽으로 돌아 본다" }
     },
     "MSN-260831-03": {
       "T-42c": { "actions": [], "why": "프로세스 ON — target 이 sensor-01 이고 센서는 밝힌 동작이 없다. 무엇을 내는지 모른다 — 비운다" },

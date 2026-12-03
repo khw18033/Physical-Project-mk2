@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-23T04:57:14.476Z",
+  "generated_at": "2026-12-03T11:34:01.342Z",
   "generated_by": "viz-debugger/scripts/extract-goldset.mjs",
   "withheld": [
     {
@@ -31,17 +31,17 @@
       "labeled": true
     },
     {
-      "mission_id": "MSN-260831-02",
-      "utterance": "503호 내에서 고정 카메라의 사각지대를 탐지해줘.",
-      "milestones": 6,
-      "tasks": 18,
-      "edges": 17,
-      "roots": 1,
-      "sinks": 2,
-      "joins": 0,
-      "max_depth": 14,
+      "mission_id": "MSN-261203-01",
+      "utterance": "고정 카메라의 사각지대를 탐지해줘",
+      "milestones": 4,
+      "tasks": 14,
+      "edges": 14,
+      "roots": 2,
+      "sinks": 1,
+      "joins": 2,
+      "max_depth": 12,
       "has_cycle": false,
-      "ref_edges": 1,
+      "ref_edges": 2,
       "node_kinds": [
         "act",
         "decide",
@@ -83,7 +83,7 @@
       "matcher_other": 0
     },
     {
-      "mission_id": "MSN-260831-02",
+      "mission_id": "MSN-261203-01",
       "original": 1,
       "variants": 4,
       "total": 5,
@@ -108,8 +108,8 @@
       "from": "scenarios/*.en.json"
     },
     {
-      "mission_id": "MSN-260831-02",
-      "milestones": 6,
+      "mission_id": "MSN-261203-01",
+      "milestones": 4,
       "from": "scenarios/*.en.json"
     },
     {

@@ -1,0 +1,325 @@
+{
+  "mission_id": "MSN-261203-01",
+  "world": "registry",
+  "source": "viz-debugger/scenarios/MSN-261203-01.json (읽기 전용)",
+  "utterance": {
+    "text": "고정 카메라의 사각지대를 탐지해줘",
+    "engine": "script",
+    "confidence": 1,
+    "audio_ref": null
+  },
+  "match": {
+    "must": [
+      [
+        "사각지대",
+        "사각 지대"
+      ]
+    ],
+    "any": [
+      "탐지",
+      "카메라",
+      "고정",
+      "가서",
+      "이동",
+      "가줘",
+      "가봐",
+      "확인",
+      "순찰"
+    ],
+    "normalize": "공백 제거 · 소문자"
+  },
+  "milestones": [
+    {
+      "milestone_id": "MS-A",
+      "order": 0,
+      "title": "준비, 사각지대 산출",
+      "assigned_targets": [
+        "camera-02",
+        "robot-01"
+      ],
+      "task_ids": [
+        "T-D0",
+        "T-D1",
+        "T-D2",
+        "T-D3"
+      ]
+    },
+    {
+      "milestone_id": "MS-B",
+      "order": 1,
+      "title": "이동, 돌발 대응",
+      "assigned_targets": [
+        "robot-01"
+      ],
+      "task_ids": [
+        "T-D4",
+        "T-D5",
+        "T-D6",
+        "T-D7",
+        "T-D8"
+      ]
+    },
+    {
+      "milestone_id": "MS-C",
+      "order": 2,
+      "title": "탐지, 확인",
+      "assigned_targets": [
+        "robot-01",
+        "camera-02"
+      ],
+      "task_ids": [
+        "T-D9",
+        "T-D10",
+        "T-D11"
+      ]
+    },
+    {
+      "milestone_id": "MS-D",
+      "order": 3,
+      "title": "10분 지난 사각지대 재탐색",
+      "assigned_targets": [
+        "camera-02"
+      ],
+      "task_ids": [
+        "T-D12",
+        "T-D13"
+      ],
+      "repeat_of": {
+        "to": "MS-A",
+        "when": "fail"
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "T-D0",
+      "title": "트윈 연결 확인",
+      "milestone_id": "MS-A",
+      "node_kind": "sense",
+      "target": "camera-02",
+      "deps": [],
+      "action_items": []
+    },
+    {
+      "task_id": "T-D1",
+      "title": "로봇 시작 위치",
+      "milestone_id": "MS-A",
+      "node_kind": "sense",
+      "target": "robot-01",
+      "deps": [],
+      "action_items": []
+    },
+    {
+      "task_id": "T-D2",
+      "title": "사각지대 지도",
+      "milestone_id": "MS-A",
+      "node_kind": "sense",
+      "target": "camera-02",
+      "deps": [
+        "T-D0",
+        "T-D1"
+      ],
+      "action_items": []
+    },
+    {
+      "task_id": "T-D3",
+      "title": "목표와 관측 지점",
+      "milestone_id": "MS-A",
+      "node_kind": "decide",
+      "target": "robot-01",
+      "deps": [
+        "T-D2"
+      ],
+      "action_items": []
+    },
+    {
+      "task_id": "T-D4",
+      "title": "경로 산출 (A*)",
+      "milestone_id": "MS-B",
+      "node_kind": "decide",
+      "target": "robot-01",
+      "deps": [
+        "T-D3"
+      ],
+      "action_items": []
+    },
+    {
+      "task_id": "T-D5",
+      "title": "이동",
+      "milestone_id": "MS-B",
+      "node_kind": "act",
+      "target": "robot-01",
+      "deps": [
+        "T-D4"
+      ],
+      "action_items": [
+        {
+          "item_id": "T-D5-1",
+          "target": "robot-01",
+          "adapter": "",
+          "params": {
+            "action": "turn"
+          },
+          "status": "pending",
+          "telemetry_ref": null
+        },
+        {
+          "item_id": "T-D5-2",
+          "target": "robot-01",
+          "adapter": "",
+          "params": {
+            "action": "move_forward"
+          },
+          "status": "pending",
+          "telemetry_ref": null
+        }
+      ]
+    },
+    {
+      "task_id": "T-D6",
+      "title": "돌발 감지",
+      "milestone_id": "MS-B",
+      "node_kind": "sense",
+      "target": "robot-01",
+      "deps": [
+        "T-D5"
+      ],
+      "action_items": []
+    },
+    {
+      "task_id": "T-D7",
+      "title": "경로 재탐색",
+      "milestone_id": "MS-B",
+      "node_kind": "decide",
+      "target": "robot-01",
+      "deps": [
+        "T-D6"
+      ],
+      "action_items": []
+    },
+    {
+      "task_id": "T-D8",
+      "title": "우회 이동",
+      "milestone_id": "MS-B",
+      "node_kind": "act",
+      "target": "robot-01",
+      "deps": [
+        "T-D7"
+      ],
+      "action_items": [
+        {
+          "item_id": "T-D8-1",
+          "target": "robot-01",
+          "adapter": "",
+          "params": {
+            "action": "turn"
+          },
+          "status": "pending",
+          "telemetry_ref": null
+        },
+        {
+          "item_id": "T-D8-2",
+          "target": "robot-01",
+          "adapter": "",
+          "params": {
+            "action": "move_forward"
+          },
+          "status": "pending",
+          "telemetry_ref": null
+        }
+      ]
+    },
+    {
+      "task_id": "T-D9",
+      "title": "사각지대 바라보기, 탐지",
+      "milestone_id": "MS-C",
+      "node_kind": "act",
+      "target": "robot-01",
+      "deps": [
+        "T-D5",
+        "T-D8"
+      ],
+      "action_items": [
+        {
+          "item_id": "T-D9-1",
+          "target": "robot-01",
+          "adapter": "",
+          "params": {
+            "action": "turn"
+          },
+          "status": "pending",
+          "telemetry_ref": null
+        }
+      ]
+    },
+    {
+      "task_id": "T-D10",
+      "title": "채워짐 확인",
+      "milestone_id": "MS-C",
+      "node_kind": "verify",
+      "target": "camera-02",
+      "deps": [
+        "T-D9"
+      ],
+      "action_items": []
+    },
+    {
+      "task_id": "T-D11",
+      "title": "보고",
+      "milestone_id": "MS-C",
+      "node_kind": "report",
+      "target": "robot-01",
+      "deps": [
+        "T-D10"
+      ],
+      "action_items": []
+    },
+    {
+      "task_id": "T-D12",
+      "title": "탐지 시각 감시",
+      "milestone_id": "MS-D",
+      "node_kind": "sense",
+      "target": "camera-02",
+      "deps": [
+        "T-D11"
+      ],
+      "action_items": []
+    },
+    {
+      "task_id": "T-D13",
+      "title": "재탐색 판정",
+      "milestone_id": "MS-D",
+      "node_kind": "decide",
+      "target": "camera-02",
+      "deps": [
+        "T-D12"
+      ],
+      "action_items": []
+    }
+  ],
+  "shape": {
+    "tasks": 14,
+    "edges": 14,
+    "roots": 2,
+    "sinks": 1,
+    "joins": 2,
+    "max_depth": 12,
+    "has_cycle": false,
+    "ref_edges": 2,
+    "node_kinds": [
+      "act",
+      "decide",
+      "report",
+      "sense",
+      "verify"
+    ],
+    "labeled": true
+  },
+  "not_extracted": {
+    "events": "실행 기록 — 생성기가 만들 것이 아니라 실행이 만든다",
+    "worldTimeline": "세계 값 — 위와 같다",
+    "params": "편별 상수(위험 수위 등) — 임무 설계가 아니라 환경 설정이다",
+    "actionItems": "대본의 것은 실제로 나간 명령이라 안 뽑는다 — 정답 액션 아이템은 goldset/action-items.json 에 손으로 적었다 (261023)",
+    "refEdges": "태스크 단위 참조 엣지는 안 뽑는다 — **마일스톤 단위(milestones[].repeat_of)로 올렸다** (260908). 태스크 엣지는 규칙(solveDeps)이 그 주석에서 편다"
+  }
+}

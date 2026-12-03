@@ -16,6 +16,11 @@
  *   T-D9  사각지대 바라보기, 탐지
  *   T-D10 채워짐 확인         도착 뒤 coverage 에서 목표 칸이 채워졌나
  *   T-D11 보고
+ *   T-D12 탐지 시각 감시      사각지대마다 마지막으로 가 본 때를 들고 기다린다
+ *   T-D13 재탐색 판정         처음 보는 사각지대가 생기거나 마지막 탐지가 `rescanMs`(10분)를 넘으면 T-D0 부터 다시(attempt 를 올려)
+ *
+ * **끝나지 않는 임무다**(261203 사용자 결정 · 옛 편 MSN-260831-02 의 「10분 넘으면 재탐색」을 옮긴 것).
+ * 사람이 T-D12 의 「순찰 끝내기」를 누르거나 정지 버튼을 누를 때까지 돈다. 목표 하나를 못 채워도 판을 끝내지 않고 감시로 간다.
  *
  * 우회 갈래(T-D6 ~ T-D8)는 처음에 「실행 안 됨」으로 칠해 두고 돌발이 생기면 켠다(노드 집합은 실행 중에 바뀌지 않는다).
  * 돌발이 풀려 목적지에 닿으면 T-D6 을 「완료(해결)」로 바꾼다 — 마일스톤이 끝까지 빨갛게 남지 않게.
@@ -23,9 +28,9 @@
 
 import type { TaskStatus } from '../model/types.ts';
 import { addDisc, judgeBlock, liveDiscs, PERSON_MAX_AGE_MS, segDist, type Block, type Front, type Person, type TimedDisc } from '../blindspot/blockage.ts';
-import type { BlindChoice, BlindRun } from '../blindspot/blindStore.ts';
+import type { BlindChoice, BlindRun, BlindVisit } from '../blindspot/blindStore.ts';
 import { advance, dist, turnCmdDeg, yawAfterTurn, yawTo, type P2 } from '../blindspot/frame.ts';
-import { cellCenter, filledRatio, pathLength, planRoute, type RoutePlan } from '../blindspot/plan.ts';
+import { blindClusters, cellCenter, filledRatio, pathLength, planRoute, sameBlind, type Cluster, type RoutePlan } from '../blindspot/plan.ts';
 import type { TwinCoverageMsg, TwinLatest } from '../blindspot/twinTypes.ts';
 
 export type Motion = { kind: 'turn'; deg: number } | { kind: 'forward'; m: number };
@@ -76,10 +81,44 @@ export const BLIND_LIMITS = {
   poseSettleMs: 2_500,
   deviateM: 0.6,
   lookDeg: 30,
+  /** 사각지대의 마지막 탐지가 이보다 오래되면 다시 간다(편 `params.rescan_threshold_sec` = 600). */
+  rescanMs: 600_000,
+  /** 감시(T-D12) 중 coverage 를 보는 간격. */
+  watchPollMs: 1_000,
+  /** 몇 바퀴까지 도나. 실물은 끝이 없다(검사만 줄인다). */
+  maxCycles: Number.POSITIVE_INFINITY,
 };
 export type BlindLimits = typeof BLIND_LIMITS;
 
-export type BlindOutcome = { ok: true; filled: number | null; detours: number } | { ok: false; reason: string };
+export type BlindOutcome =
+  | { ok: true; filled: number | null; detours: number; cycles: number; visits: number; ended: 'finish' | 'limit' }
+  | { ok: false; reason: string };
+
+export type Due =
+  | { kind: 'due'; cluster: Cluster; why: 'new' | 'stale'; ageMs: number | null }
+  | { kind: 'wait'; nextInMs: number | null };
+
+/**
+ * 다시 갈 사각지대 — 처음 보는 곳(가 본 기록이 없는 묶음)이 먼저(큰 것부터), 없으면 가장 오래 전에 본 곳이 `rescanMs` 를 넘었을 때.
+ * 둘 다 없으면 다음 재탐색까지 남은 시간.
+ */
+export function dueBlind(cov: TwinCoverageMsg, visits: readonly BlindVisit[], nowMs: number, rescanMs: number): Due {
+  const g = { x0: cov.x0, y0: cov.y0, nx: cov.nx, cell: cov.cell_m };
+  let stale: { cluster: Cluster; ageMs: number } | null = null;
+  let nextInMs: number | null = null;
+  for (const c of blindClusters(cov)) {
+    const seen = visits.filter((v) => sameBlind(g, c, v.center));
+    if (seen.length === 0) return { kind: 'due', cluster: c, why: 'new', ageMs: null };
+    const ageMs = nowMs - Math.max(...seen.map((v) => v.atMs));
+    if (ageMs >= rescanMs) {
+      if (stale === null || ageMs > stale.ageMs) stale = { cluster: c, ageMs };
+    } else {
+      nextInMs = nextInMs === null ? rescanMs - ageMs : Math.min(nextInMs, rescanMs - ageMs);
+    }
+  }
+  if (stale !== null) return { kind: 'due', cluster: stale.cluster, why: 'stale', ageMs: stale.ageMs };
+  return { kind: 'wait', nextInMs };
+}
 
 const r2 = (v: number) => Number(v.toFixed(2));
 const p2 = (p: P2) => [r2(p.x), r2(p.y)];
@@ -218,278 +257,363 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
     return { kind: 'failed', reason: 'steps' };
   };
 
-  // ── 시작 ──────────────────────────────────────────────────────────────
-  for (const id of ['T-D6', 'T-D7', 'T-D8']) deps.emit(id, 'not_executed', {});
-
-  // T-D0 트윈 연결 확인
-  deps.update({ phase: 'connect' });
-  deps.emit('T-D0', 'running', {});
-  {
-    const until = deps.now() + L.connectWaitMs;
-    for (;;) {
-      if (deps.stopped()) return stoppedOutcome();
-      const twin = deps.twin();
-      if (twin !== null && twin.coverage !== null && twin.map !== null && (twin.quietMs ?? 0) <= L.quietMaxMs) break;
-      if (deps.now() >= until) {
-        const why = deps.twinError();
-        const key = why !== null ? 'bs.d0.relay' : twin === null || twin.topId === null ? 'bs.d0.noStream' : twin.map === null ? 'bs.d0.noMap' : twin.coverage === null ? 'bs.d0.noCoverage' : 'bs.d0.quiet';
-        return fail('T-D0', key, { detail: why ?? '', key: twin?.key ?? '' });
-      }
-      await deps.sleep(L.pollMs * 2);
-    }
-    const twin = deps.twin() as TwinLatest;
-    const warnings: string[] = [];
-    if (!deps.frontLive()) warnings.push('bs.warn.noFront');
-    if (twin.labels === null) warnings.push('bs.warn.noPeople');
-    deps.emit('T-D0', 'done', {
-      key: twin.key, map_id: twin.map?.msg.map_id ?? null, coverage_age_s: twin.coverage?.ageMs === null || twin.coverage === null ? null : r2((twin.coverage.ageMs ?? 0) / 1000),
-      robots: Object.keys(twin.robots), warnings,
-    });
-  }
-
-  // T-D1 시작 위치
-  deps.update({ phase: 'pose' });
-  deps.emit('T-D1', 'running', {});
-  source = pickSource(deps.twin(), deps.source());
-  deps.update({ source });
-  {
-    const until = deps.now() + L.poseWaitMs;
-    for (;;) {
-      if (deps.stopped()) return stoppedOutcome();
-      source = pickSource(deps.twin(), deps.source());
-      const got = twinPose();
-      if (got !== null) { poseId = got.id; setPose(got.pose); break; }
-      const hand = deps.manualStart();
-      if (hand !== null) { setPose({ ...hand, via: 'manual' }); break; }
-      if (deps.now() >= until) return fail('T-D1', 'bs.d1.noPose', { source: source ?? '' });
-      deps.update({ note: { key: 'bs.d1.waiting', vars: { source: source ?? '-' } } });
-      await deps.sleep(L.pollMs * 2);
-    }
-    const here = cur();
-    deps.update({ source, note: null });
-    deps.emit('T-D1', 'done', { source: source ?? null, x: r2(here.x), y: r2(here.y), yaw_deg: r2(here.yawDeg), via: here.via });
-  }
-
   const coverage = (): TwinCoverageMsg => (deps.twin()?.coverage?.msg ?? null) as TwinCoverageMsg;
-  const skip: P2[] = [];
+  const visits: BlindVisit[] = [];
   let detours = 0;
   let replans = 0;
+  let a6 = 0;
+  let a7 = 0;
+  let a8 = 0;
+  /** 목표를 하나 고를 때마다 하나씩(T-D2 ~ T-D5 · T-D9 ~ T-D11 의 attempt). */
+  let pass = 0;
+  let lastFilled: number | null = null;
 
-  // 목표 하나씩 (사람이 「다른 사각지대로」를 고르면 다음 묶음으로 다시)
-  for (let round = 1; ; round += 1) {
+  /** 가 본 기록 — 같은 사각지대(자리)면 고쳐 쓴다. */
+  const remember = (c: Pick<Cluster, 'id' | 'center' | 'cells'>, filled: number | null, ok: boolean) => {
+    const cov = coverage();
+    const g = { x0: cov.x0, y0: cov.y0, nx: cov.nx, cell: cov.cell_m };
+    const at = visits.findIndex((v) => sameBlind(g, c, v.center));
+    const next: BlindVisit = { id: c.id, center: c.center, atMs: deps.now(), filled, ok };
+    if (at < 0) visits.push(next); else visits[at] = next;
+    deps.update({ visits: visits.slice() });
+  };
+  /** 아직 다시 갈 때가 안 된 곳 — 계획에서 뺀다. */
+  const recent = (): P2[] => visits.filter((v) => deps.now() - v.atMs < L.rescanMs).map((v) => v.center);
+  const ended = (cycles: number, why: 'finish' | 'limit'): BlindOutcome => {
+    deps.update({ phase: 'done', nextDueS: null, note: { key: why === 'finish' ? 'bs.d13.finished' : 'bs.d13.limit' } });
+    return { ok: true, filled: lastFilled, detours, cycles, visits: visits.length, ended: why };
+  };
+
+  for (let cycle = 1; ; cycle += 1) {
     if (deps.stopped()) return stoppedOutcome();
-    // T-D2 사각지대 지도 · T-D3 목표 · T-D4 경로
-    deps.update({ phase: 'plan', attempt: round });
-    deps.emit('T-D2', round === 1 ? 'running' : 'rerunning', {}, round);
-    const here0 = cur();
-    const plan: RoutePlan = planRoute(coverage(), here0, { discs: liveDiscs(discs, deps.now()), skip });
-    const clusters = plan.clusters.map((c) => ({ id: c.id, center: c.center, areaM2: c.areaM2, kind: c.kind }));
-    deps.update({ clusters });
-    deps.emit('T-D2', 'done', {
-      clusters: clusters.length, area_m2: r2(clusters.reduce((s, c) => s + c.areaM2, 0)),
-      list: clusters.slice(0, 6).map((c) => `${c.id} ${c.areaM2} m²`),
-    }, round);
-    if (!plan.ok) {
-      if (plan.reason.key === 'bs.plan.noBlind') {
-        for (const id of ['T-D3', 'T-D4', 'T-D5', 'T-D9', 'T-D10']) deps.emit(id, 'not_executed', {});
-        deps.emit('T-D11', 'done', { result: 'bs.report.noBlind' });
-        deps.update({ phase: 'done', note: { key: 'bs.report.noBlind' } });
-        return { ok: true, filled: null, detours: 0 };
-      }
-      return fail('T-D3', plan.reason.key, plan.reason.vars ?? {});
-    }
-    const { target } = plan;
-    const g = { x0: coverage().x0, y0: coverage().y0, nx: coverage().nx, cell: coverage().cell_m };
-    const cellsAt = target.cluster.cells.map((i) => cellCenter(g, i));
-    deps.update({
-      target: { id: target.cluster.id, center: target.cluster.center, areaM2: target.cluster.areaM2, cellsAt },
-      view: target.view, path: plan.path, dropped: [],
-    });
-    deps.emit('T-D3', 'done', {
-      blind: target.cluster.id, area_m2: target.cluster.areaM2, kind: target.cluster.kind,
-      view: p2(target.view.at), face_deg: target.view.faceYawDeg, visible: target.view.visible,
-    }, round);
-    deps.emit('T-D4', 'done', { length_m: plan.lengthM, waypoints: plan.path.map(p2) }, round);
+    deps.update({ cycle, nextDueS: null });
+    // 우회 갈래는 바퀴마다 「실행 안 됨」으로 돌려 둔다 — 이번 바퀴에 돌발이 있었는지가 보이게(attempt 는 이어 센다).
+    for (const id of ['T-D6', 'T-D7', 'T-D8']) deps.emit(id, 'not_executed', {});
 
-    // 이동 (T-D5, 막히면 T-D6 → T-D7 → T-D8)
-    let path: P2[] = plan.path;
-    let moveTask: 'T-D5' | 'T-D8' = 'T-D5';
-    let a8 = 0;
-    let a6 = 0;
-    let a7 = 0;
-    let next: 'arrived' | 'nextCluster' = 'arrived';
-    deps.update({ phase: 'move' });
-    deps.emit('T-D5', round === 1 ? 'running' : 'rerunning', { length_m: plan.lengthM }, round);
-    for (;;) {
-      const r = await follow(path, moveTask);
-      if (r.kind === 'stopped') return stoppedOutcome();
-      if (r.kind === 'failed') return fail(moveTask, 'bs.move.failed', { detail: r.reason });
-      if (r.kind === 'arrived') {
-        deps.emit(moveTask, 'done', { at: p2(cur()) }, moveTask === 'T-D8' ? a8 : round);
-        if (a6 > 0) deps.emit('T-D6', 'done', { resolved: true, count: a6 }, a6);
-        break;
-      }
-      if (r.kind === 'deviated') {
-        // 위치가 계획에서 벗어났다 — 돌발이 아니다. 같은 목표로 지금 자리에서 다시 센다(노드는 그대로, 상세에 적는다).
-        const again = planRoute(coverage(), cur(), { discs: liveDiscs(discs, deps.now()), onlyCluster: target.cluster.center });
-        if (!again.ok) return fail(moveTask, again.reason.key, { why: 'deviated' });
-        path = again.path;
-        deps.update({ path, note: { key: 'bs.note.deviated' } });
-        deps.emit(moveTask, 'running', { re_planned: 'deviated', length_m: again.lengthM }, moveTask === 'T-D8' ? a8 : round);
-        continue;
-      }
-      // 막혔다 — 정지는 걷는 중이면 이미 했다(halt).
-      const block = r.block;
-      a6 += 1;
-      detours += 1;
-      discs = addDisc(liveDiscs(discs, deps.now()), block.disc);
-      deps.update({ phase: 'blocked', discs, note: { key: block.cause === 'front' ? 'bs.note.blockFront' : 'bs.note.blockPerson' } });
-      const remainingBefore = pathLength([cur(), ...path.slice(1)]);
-      deps.emit(moveTask, 'skipped', { blocked: true, progress_m: r2(r.progressM), remaining_m: r2(remainingBefore) }, moveTask === 'T-D8' ? a8 : round);
-      deps.emit('T-D6', 'failed', {
-        cause: block.cause, label: block.label, distance_m: block.distanceM === null ? null : r2(block.distanceM), at: p2(block.disc),
-      }, a6);
-
-      // 잠깐 기다린다 — 지나가는 사람이면 풀린다.
-      const waitUntil = deps.now() + L.waitClearMs;
-      let cleared = false;
-      while (deps.now() < waitUntil) {
-        await deps.sleep(L.pollMs);
+    // T-D0 트윈 연결 확인
+    deps.update({ phase: 'connect' });
+    deps.emit('T-D0', cycle === 1 ? 'running' : 'rerunning', {}, cycle);
+    {
+      let until = deps.now() + L.connectWaitMs;
+      for (;;) {
         if (deps.stopped()) return stoppedOutcome();
-        if (!blockNow(path, path[path.length - 1]).blocked) { cleared = true; break; }
-      }
-      if (cleared) {
-        deps.emit('T-D6', 'done', { resumed: true, waited_s: r2(L.waitClearMs / 1000) }, a6);
-        deps.update({ phase: moveTask === 'T-D5' ? 'move' : 'detour', note: { key: 'bs.note.resumed' } });
-        deps.emit(moveTask, 'running', { resumed: true }, moveTask === 'T-D8' ? a8 : round);
-        continue;
-      }
-
-      // 재탐색
-      a7 += 1;
-      replans += 1;
-      deps.update({ phase: 'replan' });
-      deps.emit('T-D7', a7 === 1 ? 'running' : 'rerunning', {}, a7);
-      const remainingOld = remainingBefore;
-      let found: Extract<RoutePlan, { ok: true }> | null = null;
-      let tooLong = false;
-      const tryPlan = () => {
-        const p = planRoute(coverage(), cur(), { discs: liveDiscs(discs, deps.now()), onlyCluster: target.cluster.center });
-        if (!p.ok) return null;
-        if (p.lengthM > Math.max(remainingOld * L.detourRatioMax, remainingOld + 2)) { tooLong = true; return null; }
-        return p;
-      };
-      found = replans <= L.maxReplans ? tryPlan() : null;
-      // 길이 없다 — 잠깐씩 기다리며 다시(일시 막힘 원은 시간이 지나면 풀린다). 그래도 없으면 사람에게.
-      const giveUp = deps.now() + L.noRouteWaitMs;
-      while (found === null && replans <= L.maxReplans && deps.now() < giveUp) {
-        deps.update({ note: { key: 'bs.note.noRouteWait' } });
-        const wake = deps.now() + L.noRouteRetryMs;
-        while (deps.now() < wake) { await deps.sleep(L.pollMs); if (deps.stopped()) return stoppedOutcome(); }
-        tooLong = false;
-        found = tryPlan();
-      }
-      if (found === null) {
-        let askKey = replans > L.maxReplans ? 'bs.ask.tooMany' : tooLong ? 'bs.ask.tooLong' : 'bs.ask.noRoute';
-        // 사람이 고를 때까지 묻는다 — 「다시 찾기」 · 「다른 사각지대로」 · 「임무 중단」.
-        while (found === null) {
-          deps.emit('T-D7', 'failed', { ask: askKey, replans }, a7);
-          deps.update({ phase: 'ask', ask: { key: askKey, vars: { n: replans } } });
-          let choice: BlindChoice | null = null;
-          while (choice === null) {
-            if (deps.stopped()) return stoppedOutcome();
-            await deps.sleep(L.pollMs);
-            choice = deps.takeChoice();
-          }
-          deps.update({ ask: null });
-          if (choice === 'abort') return fail('T-D7', 'bs.ask.aborted', {}, a7);
-          if (choice === 'next') { skip.push(target.cluster.center); next = 'nextCluster'; break; }
-          // 다시 찾기 — 횟수를 새로 센다.
-          replans = 0;
-          a7 += 1;
-          tooLong = false;
-          deps.emit('T-D7', 'rerunning', { retry: true }, a7);
-          found = tryPlan();
-          askKey = tooLong ? 'bs.ask.tooLong' : 'bs.ask.noRoute';
+        const twin = deps.twin();
+        if (twin !== null && twin.coverage !== null && twin.map !== null && (twin.quietMs ?? 0) <= L.quietMaxMs) break;
+        if (deps.now() >= until) {
+          const why = deps.twinError();
+          const key = why !== null ? 'bs.d0.relay' : twin === null || twin.topId === null ? 'bs.d0.noStream' : twin.map === null ? 'bs.d0.noMap' : twin.coverage === null ? 'bs.d0.noCoverage' : 'bs.d0.quiet';
+          if (cycle === 1) return fail('T-D0', key, { detail: why ?? '', key: twin?.key ?? '' });
+          // 순찰 중에 끊겼다 — 판을 끝내지 않고 다시 붙기를 기다린다.
+          deps.emit('T-D0', 'failed', { reason: key, detail: why ?? '', waiting: true }, cycle);
+          deps.update({ note: { key: 'bs.note.twinLost' } });
+          until = Number.POSITIVE_INFINITY;
         }
-        if (next === 'nextCluster') break;
-        if (found === null) continue;
+        await deps.sleep(L.pollMs * 2);
       }
-      const dropped = [path.slice()];
-      path = found.path;
-      a8 += 1;
-      moveTask = 'T-D8';
-      deps.update({ phase: 'detour', path, dropped: [...(dropped)], discs, note: { key: 'bs.note.detour' } });
-      deps.emit('T-D7', 'done', {
-        old_m: r2(remainingOld), new_m: found.lengthM, waypoints: found.path.map(p2), discs: liveDiscs(discs, deps.now()).length,
-      }, a7);
-      deps.emit('T-D8', a8 === 1 ? 'running' : 'rerunning', { length_m: found.lengthM }, a8);
+      const twin = deps.twin() as TwinLatest;
+      const warnings: string[] = [];
+      if (!deps.frontLive()) warnings.push('bs.warn.noFront');
+      if (twin.labels === null) warnings.push('bs.warn.noPeople');
+      deps.update({ note: null });
+      deps.emit('T-D0', 'done', {
+        key: twin.key, map_id: twin.map?.msg.map_id ?? null, coverage_age_s: twin.coverage?.ageMs === null || twin.coverage === null ? null : r2((twin.coverage.ageMs ?? 0) / 1000),
+        robots: Object.keys(twin.robots), warnings,
+      }, cycle);
     }
-    if (next === 'nextCluster') continue;
 
-    // T-D9 사각지대 바라보기 · 탐지
-    deps.update({ phase: 'look', note: null });
-    deps.emit('T-D9', round === 1 ? 'running' : 'rerunning', {}, round);
-    const covIdAtArrive = deps.twin()?.coverage?.id ?? null;
+    // T-D1 시작 위치 — 둘째 바퀴부터는 지금 위치(트윈이 새로 주면 그것, 아니면 실행기가 들고 있던 것).
+    deps.update({ phase: 'pose' });
+    deps.emit('T-D1', cycle === 1 ? 'running' : 'rerunning', {}, cycle);
+    source = pickSource(deps.twin(), deps.source());
+    deps.update({ source });
+    if (cycle === 1) {
+      const until = deps.now() + L.poseWaitMs;
+      for (;;) {
+        if (deps.stopped()) return stoppedOutcome();
+        source = pickSource(deps.twin(), deps.source());
+        const got = twinPose();
+        if (got !== null) { poseId = got.id; setPose(got.pose); break; }
+        const hand = deps.manualStart();
+        if (hand !== null) { setPose({ ...hand, via: 'manual' }); break; }
+        if (deps.now() >= until) return fail('T-D1', 'bs.d1.noPose', { source: source ?? '' });
+        deps.update({ note: { key: 'bs.d1.waiting', vars: { source: source ?? '-' } } });
+        await deps.sleep(L.pollMs * 2);
+      }
+    } else {
+      const got = twinPose();
+      if (got !== null) { poseId = got.id; setPose(got.pose); }
+    }
     {
       const here = cur();
-      const turn = turnCmdDeg(here.yawDeg, target.view.faceYawDeg);
-      if (Math.abs(turn) >= 5) {
-        const moved = await deps.move({ kind: 'turn', deg: turn }, 'T-D9');
-        if (deps.stopped()) return stoppedOutcome();
-        if (!moved.ok) return fail('T-D9', 'bs.move.failed', { detail: moved.reason });
-        await settlePose({ ...here, yawDeg: yawAfterTurn(here.yawDeg, turn), via: 'dead' });
-      }
+      deps.update({ source, note: null });
+      deps.emit('T-D1', 'done', { source: source ?? null, x: r2(here.x), y: r2(here.y), yaw_deg: r2(here.yawDeg), via: here.via }, cycle);
     }
-    const seen = (): string[] => {
-      const twin = deps.twin();
-      const name = pickSource(twin, source);
-      const box = { x0: Math.min(...cellsAt.map((p) => p.x)) - 0.5, x1: Math.max(...cellsAt.map((p) => p.x)) + 0.5, y0: Math.min(...cellsAt.map((p) => p.y)) - 0.5, y1: Math.max(...cellsAt.map((p) => p.y)) + 0.5 };
-      const names = (twin?.labels?.msg.labels ?? []).filter((l) => (name === null || l.source === name) && l.xyz[0] >= box.x0 && l.xyz[0] <= box.x1 && l.xyz[1] >= box.y0 && l.xyz[1] <= box.y1).map((l) => l.name);
-      return [...new Set(names)];
-    };
-    deps.emit('T-D9', 'done', { facing_deg: target.view.faceYawDeg, seen: seen() }, round);
 
-    // T-D10 채워짐 확인 — 도착 뒤 새로 온 coverage 를 본다.
-    deps.update({ phase: 'confirm' });
-    deps.emit('T-D10', round === 1 ? 'running' : 'rerunning', {}, round);
-    let filled: number | null = null;
-    let fresh = 0;
-    let lastId = covIdAtArrive;
-    let looked = false;
-    const confirmUntil = deps.now() + L.coverageWaitMs;
-    while (fresh < L.coverageWaitCount && deps.now() < confirmUntil) {
+    /** 이번 바퀴에 사람이 「다른 사각지대로」로 넘긴 곳. */
+    const skip: P2[] = [];
+
+    // 목표 하나씩 (사람이 「다른 사각지대로」를 고르면 다음 묶음으로 다시)
+    for (;;) {
       if (deps.stopped()) return stoppedOutcome();
-      await deps.sleep(L.pollMs * 2);
-      const item = deps.twin()?.coverage ?? null;
-      if (item === null || item.id === lastId) continue;
-      lastId = item.id;
-      fresh += 1;
-      filled = filledRatio(item.msg, cellsAt);
-      deps.update({ filled });
-      if (filled >= L.fillOk) break;
-      // 두 번 봐도 모자라면 좌우로 한 번 둘러본다.
-      if (fresh === 2 && !looked) {
-        looked = true;
-        for (const deg of [L.lookDeg, -2 * L.lookDeg, L.lookDeg]) {
-          const here = cur();
-          const moved = await deps.move({ kind: 'turn', deg }, 'T-D10');
+      pass += 1;
+      const round = pass;
+      // T-D2 사각지대 지도 · T-D3 목표 · T-D4 경로
+      deps.update({ phase: 'plan', attempt: round });
+      deps.emit('T-D2', round === 1 ? 'running' : 'rerunning', {}, round);
+      const here0 = cur();
+      const plan: RoutePlan = planRoute(coverage(), here0, { discs: liveDiscs(discs, deps.now()), skip: [...skip, ...recent()] });
+      const clusters = plan.clusters.map((c) => ({ id: c.id, center: c.center, areaM2: c.areaM2, kind: c.kind }));
+      deps.update({ clusters });
+      deps.emit('T-D2', 'done', {
+        clusters: clusters.length, area_m2: r2(clusters.reduce((s, c) => s + c.areaM2, 0)),
+        list: clusters.slice(0, 6).map((c) => `${c.id} ${c.areaM2} m²`),
+      }, round);
+      if (!plan.ok) {
+        const key = plan.reason.key;
+        if (key === 'bs.plan.noBlind' || key === 'bs.plan.allRecent') {
+          for (const id of ['T-D3', 'T-D4', 'T-D5', 'T-D9', 'T-D10']) deps.emit(id, 'not_executed', {});
+          const result = key === 'bs.plan.noBlind' ? 'bs.report.noBlind' : 'bs.report.allRecent';
+          deps.emit('T-D11', 'done', { result, cycle, visited: visits.length }, round);
+          deps.update({ note: { key: result } });
+          break;
+        }
+        // 갈 수 없다(관측 지점 · 길 없음, 로봇이 방 밖) — 판을 끝내지 않는다. 지금 묶음을 「가 봤지만 못 채움」으로 적고 감시로.
+        deps.emit('T-D3', 'failed', { reason: key, ...(plan.reason.vars ?? {}) }, round);
+        for (const id of ['T-D4', 'T-D5', 'T-D9', 'T-D10']) deps.emit(id, 'not_executed', {});
+        for (const c of plan.clusters) if (!recent().some((p) => sameBlind({ x0: coverage().x0, y0: coverage().y0, nx: coverage().nx, cell: coverage().cell_m }, c, p))) remember(c, null, false);
+        deps.emit('T-D11', 'done', { result: 'bs.report.unreachable', why: key, cycle, visited: visits.length }, round);
+        deps.update({ note: { key: 'bs.report.unreachable' } });
+        break;
+      }
+      const { target } = plan;
+      const g = { x0: coverage().x0, y0: coverage().y0, nx: coverage().nx, cell: coverage().cell_m };
+      const cellsAt = target.cluster.cells.map((i) => cellCenter(g, i));
+      deps.update({
+        target: { id: target.cluster.id, center: target.cluster.center, areaM2: target.cluster.areaM2, cellsAt },
+        view: target.view, path: plan.path, dropped: [],
+      });
+      deps.emit('T-D3', 'done', {
+        blind: target.cluster.id, area_m2: target.cluster.areaM2, kind: target.cluster.kind,
+        view: p2(target.view.at), face_deg: target.view.faceYawDeg, visible: target.view.visible,
+      }, round);
+      deps.emit('T-D4', 'done', { length_m: plan.lengthM, waypoints: plan.path.map(p2) }, round);
+
+      // 이동 (T-D5, 막히면 T-D6 → T-D7 → T-D8)
+      let path: P2[] = plan.path;
+      let moveTask: 'T-D5' | 'T-D8' = 'T-D5';
+      let blockedHere = 0;
+      let next: 'arrived' | 'nextCluster' = 'arrived';
+      replans = 0;
+      deps.update({ phase: 'move' });
+      deps.emit('T-D5', round === 1 ? 'running' : 'rerunning', { length_m: plan.lengthM }, round);
+      for (;;) {
+        const r = await follow(path, moveTask);
+        if (r.kind === 'stopped') return stoppedOutcome();
+        if (r.kind === 'failed') return fail(moveTask, 'bs.move.failed', { detail: r.reason }, moveTask === 'T-D8' ? a8 : round);
+        if (r.kind === 'arrived') {
+          deps.emit(moveTask, 'done', { at: p2(cur()) }, moveTask === 'T-D8' ? a8 : round);
+          if (blockedHere > 0) deps.emit('T-D6', 'done', { resolved: true, count: blockedHere }, a6);
+          break;
+        }
+        if (r.kind === 'deviated') {
+          // 위치가 계획에서 벗어났다 — 돌발이 아니다. 같은 목표로 지금 자리에서 다시 센다(노드는 그대로, 상세에 적는다).
+          const again = planRoute(coverage(), cur(), { discs: liveDiscs(discs, deps.now()), onlyCluster: target.cluster.center });
+          if (!again.ok) return fail(moveTask, again.reason.key, { why: 'deviated' });
+          path = again.path;
+          deps.update({ path, note: { key: 'bs.note.deviated' } });
+          deps.emit(moveTask, 'running', { re_planned: 'deviated', length_m: again.lengthM }, moveTask === 'T-D8' ? a8 : round);
+          continue;
+        }
+        // 막혔다 — 정지는 걷는 중이면 이미 했다(halt).
+        const block = r.block;
+        a6 += 1;
+        blockedHere += 1;
+        detours += 1;
+        discs = addDisc(liveDiscs(discs, deps.now()), block.disc);
+        deps.update({ phase: 'blocked', discs, note: { key: block.cause === 'front' ? 'bs.note.blockFront' : 'bs.note.blockPerson' } });
+        const remainingBefore = pathLength([cur(), ...path.slice(1)]);
+        deps.emit(moveTask, 'skipped', { blocked: true, progress_m: r2(r.progressM), remaining_m: r2(remainingBefore) }, moveTask === 'T-D8' ? a8 : round);
+        deps.emit('T-D6', 'failed', {
+          cause: block.cause, label: block.label, distance_m: block.distanceM === null ? null : r2(block.distanceM), at: p2(block.disc),
+        }, a6);
+
+        // 잠깐 기다린다 — 지나가는 사람이면 풀린다.
+        const waitUntil = deps.now() + L.waitClearMs;
+        let cleared = false;
+        while (deps.now() < waitUntil) {
+          await deps.sleep(L.pollMs);
           if (deps.stopped()) return stoppedOutcome();
-          if (!moved.ok) break;
-          await settlePose({ ...here, yawDeg: yawAfterTurn(here.yawDeg, deg), via: 'dead' });
+          if (!blockNow(path, path[path.length - 1]).blocked) { cleared = true; break; }
+        }
+        if (cleared) {
+          deps.emit('T-D6', 'done', { resumed: true, waited_s: r2(L.waitClearMs / 1000) }, a6);
+          deps.update({ phase: moveTask === 'T-D5' ? 'move' : 'detour', note: { key: 'bs.note.resumed' } });
+          deps.emit(moveTask, 'running', { resumed: true }, moveTask === 'T-D8' ? a8 : round);
+          continue;
+        }
+
+        // 재탐색
+        a7 += 1;
+        replans += 1;
+        deps.update({ phase: 'replan' });
+        deps.emit('T-D7', a7 === 1 ? 'running' : 'rerunning', {}, a7);
+        const remainingOld = remainingBefore;
+        let found: Extract<RoutePlan, { ok: true }> | null = null;
+        let tooLong = false;
+        const tryPlan = () => {
+          const p = planRoute(coverage(), cur(), { discs: liveDiscs(discs, deps.now()), onlyCluster: target.cluster.center });
+          if (!p.ok) return null;
+          if (p.lengthM > Math.max(remainingOld * L.detourRatioMax, remainingOld + 2)) { tooLong = true; return null; }
+          return p;
+        };
+        found = replans <= L.maxReplans ? tryPlan() : null;
+        // 길이 없다 — 잠깐씩 기다리며 다시(일시 막힘 원은 시간이 지나면 풀린다). 그래도 없으면 사람에게.
+        const giveUp = deps.now() + L.noRouteWaitMs;
+        while (found === null && replans <= L.maxReplans && deps.now() < giveUp) {
+          deps.update({ note: { key: 'bs.note.noRouteWait' } });
+          const wake = deps.now() + L.noRouteRetryMs;
+          while (deps.now() < wake) { await deps.sleep(L.pollMs); if (deps.stopped()) return stoppedOutcome(); }
+          tooLong = false;
+          found = tryPlan();
+        }
+        if (found === null) {
+          let askKey = replans > L.maxReplans ? 'bs.ask.tooMany' : tooLong ? 'bs.ask.tooLong' : 'bs.ask.noRoute';
+          // 사람이 고를 때까지 묻는다 — 「다시 찾기」 · 「다른 사각지대로」 · 「임무 중단」.
+          while (found === null) {
+            deps.emit('T-D7', 'failed', { ask: askKey, replans }, a7);
+            deps.update({ phase: 'ask', ask: { key: askKey, vars: { n: replans } } });
+            let choice: BlindChoice | null = null;
+            while (choice === null) {
+              if (deps.stopped()) return stoppedOutcome();
+              await deps.sleep(L.pollMs);
+              choice = deps.takeChoice();
+            }
+            deps.update({ ask: null });
+            if (choice === 'abort' || choice === 'finish') return fail('T-D7', 'bs.ask.aborted', {}, a7);
+            if (choice === 'next') { skip.push(target.cluster.center); next = 'nextCluster'; break; }
+            // 다시 찾기 — 횟수를 새로 센다.
+            replans = 0;
+            a7 += 1;
+            tooLong = false;
+            deps.emit('T-D7', 'rerunning', { retry: true }, a7);
+            found = tryPlan();
+            askKey = tooLong ? 'bs.ask.tooLong' : 'bs.ask.noRoute';
+          }
+          if (next === 'nextCluster') break;
+          if (found === null) continue;
+        }
+        const dropped = [path.slice()];
+        path = found.path;
+        a8 += 1;
+        moveTask = 'T-D8';
+        deps.update({ phase: 'detour', path, dropped: [...(dropped)], discs, note: { key: 'bs.note.detour' } });
+        deps.emit('T-D7', 'done', {
+          old_m: r2(remainingOld), new_m: found.lengthM, waypoints: found.path.map(p2), discs: liveDiscs(discs, deps.now()).length,
+        }, a7);
+        deps.emit('T-D8', a8 === 1 ? 'running' : 'rerunning', { length_m: found.lengthM }, a8);
+      }
+      if (next === 'nextCluster') continue;
+
+      // T-D9 사각지대 바라보기 · 탐지
+      deps.update({ phase: 'look', note: null });
+      deps.emit('T-D9', round === 1 ? 'running' : 'rerunning', {}, round);
+      const covIdAtArrive = deps.twin()?.coverage?.id ?? null;
+      {
+        const here = cur();
+        const turn = turnCmdDeg(here.yawDeg, target.view.faceYawDeg);
+        if (Math.abs(turn) >= 5) {
+          const moved = await deps.move({ kind: 'turn', deg: turn }, 'T-D9');
+          if (deps.stopped()) return stoppedOutcome();
+          if (!moved.ok) return fail('T-D9', 'bs.move.failed', { detail: moved.reason }, round);
+          await settlePose({ ...here, yawDeg: yawAfterTurn(here.yawDeg, turn), via: 'dead' });
         }
       }
+      const seen = (): string[] => {
+        const twin = deps.twin();
+        const name = pickSource(twin, source);
+        const box = { x0: Math.min(...cellsAt.map((p) => p.x)) - 0.5, x1: Math.max(...cellsAt.map((p) => p.x)) + 0.5, y0: Math.min(...cellsAt.map((p) => p.y)) - 0.5, y1: Math.max(...cellsAt.map((p) => p.y)) + 0.5 };
+        const names = (twin?.labels?.msg.labels ?? []).filter((l) => (name === null || l.source === name) && l.xyz[0] >= box.x0 && l.xyz[0] <= box.x1 && l.xyz[1] >= box.y0 && l.xyz[1] <= box.y1).map((l) => l.name);
+        return [...new Set(names)];
+      };
+      deps.emit('T-D9', 'done', { facing_deg: target.view.faceYawDeg, seen: seen() }, round);
+
+      // T-D10 채워짐 확인 — 도착 뒤 새로 온 coverage 를 본다.
+      deps.update({ phase: 'confirm' });
+      deps.emit('T-D10', round === 1 ? 'running' : 'rerunning', {}, round);
+      let filled: number | null = null;
+      let fresh = 0;
+      let lastId = covIdAtArrive;
+      let looked = false;
+      const confirmUntil = deps.now() + L.coverageWaitMs;
+      while (fresh < L.coverageWaitCount && deps.now() < confirmUntil) {
+        if (deps.stopped()) return stoppedOutcome();
+        await deps.sleep(L.pollMs * 2);
+        const item = deps.twin()?.coverage ?? null;
+        if (item === null || item.id === lastId) continue;
+        lastId = item.id;
+        fresh += 1;
+        filled = filledRatio(item.msg, cellsAt);
+        deps.update({ filled });
+        if (filled >= L.fillOk) break;
+        // 두 번 봐도 모자라면 좌우로 한 번 둘러본다.
+        if (fresh === 2 && !looked) {
+          looked = true;
+          for (const deg of [L.lookDeg, -2 * L.lookDeg, L.lookDeg]) {
+            const here = cur();
+            const moved = await deps.move({ kind: 'turn', deg }, 'T-D10');
+            if (deps.stopped()) return stoppedOutcome();
+            if (!moved.ok) break;
+            await settlePose({ ...here, yawDeg: yawAfterTurn(here.yawDeg, deg), via: 'dead' });
+          }
+        }
+      }
+      lastFilled = filled;
+      const ok = filled !== null && filled >= L.fillOk;
+      remember(target.cluster, filled, ok);
+      const localized = cur().via === 'twin' || cur().via === 'odom';
+      if (!ok) {
+        deps.emit('T-D10', 'failed', { filled, wanted: L.fillOk, fresh, why: localized ? 'bs.fill.notEnough' : 'bs.fill.notLocalized' }, round);
+        deps.emit('T-D11', 'done', { blind: target.cluster.id, filled, detours, cycle, visited: visits.length, result: 'bs.report.notFilled' }, round);
+        deps.update({ note: { key: 'bs.report.notFilled' } });
+        break;
+      }
+      deps.emit('T-D10', 'done', { filled, fresh }, round);
+      deps.emit('T-D11', 'done', {
+        mission: input.missionId, blind: target.cluster.id, area_m2: target.cluster.areaM2, filled, detours, cycle, visited: visits.length, result: 'bs.report.filled',
+      }, round);
+      deps.update({ note: { key: 'bs.report.filled' } });
+      break;
     }
-    const localized = cur().via === 'twin' || cur().via === 'odom';
-    if (filled === null || filled < L.fillOk) {
-      deps.emit('T-D10', 'failed', { filled, wanted: L.fillOk, fresh, why: localized ? 'bs.fill.notEnough' : 'bs.fill.notLocalized' }, round);
-      deps.emit('T-D11', 'done', { blind: target.cluster.id, filled, detours, result: 'bs.report.notFilled' });
-      deps.update({ phase: 'done', note: { key: 'bs.report.notFilled' } });
-      return { ok: true, filled, detours };
+
+    // T-D12 탐지 시각 감시 → T-D13 재탐색 판정
+    deps.update({ phase: 'watch', target: null, view: null, path: [], dropped: [] });
+    deps.emit('T-D12', cycle === 1 ? 'running' : 'rerunning', { visited: visits.length, threshold_s: Math.round(L.rescanMs / 1000) }, cycle);
+    if (cycle >= L.maxCycles) {
+      deps.emit('T-D12', 'done', { visited: visits.length, limit: true }, cycle);
+      deps.emit('T-D13', 'done', { result: 'bs.d13.limit', cycle }, cycle);
+      return ended(cycle, 'limit');
     }
-    deps.emit('T-D10', 'done', { filled, fresh }, round);
-    deps.emit('T-D11', 'done', { mission: input.missionId, blind: target.cluster.id, area_m2: target.cluster.areaM2, filled, detours, result: 'bs.report.filled' });
-    deps.update({ phase: 'done', note: { key: 'bs.report.filled' } });
-    return { ok: true, filled, detours };
+    for (;;) {
+      if (deps.stopped()) return stoppedOutcome();
+      const choice = deps.takeChoice();
+      if (choice === 'finish' || choice === 'abort') {
+        deps.emit('T-D12', 'done', { visited: visits.length, finished: true }, cycle);
+        deps.emit('T-D13', 'done', { result: 'bs.d13.finished', cycle }, cycle);
+        return ended(cycle, 'finish');
+      }
+      const cov = deps.twin()?.coverage?.msg ?? null;
+      const due = cov === null ? { kind: 'wait' as const, nextInMs: null } : dueBlind(cov, visits, deps.now(), L.rescanMs);
+      if (due.kind === 'due') {
+        const ageS = due.ageMs === null ? null : Math.round(due.ageMs / 1000);
+        deps.emit('T-D12', 'done', { visited: visits.length, due: due.cluster.id, why: due.why === 'new' ? 'bs.d13.new' : 'bs.d13.stale', age_s: ageS }, cycle);
+        deps.emit('T-D13', 'done', {
+          result: 'bs.d13.rescan', blind: due.cluster.id, why: due.why === 'new' ? 'bs.d13.new' : 'bs.d13.stale', age_s: ageS, threshold_s: Math.round(L.rescanMs / 1000), cycle,
+        }, cycle);
+        deps.update({ nextDueS: null, note: { key: due.why === 'new' ? 'bs.d13.new' : 'bs.d13.stale' } });
+        break;
+      }
+      deps.update({ nextDueS: due.nextInMs === null ? null : Math.ceil(due.nextInMs / 1000) });
+      await deps.sleep(L.watchPollMs);
+    }
   }
 }

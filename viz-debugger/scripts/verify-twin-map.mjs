@@ -120,13 +120,13 @@ check(compareId(nextId('5-3'), '5-3') > 0 && prevId('5-0') === '4-18446744073709
   const { matchLibrary } = await load('src', 'scenarios', 'matcher.ts');
   check(blindSpotFlow('MSN-261203-01') && opensRobotGate('MSN-261203-01') && !scanFlow('MSN-261203-01'), '새 편의 흐름 판정이 틀렸다(관문은 열고 문 찾기 준비는 안 돈다)');
   const hit = (text, lang = 'ko') => { const m = matchLibrary(text, SCRIPT_LIBRARY, lang, 'datastream'); return m.kind === 'matched' ? m.entry.missionId : m.kind; };
-  check(hit('사각지대로 가서 확인해줘') === 'MSN-261203-01', `새 편 문장이 ${hit('사각지대로 가서 확인해줘')}`);
-  check(hit('사각지대로 이동해') === 'MSN-261203-01', `「사각지대로 이동해」가 ${hit('사각지대로 이동해')}`);
-  // 옛 재생 편은 「탐지 · 카메라 · 고정」이 든 사각지대 문장을 잡는다. 제외어는 시연 편에만 둔다는 규칙(verify:script-autodrive)이라
-  // 옛 편에 제외어를 안 넣었다 — 그래서 「고정 카메라 사각지대로 이동」은 두 편이 같이 맞아 모호 거부된다(옛 편을 정리하면 풀린다).
-  check(hit('고정 카메라 사각지대로 이동해') === 'ambiguous', `「고정 카메라 사각지대로 이동」이 ${hit('고정 카메라 사각지대로 이동해')} — 모호 거부여야 한다(위 주석)`);
-  check(hit('503호 내에서 고정 카메라의 사각지대를 탐지해줘.') === 'MSN-260831-02', `옛 편 문장이 ${hit('503호 내에서 고정 카메라의 사각지대를 탐지해줘.')}`);
-  check(hit('Go and check the blind spot', 'en') === 'MSN-261203-01', `영어 문장이 ${hit('Go and check the blind spot', 'en')}`);
+  // 옛 재생 편(MSN-260831-02)은 261203 에 지웠다 — 고정 카메라 사각지대 문장은 모두 이 편이다.
+  for (const text of ['고정 카메라의 사각지대를 탐지해줘', '사각지대로 가서 확인해줘', '사각지대로 이동해', '고정 카메라 사각지대로 이동해', '503호 내에서 고정 카메라의 사각지대를 탐지해줘.', '사각지대 순찰해줘']) {
+    check(hit(text) === 'MSN-261203-01', `「${text}」가 ${hit(text)}`);
+  }
+  for (const text of ['Detect the blind spots of the fixed cameras', 'Go and check the blind spot']) {
+    check(hit(text, 'en') === 'MSN-261203-01', `영어 「${text}」가 ${hit(text, 'en')}`);
+  }
 }
 
 // ── 5. 문구 규칙 ────────────────────────────────────────────────────────

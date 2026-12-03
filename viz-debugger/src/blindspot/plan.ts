@@ -299,6 +299,23 @@ export function pathTo(g: Grid, field: { prev: Int32Array; start: number | null 
 export const pathLength = (path: readonly P2[]): number =>
   path.reduce((sum, p, k) => (k === 0 ? 0 : sum + dist(path[k - 1], p)), 0);
 
+/** 두 묶음의 가운데가 이보다 가까우면 같은 사각지대로 본다(이름은 칸이 채워지면 바뀐다). */
+export const SAME_BLIND_M = 0.75;
+
+/**
+ * 묶음 c 가 자리 p 에 있던 사각지대와 같은가 — 가운데가 `SAME_BLIND_M` 안이거나, 묶음 칸 하나가 p 에서 반 m 안.
+ * 로봇이 일부를 채우면 가운데가 밀리므로 칸으로도 본다(안 그러면 방금 본 곳을 「처음 보는 곳」으로 알고 다시 간다).
+ */
+export function sameBlind(g: Pick<Grid, 'x0' | 'y0' | 'nx' | 'cell'>, c: Pick<Cluster, 'center' | 'cells'>, p: P2): boolean {
+  if (dist(c.center, p) < SAME_BLIND_M) return true;
+  return c.cells.some((i) => dist(cellCenter(g, i), p) < 0.5);
+}
+
+/** 지금 coverage 의 사각지대 묶음만(경로는 안 센다). 재탐색 감시(T-D12)가 쓴다. */
+export function blindClusters(cov: TwinCoverageMsg): Cluster[] {
+  return clustersOf(gridOf(cov));
+}
+
 export type Target = { cluster: Cluster; view: Viewpoint };
 
 export type RoutePlan =
@@ -320,8 +337,10 @@ export function planRoute(cov: TwinCoverageMsg, from: P2, opts: { discs?: readon
   if (cellOf(g, from) === null) return { ok: false, reason: { key: 'bs.plan.robotOutside' }, clusters };
   const field = costField(g, from);
   // 같은 묶음을 다시 찾을 때는 이름이 바뀔 수 있어(칸이 채워지면 순서가 바뀐다) 가운데 자리로 찾는다.
-  const near = (c: Cluster, p: P2) => dist(c.center, p) < 0.75;
+  const near = (c: Cluster, p: P2) => sameBlind(g, c, p);
   let pool = clusters.filter((c) => !(opts.skip ?? []).some((p) => near(c, p)));
+  // 남은 것이 모두 뺄 것(최근에 본 곳 · 사람이 넘긴 곳)이다 — 갈 곳이 없는 것이지 길이 없는 것이 아니다.
+  if (pool.length === 0 && !opts.onlyCluster) return { ok: false, reason: { key: 'bs.plan.allRecent' }, clusters };
   if (opts.onlyCluster) {
     const only = opts.onlyCluster;
     pool = pool.filter((c) => near(c, only)).sort((a, b) => dist(a.center, only) - dist(b.center, only)).slice(0, 1);

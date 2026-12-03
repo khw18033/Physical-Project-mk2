@@ -29,7 +29,8 @@ const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
  * 대본 넷. 앞의 하나는 HCI 전달본(`MSN-260826-01`)이라 `SCRIPT_IDS` 목록에는 없지만
  * **표현 비교에는 들어간다** — 교수님께 실제로 보여 드린 화면이 그것이기 때문이다.
  */
-const SCRIPTS = ['MSN-260826-01', 'MSN-260831-01', 'MSN-260831-02', 'MSN-260831-03'];
+// 261203: 2편(MSN-260831-02 · 재생 대본)을 지우고 사각지대 탐지 새 편(MSN-261203-01)으로 바꿨다.
+const SCRIPTS = ['MSN-260826-01', 'MSN-260831-01', 'MSN-261203-01', 'MSN-260831-03'];
 
 /**
  * 요구사항정의서 §7.10 · 논문 §3-2 에 적힌 값. **어긋나면 문서가 거짓이 된다** —
@@ -38,7 +39,8 @@ const SCRIPTS = ['MSN-260826-01', 'MSN-260831-01', 'MSN-260831-02', 'MSN-260831-
 const DOCUMENTED = {
   'MSN-260826-01': { nodes: 7, merges: 1, loops: 0, tree: 11 },
   'MSN-260831-01': { nodes: 17, merges: 1, loops: 0, tree: 31 },
-  'MSN-260831-02': { nodes: 18, merges: 0, loops: 1, tree: 18 },
+  // 옛 2편 MSN-260831-02 은 { nodes: 18, merges: 0, loops: 1, tree: 18 } 이었다(문서에 적힌 값).
+  // 새 편 MSN-261203-01 의 값은 아직 문서에 없다 — 문서를 고치면 여기에 적는다(그 전까지 대조하지 않는다).
   'MSN-260831-03': { nodes: 16, merges: 0, loops: 0, tree: 16 },
 };
 

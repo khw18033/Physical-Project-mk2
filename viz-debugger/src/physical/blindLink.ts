@@ -96,7 +96,7 @@ async function launch(missionId: string, runKey: number): Promise<void> {
   resetBlindChoices();
   setBlindRun({
     runKey, missionId, phase: 'connect', device, source: null, clusters: [], target: null, view: null, path: [], dropped: [],
-    discs: [], pose: null, trail: [], attempt: 1, ask: null, filled: null, note: null,
+    discs: [], pose: null, trail: [], attempt: 1, ask: null, filled: null, note: null, cycle: 1, visits: [], nextDueS: null,
   });
   const emit = (taskId: string, status: TaskStatus, payload: Record<string, unknown>, attempt?: number) => emitBlindNode(missionId, taskId, status, payload, attempt);
 

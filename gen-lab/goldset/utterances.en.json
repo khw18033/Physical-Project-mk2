@@ -20,13 +20,13 @@
       ]
     },
     {
-      "mission_id": "MSN-260831-02",
-      "original": "Detect the blind spots of the fixed camera in room 503.",
+      "mission_id": "MSN-261203-01",
+      "original": "Detect the blind spots of the fixed cameras",
       "variants": [
-        "Detect the blind spots the fixed camera cannot see",
-        "Find the blind spots in room 503, going by the fixed camera",
-        "Scan the fixed camera's blind spots with the robot",
-        "Run blind spot detection for the camera in room 503"
+        "Detect the blind spots the fixed cameras cannot see",
+        "Scan the fixed cameras' blind spots with the robot",
+        "Run blind spot detection for the cameras",
+        "Find and check the fixed camera blind spots"
       ]
     },
     {

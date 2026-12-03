@@ -1709,3 +1709,5 @@ button.flight-armed:not(:disabled){color:#fff!important;border-color:#8f1d22!imp
 .twin-map__zone small{color:#657286}
 .blind-facts__ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
 .blind-facts__ask p{flex-basis:100%;margin:0}
+.blind-facts__watch h5{margin:6px 0 2px;font-size:12px}
+.blind-facts__watch ul{margin:0;padding-left:18px;font-size:12px}

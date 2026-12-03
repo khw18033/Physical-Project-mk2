@@ -41,7 +41,7 @@ import handActions from '../../../gen-lab/goldset/action-items.json' with { type
  * (261112 · 261123 실측). **측정한 조건(예시 2편)에서 조용히 벗어난 것이다.** 그래서 고르는 편을 측정 경로와 같은
  * 정답셋 셋(`gen-lab/goldset/missions/`)으로 묶는다.
  */
-export const EXAMPLE_MISSION_IDS: readonly string[] = ['MSN-260831-01', 'MSN-260831-02', 'MSN-260831-03'];
+export const EXAMPLE_MISSION_IDS: readonly string[] = ['MSN-260831-01', 'MSN-261203-01', 'MSN-260831-03'];
 
 /**
  * **예시는 2편이다.** 측정 경로는 셋 중 채점 대상을 빼서 언제나 2편이다(`scripts/lib/fewshot.mjs` leave-one-out).

@@ -11,7 +11,7 @@ import type { P2 } from './frame.ts';
 import type { TimedDisc } from './blockage.ts';
 import type { Cluster, Viewpoint } from './plan.ts';
 
-export type BlindPhase = 'idle' | 'connect' | 'pose' | 'plan' | 'move' | 'blocked' | 'replan' | 'detour' | 'ask' | 'look' | 'confirm' | 'done' | 'failed' | 'stopped';
+export type BlindPhase = 'idle' | 'connect' | 'pose' | 'plan' | 'move' | 'blocked' | 'replan' | 'detour' | 'ask' | 'look' | 'confirm' | 'watch' | 'done' | 'failed' | 'stopped';
 
 export type BlindRun = {
   runKey: number;
@@ -37,7 +37,15 @@ export type BlindRun = {
   ask: { key: string; vars?: Record<string, string | number> } | null;
   filled: number | null;
   note: { key: string; vars?: Record<string, string | number> } | null;
+  /** 몇 바퀴째인가(T-D0 부터 다시 돈 횟수 + 1). */
+  cycle: number;
+  /** 사각지대마다 마지막으로 가 본 때(이 노트북 시계). 재탐색 감시(T-D12)가 이것으로 고른다. */
+  visits: readonly BlindVisit[];
+  /** 감시 중이면 다음 재탐색까지 남은 초. 모르면 null. */
+  nextDueS: number | null;
 };
+
+export type BlindVisit = { id: string; center: P2; atMs: number; filled: number | null; ok: boolean };
 
 let run: BlindRun | null = null;
 const listeners = new Set<() => void>();
@@ -61,9 +69,9 @@ export function useBlindRun(): BlindRun | null {
 
 // ── 사람이 고르는 것 ──────────────────────────────────────────────────────────
 
-export type BlindChoice = 'retry' | 'next' | 'abort';
+export type BlindChoice = 'retry' | 'next' | 'abort' | 'finish';
 let choice: BlindChoice | null = null;
-/** 막혀 길이 없을 때 사람이 누른 것. 실행기가 읽고 비운다. */
+/** 막혀 길이 없을 때 사람이 누른 것(`finish` 는 감시 중 「순찰 끝내기」). 실행기가 읽고 비운다. */
 export function chooseBlind(next: BlindChoice): void { choice = next; for (const l of listeners) l(); }
 export function takeBlindChoice(): BlindChoice | null { const c = choice; choice = null; return c; }
 

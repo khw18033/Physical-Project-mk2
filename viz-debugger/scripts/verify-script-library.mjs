@@ -282,7 +282,9 @@ function checkScript(s) {
 function checkSpecifics(byId) {
   const f = [];
   const s1 = byId['MSN-260831-01'];
-  const s2 = byId['MSN-260831-02'];
+  // 2편은 261203 에 옛 재생 편(MSN-260831-02)을 지우고 사각지대 탐지 새 편으로 바꿨다. 새 편은 실물 흐름이라 재생 사건(파생 2회차)이
+  // 없고, 되풀이는 실행기가 attempt 를 올려 칠한다(verify:blind-link ⑩). 남는 것은 10분 = 600초 그대로인가다.
+  const s2 = byId['MSN-261203-01'];
   const s3 = byId['MSN-260831-03'];
 
   // 1편 — 거리 ≤ 3 m 평가와 근거값.
@@ -296,9 +298,7 @@ function checkSpecifics(byId) {
   // 2편 — 10분(600초) 그대로 · 파생 2회차 · 사각지대 둘 이상.
   if (s2.params?.rescan_threshold_sec !== 600) f.push('2편: 재탐색 임계가 600초가 아니다 — 10분은 대본 시각으로 600초다. 압축은 배속으로만 한다');
   if (!(s2.durationSec > 600)) f.push('2편: durationSec이 600초 이하라 10분 초과가 대본 안에서 일어날 수 없다');
-  const derived = (s2.events ?? []).filter((e) => e.kind === 'derived');
-  if (derived.length === 0) f.push('2편: derived 사건이 없다 — 재탐색은 파생 2회차로 적는다');
-  if (!derived.some((e) => e.payload?.threshold_sec === 600)) f.push('2편: 재탐색 파생 사건에 임계 600초 근거가 없다');
+  if (!(s2.refEdges ?? []).some((edge) => edge.from === 'T-D13' && edge.to === 'T-D0')) f.push('2편: 재탐색 되돌아감(T-D13 → T-D0)이 없다');
 
   // 3편 — 30초·10초·3분 그대로, close → open 순서.
   // 태스크 id 가 아니라 **근거값 키**로 찾는다 — 노드 분화(태스크 세분화)에도 견뎌야 한다.
@@ -329,7 +329,7 @@ for (let i = 0; i < scripts.length; i += 1) {
 }
 // 편별 고정 검사는 **그 세 편이 있으면** 돈다. 편수로 조건을 걸면 대본을 더하는 순간
 // (260909 5편째) 1·2·3편의 시간값 검사가 조용히 사라진다 — 검사가 없어지는 것이 가장 나쁘다.
-if (['MSN-260831-01', 'MSN-260831-02', 'MSN-260831-03'].every((id) => id in byId)) {
+if (['MSN-260831-01', 'MSN-261203-01', 'MSN-260831-03'].every((id) => id in byId)) {
   failures.push(...checkSpecifics(byId));
 } else {
   failures.push('편별 고정 검사를 돌릴 1·2·3편이 목록에 없다 — 시간 값 검사가 사라졌다');
@@ -469,7 +469,8 @@ if ('MSN-260927-01' in byId) {
   control('match.must 비움', checkScript(m), 'must');
 }
 {
-  const m = structuredClone(byId['MSN-260831-02'] ?? scripts[1]);
+  // 파생 사건이 있는 편으로(옛 2편이 그 편이었다 · 261203 에 지움).
+  const m = structuredClone(scripts.find((s) => (s.events ?? []).some((e) => e.kind === 'derived')) ?? scripts[1]);
   for (const e of m.events) {
     if (e.kind === 'derived') {
       delete e.derivedFrom;

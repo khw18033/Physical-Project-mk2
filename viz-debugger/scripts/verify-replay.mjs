@@ -54,7 +54,7 @@ function viewOf(raw) {
   };
 }
 
-const scriptIds = ['MSN-260826-01', 'MSN-260831-01', 'MSN-260831-02', 'MSN-260831-03'];
+const scriptIds = ['MSN-260826-01', 'MSN-260831-01', 'MSN-260831-03'];
 const views = scriptIds.map((id) => viewOf(JSON.parse(readFileSync(join(root, 'scenarios', id + '.json'), 'utf8'))));
 
 /** 결정적인 뒤섞기 — 수신 순서가 뒤바뀐 상황을 재현하되 실행마다 달라지면 재현이 안 된다. */
