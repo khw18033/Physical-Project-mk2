@@ -104,5 +104,19 @@ export function useBlindTasks(): Readonly<Record<string, BlindTaskNote>> {
   return useSyncExternalStore(subscribeBlindRun, blindTasks, blindTasks);
 }
 
+// ── 「지도 장애물 덜 믿기」 스위치 (261204) ──────────────────────────────────────
+// 켜면 트윈이 장애물로 본 칸도 지나가고 그 자리에서 사각지대를 본다(plan.ts `soft`). 이 브라우저에 남는다.
+const SOFT_KEY = 'viz.blind.softOccupied';
+let soft = (() => { try { return globalThis.localStorage?.getItem(SOFT_KEY) === '1'; } catch { return false; } })();
+export function softOccupied(): boolean { return soft; }
+export function setSoftOccupied(next: boolean): void {
+  soft = next;
+  try { globalThis.localStorage?.setItem(SOFT_KEY, next ? '1' : '0'); } catch { /* 저장 못 해도 이번 판에는 쓴다 */ }
+  for (const l of listeners) l();
+}
+export function useSoftOccupied(): boolean {
+  return useSyncExternalStore(subscribeBlindRun, softOccupied, softOccupied);
+}
+
 /** 판이 끝나거나 새로 시작할 때. */
 export function resetBlindChoices(): void { choice = null; manual = null; tasks = {}; halted.clear(); }

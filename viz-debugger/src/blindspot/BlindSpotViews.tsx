@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ko, t } from '../i18n/dict.ts';
 import { useLang } from '../shared/language.ts';
-import { chooseBlind, setManualStart, useBlindRun, useBlindTasks, useManualStart } from './blindStore.ts';
+import { chooseBlind, setManualStart, setSoftOccupied, useBlindRun, useBlindTasks, useManualStart, useSoftOccupied } from './blindStore.ts';
 import { holdTwin, setTwinZone, useTwin } from './twinStore.ts';
 import { twinSummary, type Say } from './twinSummary.ts';
 import { TwinMiniMap } from './TwinMiniMap.tsx';
@@ -37,6 +37,17 @@ function LiveMiniMap({ width, height, legend = true, pick = false }: { width: nu
   </>;
 }
 
+/** 「지도 장애물 덜 믿기」 스위치 — 다음 경로 계산부터 쓴다. */
+function SoftMapToggle() {
+  useLang();
+  const on = useSoftOccupied();
+  return <label className="blind-soft" title={t('bs.soft.hint')}>
+    <input type="checkbox" checked={on} onChange={(event) => setSoftOccupied(event.target.checked)} />
+    {' '}{t('bs.soft.label')}
+    <small>{t('bs.soft.hint')}</small>
+  </label>;
+}
+
 /** 팔레트 뷰 노드 `twin-map`. 접힘은 작게, 확대는 크게 + 구역 바꾸기. */
 export function TwinMapNode({ zoom = false }: { zoom?: boolean }) {
   useLang();
@@ -49,6 +60,7 @@ export function TwinMapNode({ zoom = false }: { zoom?: boolean }) {
       <button type="submit">{t('bs.mm.zoneApply')}</button>
       <small>{t('bs.mm.zoneHint', { redis: twin.redis ?? '-' })}</small>
     </form>}
+    {zoom && <SoftMapToggle />}
   </div>;
 }
 
@@ -74,6 +86,8 @@ function valueText(value: unknown): string {
 
 /** 노드 상세에 미니맵을 넣는 노드. */
 const MAP_TASKS = new Set(['T-D1', 'T-D2', 'T-D3', 'T-D4', 'T-D5', 'T-D7', 'T-D8', 'T-D12']);
+/** 「지도 장애물 덜 믿기」 스위치를 보이는 노드 — 경로를 세우는 자리. */
+const SOFT_TASKS = new Set(['T-D2', 'T-D3', 'T-D4', 'T-D7']);
 
 /** 감시 노드 — 가 본 사각지대와 다음 재탐색. 끝없는 임무라 여기서 사람이 끝낸다. */
 function WatchPanel() {
@@ -123,6 +137,7 @@ export function BlindSpotFacts({ taskId }: { taskId: string }) {
       <button type="button" onClick={() => chooseBlind('abort')}>{t('bs.ask.abort')}</button>
     </div>}
     {taskId === 'T-D12' && <WatchPanel />}
+    {SOFT_TASKS.has(taskId) && <SoftMapToggle />}
     {picking && <p className="scan-facts__bad">{t('bs.facts.pickStart', { source: run?.source ?? '-' })}{manual === null ? '' : ` ${t('bs.facts.picked', { x: manual.x.toFixed(2), y: manual.y.toFixed(2), deg: manual.yawDeg })}`}</p>}
     {(MAP_TASKS.has(taskId) || picking) && <LiveMiniMap width={420} height={380} pick={picking} />}
   </section>;

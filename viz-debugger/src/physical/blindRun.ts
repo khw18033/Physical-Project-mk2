@@ -55,6 +55,8 @@ export type BlindDeps = {
   now(): number;
   manualStart(): (P2 & { yawDeg: number }) | null;
   takeChoice(): BlindChoice | null;
+  /** 「지도 장애물 덜 믿기」 — 켜져 있으면 트윈 occupied 칸을 비싼 칸으로만 본다(plan.ts `soft`). 판 중에 바꿔도 다음 계산부터 쓴다. */
+  softOccupied?(): boolean;
   update(patch: Partial<BlindRun>): void;
 };
 
@@ -258,6 +260,7 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
   };
 
   const coverage = (): TwinCoverageMsg => (deps.twin()?.coverage?.msg ?? null) as TwinCoverageMsg;
+  const soft = (): boolean => deps.softOccupied?.() === true;
   const visits: BlindVisit[] = [];
   let detours = 0;
   let replans = 0;
@@ -314,6 +317,7 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
       const warnings: string[] = [];
       if (!deps.frontLive()) warnings.push('bs.warn.noFront');
       if (twin.labels === null) warnings.push('bs.warn.noPeople');
+      if (soft() && !deps.frontLive()) warnings.push('bs.warn.softNoFront');
       deps.update({ note: null });
       deps.emit('T-D0', 'done', {
         key: twin.key, map_id: twin.map?.msg.map_id ?? null, coverage_age_s: twin.coverage?.ageMs === null || twin.coverage === null ? null : r2((twin.coverage.ageMs ?? 0) / 1000),
@@ -361,7 +365,7 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
       deps.update({ phase: 'plan', attempt: round });
       deps.emit('T-D2', round === 1 ? 'running' : 'rerunning', {}, round);
       const here0 = cur();
-      const plan: RoutePlan = planRoute(coverage(), here0, { discs: liveDiscs(discs, deps.now()), skip: [...skip, ...recent()] });
+      const plan: RoutePlan = planRoute(coverage(), here0, { discs: liveDiscs(discs, deps.now()), skip: [...skip, ...recent()], softOccupied: soft() });
       const clusters = plan.clusters.map((c) => ({ id: c.id, center: c.center, areaM2: c.areaM2, kind: c.kind }));
       deps.update({ clusters });
       deps.emit('T-D2', 'done', {
@@ -378,7 +382,8 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
           break;
         }
         // 갈 수 없다(관측 지점 · 길 없음, 로봇이 방 밖) — 판을 끝내지 않는다. 지금 묶음을 「가 봤지만 못 채움」으로 적고 감시로.
-        deps.emit('T-D3', 'failed', { reason: key, ...(plan.reason.vars ?? {}) }, round);
+        // 스위치가 꺼져 있으면 「지도 장애물 덜 믿기」를 권한다(트윈 장애물 칸에 막혀 못 가는 일이 많다 · 실측 261204).
+        deps.emit('T-D3', 'failed', { reason: key, ...(plan.reason.vars ?? {}), ...(!soft() && key !== 'bs.plan.robotOutside' ? { hint: 'bs.soft.tryHint' } : {}) }, round);
         for (const id of ['T-D4', 'T-D5', 'T-D9', 'T-D10']) deps.emit(id, 'not_executed', {});
         for (const c of plan.clusters) if (!recent().some((p) => sameBlind({ x0: coverage().x0, y0: coverage().y0, nx: coverage().nx, cell: coverage().cell_m }, c, p))) remember(c, null, false);
         deps.emit('T-D11', 'done', { result: 'bs.report.unreachable', why: key, cycle, visited: visits.length }, round);
@@ -396,7 +401,7 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
         blind: target.cluster.id, area_m2: target.cluster.areaM2, kind: target.cluster.kind,
         view: p2(target.view.at), face_deg: target.view.faceYawDeg, visible: target.view.visible,
       }, round);
-      deps.emit('T-D4', 'done', { length_m: plan.lengthM, waypoints: plan.path.map(p2) }, round);
+      deps.emit('T-D4', 'done', { length_m: plan.lengthM, waypoints: plan.path.map(p2), ...(soft() ? { soft_map: true } : {}) }, round);
 
       // 이동 (T-D5, 막히면 T-D6 → T-D7 → T-D8)
       let path: P2[] = plan.path;
@@ -417,7 +422,7 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
         }
         if (r.kind === 'deviated') {
           // 위치가 계획에서 벗어났다 — 돌발이 아니다. 같은 목표로 지금 자리에서 다시 센다(노드는 그대로, 상세에 적는다).
-          const again = planRoute(coverage(), cur(), { discs: liveDiscs(discs, deps.now()), onlyCluster: target.cluster.center });
+          const again = planRoute(coverage(), cur(), { discs: liveDiscs(discs, deps.now()), onlyCluster: target.cluster.center, softOccupied: soft() });
           if (!again.ok) return fail(moveTask, again.reason.key, { why: 'deviated' });
           path = again.path;
           deps.update({ path, note: { key: 'bs.note.deviated' } });
@@ -461,7 +466,7 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
         let found: Extract<RoutePlan, { ok: true }> | null = null;
         let tooLong = false;
         const tryPlan = () => {
-          const p = planRoute(coverage(), cur(), { discs: liveDiscs(discs, deps.now()), onlyCluster: target.cluster.center });
+          const p = planRoute(coverage(), cur(), { discs: liveDiscs(discs, deps.now()), onlyCluster: target.cluster.center, softOccupied: soft() });
           if (!p.ok) return null;
           if (p.lengthM > Math.max(remainingOld * L.detourRatioMax, remainingOld + 2)) { tooLong = true; return null; }
           return p;

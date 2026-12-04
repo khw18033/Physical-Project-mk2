@@ -20,7 +20,7 @@ import { blindSpotFlow } from '../scenarios/library.ts';
 import { holdObstaclePolling, obstacleState } from '../autodrive/obstacle.ts';
 import type { Front } from '../blindspot/blockage.ts';
 import {
-  manualStart, markBlindHalted, noteBlindTask, patchBlindRun, resetBlindChoices, setBlindRun, takeBlindChoice,
+  manualStart, markBlindHalted, noteBlindTask, patchBlindRun, resetBlindChoices, setBlindRun, softOccupied, takeBlindChoice,
 } from '../blindspot/blindStore.ts';
 import { holdTwin, twinState } from '../blindspot/twinStore.ts';
 import { scanBaseFor } from '../detect/scan/scanAddress.ts';
@@ -147,6 +147,7 @@ async function launch(missionId: string, runKey: number): Promise<void> {
     now: () => Date.now(),
     manualStart,
     takeChoice: takeBlindChoice,
+    softOccupied,
     update: patchBlindRun,
   };
   try {

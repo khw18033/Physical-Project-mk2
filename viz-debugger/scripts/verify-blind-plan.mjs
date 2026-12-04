@@ -119,6 +119,32 @@ let first;
   check(nextOne.ok && nextOne.target.cluster.id === 'B', `A 를 건너뛰었는데 B 를 안 골랐다: ${nextOne.ok ? nextOne.target.cluster.id : JSON.stringify(nextOne.reason)}`);
 }
 
+// ── 3-2. 지도 장애물 덜 믿기 (261204) ────────────────────────────────────
+// 실물 트윈은 360 깊이 지도의 바닥이 떠 보여 빈 바닥이 occupied 로 잡힌다(방 896칸 중 478칸). 방을 가로지르는
+// occupied 띠를 세우면, 스위치가 꺼졌을 때는 띠 너머 사각지대로 못 가고 켜면 띠를 건너 간다. 띠에 틈이 있으면 켜도 틈으로 돈다.
+{
+  const scene = mockScene();
+  const band = { x: [2.25, 2.75], y: [-3.0, 3.0], name: 'floor-looks-raised' };
+  const banded = { ...scene, obstacles: [...scene.obstacles, band] };
+  const cov = sceneCoverage(banded);
+  const strict = planRoute(cov, scene.start);
+  check(!strict.ok, `occupied 띠가 방을 가르는데 스위치 꺼짐에서 길을 냈다: ${strict.ok ? strict.target.cluster.id : ''}`);
+  const soft = planRoute(cov, scene.start, { softOccupied: true });
+  check(soft.ok, `스위치를 켰는데 띠 너머로 못 간다: ${soft.ok ? '' : JSON.stringify(soft.reason)}`);
+  // 켜면 띠가 시선도 막지 않아, 띠 앞에서 건너다보는 관측 지점이 설 수 있다(건너가는 것은 그 자리가 없을 때뿐).
+  if (soft.ok) controls.push(`지도 장애물 덜 믿기: 목표 ${soft.target.cluster.id}, 관측 지점 (${soft.target.view.at.x.toFixed(2)}, ${soft.target.view.at.y.toFixed(2)}), 보이는 비율 ${soft.target.view.visible}`);
+  // 띠에 틈(y 2.0~3.0)을 내면 켜도 빈 바닥으로 돈다 — occupied 를 비싼 칸으로 본다.
+  const gapped = { ...scene, obstacles: [...scene.obstacles, { ...band, y: [-3.0, 1.0] }] };
+  const covGap = sceneCoverage(gapped);
+  const viaGap = planRoute(covGap, scene.start, { softOccupied: true });
+  if (viaGap.ok) {
+    const gg = gridOf(covGap, [], ROBOT_R, true);
+    const onOcc = viaGap.path.slice(1, -1).filter((p) => { const i = cellOf(gg, p); return i !== null && gg.occupied[i]; }).length;
+    controls.push(`지도 장애물 덜 믿기: 띠 꺼짐 ${strict.ok ? '길 있음' : '길 없음'}, 켬 ${soft.ok ? soft.lengthM + ' m' : '없음'}, 틈 있는 띠에서 꺾는 점 중 occupied ${onOcc}개`);
+  }
+  check(viaGap.ok, `틈이 있는데 길이 없다: ${viaGap.ok ? '' : JSON.stringify(viaGap.reason)}`);
+}
+
 // ── 4. 채워짐 ───────────────────────────────────────────────────────────
 {
   const cells = [];
@@ -175,4 +201,4 @@ if (failures.length > 0) {
   for (const f of failures) console.error(`  - ${f}`);
   process.exit(1);
 }
-console.log('✅ verify:blind-plan — 사각지대 식 · 경로 · 재탐색 · 막힘 판정 · 방위 부호');
+console.log('✅ verify:blind-plan — 사각지대 식 · 경로 · 재탐색 · 막힘 판정 · 방위 부호 · 지도 장애물 덜 믿기');

@@ -24,6 +24,8 @@ export const VIEW_MAX_M = 1.5;
 /** 관측 지점에서 묶음 칸이 이 비율 넘게 보여야 쓴다. */
 export const VIEW_MIN_VISIBLE = 0.5;
 const UNKNOWN_COST = 3;
+/** 느슨한 지도에서 occupied 칸 비용 — 빈 바닥이 있으면 그쪽으로 돌고, 없을 때만 지난다. */
+export const SOFT_OCC_COST = 4;
 /** 로봇이 선 자리에서 이 안의 칸은 막힘(부풀림 · 일시 막힘)을 풀어 출발할 수 있게 한다. */
 export const START_CLEAR_M = 0.3;
 const LOS_STEP_M = 0.05;
@@ -38,6 +40,12 @@ export type Grid = {
   blind: Uint8Array;
   /** 0 = 갈 수 있음 · 1 = 못 감(막힘 · 부풀림 · 일시 막힘). */
   block: Uint8Array;
+  /**
+   * 느슨한 지도(「지도 장애물 덜 믿기」 스위치, 261204). 트윈의 occupied 칸을 못 가는 칸이 아니라 비싼 칸으로 보고,
+   * 시선도 막지 않으며, 관측 지점으로도 쓴다. 360 깊이 지도는 멀수록 바닥이 떠 보여 빈 바닥이 occupied 로 잡히기 때문이다
+   * (실측 261204: 방 안 896칸 중 478칸). 진짜 장애물은 로봇 앞 카메라 정지(blockage.ts)가 막는다.
+   */
+  soft: boolean;
 };
 
 export type Cluster = {
@@ -64,7 +72,7 @@ export function cellOf(g: Pick<Grid, 'x0' | 'y0' | 'nx' | 'ny' | 'cell'>, p: P2)
 }
 
 /** coverage → 격자. 일시 막힘 원(`discs`)은 부풀림과 같이 막는다. */
-export function gridOf(cov: TwinCoverageMsg, discs: readonly Disc[] = [], robotR = ROBOT_R): Grid {
+export function gridOf(cov: TwinCoverageMsg, discs: readonly Disc[] = [], robotR = ROBOT_R, soft = false): Grid {
   const n = cov.nx * cov.ny;
   const known = Uint8Array.from(cov.known, (v) => (v ? 1 : 0));
   const occupied = Uint8Array.from(cov.occupied ?? new Array(n).fill(0), (v) => (v ? 1 : 0));
@@ -75,7 +83,7 @@ export function gridOf(cov: TwinCoverageMsg, discs: readonly Disc[] = [], robotR
     if (!room[i]) continue;
     if ((!known[i] && !occupied[i]) || (known[i] && (cov.counts[i] ?? 0) === 0)) blind[i] = 1;
   }
-  const g: Grid = { x0: cov.x0, y0: cov.y0, nx: cov.nx, ny: cov.ny, cell: cov.cell_m, known, occupied, room, blind, block: new Uint8Array(n) };
+  const g: Grid = { x0: cov.x0, y0: cov.y0, nx: cov.nx, ny: cov.ny, cell: cov.cell_m, known, occupied, room, blind, block: new Uint8Array(n), soft };
   g.block = blockMask(g, discs, robotR);
   return g;
 }
@@ -84,7 +92,7 @@ export function gridOf(cov: TwinCoverageMsg, discs: readonly Disc[] = [], robotR
 export function blockMask(g: Omit<Grid, 'block'>, discs: readonly Disc[], robotR = ROBOT_R): Uint8Array {
   const n = g.nx * g.ny;
   const hard = new Uint8Array(n);
-  for (let i = 0; i < n; i += 1) if (g.occupied[i] || !g.room[i]) hard[i] = 1;
+  for (let i = 0; i < n; i += 1) if ((!g.soft && g.occupied[i]) || !g.room[i]) hard[i] = 1;
   const block = new Uint8Array(n);
   const reach = Math.ceil(robotR / g.cell);
   for (let i = 0; i < n; i += 1) {
@@ -158,7 +166,7 @@ export function sightBlocked(g: Grid, a: P2, b: P2): boolean {
     const i = cellOf(g, p);
     if (i === null) return true;
     if (i === from || i === to) continue;
-    if (g.occupied[i] || !g.room[i]) return true;
+    if ((!g.soft && g.occupied[i]) || !g.room[i]) return true;
   }
   return false;
 }
@@ -175,7 +183,7 @@ function passable(g: Grid, a: P2, b: P2): boolean {
   return true;
 }
 
-const costOf = (g: Grid, i: number): number => (g.known[i] ? 1 : UNKNOWN_COST);
+const costOf = (g: Grid, i: number): number => (g.known[i] ? 1 : g.soft && g.occupied[i] ? SOFT_OCC_COST : UNKNOWN_COST);
 
 /**
  * 한 출발점에서 모든 칸까지 최소 비용(Dijkstra, 8-이웃, 대각선은 양옆이 다 열렸을 때만). 비용 단위는 m × 칸 비용.
@@ -254,7 +262,8 @@ export function viewpointFor(g: Grid, c: Cluster, field: { cost: Float64Array })
     if (g.block[i] || !Number.isFinite(field.cost[i])) continue;
     // unseen 묶음 안으로는 들어가지 않는다(바닥을 모른다). unwatched 묶음은 바닥이 보였던 칸이라 들어가도 된다.
     if (inCluster.has(i) && c.kind === 'unseen') continue;
-    if (!g.known[i] && !inCluster.has(i)) continue;
+    // 바닥을 본 칸에만 선다. 느슨한 지도면 occupied 칸(떠 보이는 바닥일 수 있다)에도 선다.
+    if (!g.known[i] && !inCluster.has(i) && !(g.soft && g.occupied[i])) continue;
     const at = cellCenter(g, i);
     let near = Infinity;
     for (const j of c.cells) near = Math.min(near, dist(at, cellCenter(g, j)));
@@ -326,8 +335,8 @@ export type RoutePlan =
  * 사각지대 하나를 골라 경로를 낸다. `onlyCluster` 가 있으면 그 묶음(이름)만, `skip` 에 든 묶음은 빼고.
  * 고르는 기준: 넓고 잘 보이고 가까운 것 — `넓이 × 보이는 비율 ÷ (1 + 비용/5)`.
  */
-export function planRoute(cov: TwinCoverageMsg, from: P2, opts: { discs?: readonly Disc[]; onlyCluster?: P2 | null; skip?: readonly P2[] } = {}): RoutePlan {
-  const g = gridOf(cov, opts.discs ?? []);
+export function planRoute(cov: TwinCoverageMsg, from: P2, opts: { discs?: readonly Disc[]; onlyCluster?: P2 | null; skip?: readonly P2[]; softOccupied?: boolean } = {}): RoutePlan {
+  const g = gridOf(cov, opts.discs ?? [], ROBOT_R, opts.softOccupied === true);
   // 로봇이 이미 서 있는 자리 둘레는 막지 않는다 — 앞에 원이 서거나 벽 가까이 섰을 때 출발 칸이 막혀 길이 아예 없어진다.
   for (let i = 0; i < g.nx * g.ny; i += 1) {
     if (g.block[i] && !g.occupied[i] && g.room[i] && dist(cellCenter(g, i), from) <= START_CLEAR_M) g.block[i] = 0;
