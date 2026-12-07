@@ -6,6 +6,8 @@
  *                    T-D12(감시)는 가 본 사각지대 목록 · 다음 재탐색까지 남은 시간 · 「순찰 끝내기」
  *
  *   ReplayBar        임무 이력 다시보기(261204) — 시간 막대 · 재생. 그 시각의 지도 · 로봇 위치 · 지나온 길을 그린다(`blindTrack.ts`)
+ *   BackdropTools    실물 바탕(261207) — 켜기 · 진하기 · 판단 칸 · 어긋난 칸 표시 (`twinBackdrop.ts`). 시안 `사각지대탐지_시안_261207`
+ *   MapConfirmPanel  맵 확정 · 거절(261207) — 러너의 확정 제안을 보이고 명령을 보낸다. 결과는 러너가 맵을 저장할 때 온다
  *
  * 다시보기 중에는 노드 상세도 막대 시각까지의 기록 열로 채우고, 사람이 누르는 버튼(막힘 선택 · 순찰 끝내기 · 스위치 · 시작 찍기)은 감춘다.
  *
@@ -23,7 +25,12 @@ import {
 import { runAt, setBlindReplayCursor, twinAt, useBlindReplay, useReplayingRecord, type BlindReplay } from './blindTrack.ts';
 import { holdTwin, setTwinZone, useTwin } from './twinStore.ts';
 import { twinSummary, type Say } from './twinSummary.ts';
-import { TwinMiniMap } from './TwinMiniMap.tsx';
+import { TwinMiniMap, type MiniBackdrop } from './TwinMiniMap.tsx';
+import {
+  backdropImageUrl, holdBackdrop, rememberedBy, sendMapCmd, setBackdropSettings, useBackdrop, useBackdropSettings, useMapCmdSent,
+  type Backdrop,
+} from './twinBackdrop.ts';
+import { backdropAt } from './blindTrack.ts';
 
 const say = (s: Say) => t(s.key, s.vars);
 
@@ -81,32 +88,140 @@ function RecordedMiniMap({ replay, width, height, legend }: { replay: BlindRepla
   useLang();
   // 막대는 1초 단위로 그린다 — 재생 중 0.2초마다 격자를 다시 풀지 않게.
   const sec = Math.floor(replay.cursorSec);
+  const settings = useBackdropSettings();
+  const bd = useMemo(() => (settings.show ? backdropAt(replay.track, sec) : null), [replay.track, sec, settings.show]);
   const summary = useMemo(() => {
     const run = runAt(replay.track, sec);
-    return twinSummary(twinAt(replay.track, sec), run, { source: run?.source ?? null });
-  }, [replay.track, sec]);
+    return twinSummary(twinAt(replay.track, sec), run, { source: run?.source ?? null, backdrop: bd });
+  }, [replay.track, sec, bd]);
   return <>
     <ReplayBar replay={replay} />
-    <TwinMiniMap summary={summary} width={width} height={height} legend={legend} />
+    <TwinMiniMap summary={summary} width={width} height={height} legend={legend} {...backdropProps(bd, settings)} />
     <p className="twin-mini__ages">{t('bs.rp.hint')}</p>
   </>;
 }
 
+/** 바탕 → 미니맵 인자. 그림을 못 만들면(검사) 바탕 없이. */
+function backdropProps(bd: Backdrop | null, settings: { opacity: number; cells: boolean; ghost: boolean }): { backdrop: MiniBackdrop | null; backdropOpacity: number; cells: boolean; low: boolean } {
+  const url = bd === null ? null : backdropImageUrl(bd);
+  return {
+    backdrop: bd === null || url === null ? null : { url, x0: bd.x0, y0: bd.y0, nx: bd.nx, ny: bd.ny, cell: bd.cell },
+    backdropOpacity: settings.opacity, cells: settings.cells, low: settings.ghost,
+  };
+}
+
 function RealtimeMiniMap({ width, height, legend, pick }: { width: number; height: number; legend: boolean; pick: boolean }) {
   useLang();
-  useEffect(() => holdTwin(), []);
+  const settings = useBackdropSettings();
+  useEffect(() => (settings.show ? holdBackdrop() : holdTwin()), [settings.show]);
   const twin = useTwin();
   const run = useBlindRun();
-  const summary = useMemo(() => twinSummary(twin.latest, run, { error: twin.error, source: run?.source ?? null }), [twin, run]);
+  const got = useBackdrop();
+  const bd = settings.show ? got.backdrop : null;
+  const summary = useMemo(() => twinSummary(twin.latest, run, { error: twin.error, source: run?.source ?? null, backdrop: bd }), [twin, run, bd]);
+  const props = useMemo(() => backdropProps(bd, settings), [bd, settings]);
   return <>
-    <TwinMiniMap summary={summary} width={width} height={height} legend={legend} pick={pick ? setManualStart : undefined} />
+    <TwinMiniMap summary={summary} width={width} height={height} legend={legend} pick={pick ? setManualStart : undefined} {...props} />
     <p className="twin-mini__ages">
+      {settings.show && (bd !== null
+        ? `${t('bs.bd.age', { sec: bd.ageMs === null ? '-' : Math.round(bd.ageMs / 1000), points: bd.points.toLocaleString(), cm: Math.round(bd.cell * 100) })} `
+        : `${got.error !== null ? t('bs.bd.err', { why: got.error === 'shape' ? t('bs.twin.shape') : got.error }) : got.none ? t('bs.bd.none') : t('bs.bd.wait')} `)}
       {t('bs.mm.ages', {
         coverage: summary.ages.coverage ?? '-', robot: summary.ages.robot ?? '-', people: summary.ages.people ?? '-',
       })}
     </p>
     {summary.warnings.map((w, k) => <p key={k} className="twin-mini__warn">{say(w)}</p>)}
+    {settings.show && settings.cells && settings.ghost && summary.lowCells.length > 0 && <p className="twin-mini__warn twin-mini__low">{t('bs.bd.lowWarn', { n: summary.lowCells.length })}</p>}
   </>;
+}
+
+/** 실물 바탕 조작줄 (확대 화면). */
+function BackdropTools() {
+  useLang();
+  const s = useBackdropSettings();
+  return <div className="twin-map__tools">
+    <label><input type="checkbox" checked={s.show} onChange={(e) => setBackdropSettings({ show: e.target.checked })} /> {t('bs.bd.show')}</label>
+    <label className={s.show ? undefined : 'twin-map__off'}>{t('bs.bd.opacity')} <input type="range" min={0.2} max={1} step={0.05} value={s.opacity} disabled={!s.show}
+      onChange={(e) => setBackdropSettings({ opacity: Number(e.target.value) })} /> {Math.round(s.opacity * 100)}%</label>
+    <label><input type="checkbox" checked={s.cells} onChange={(e) => setBackdropSettings({ cells: e.target.checked })} /> {t('bs.bd.cells')}</label>
+    <label className={s.show && s.cells ? undefined : 'twin-map__off'} title={t('bs.bd.lowHint')}><input type="checkbox" checked={s.ghost} disabled={!s.show || !s.cells}
+      onChange={(e) => setBackdropSettings({ ghost: e.target.checked })} /> {t('bs.bd.low')}</label>
+  </div>;
+}
+
+/** Redis 항목 id 비교 — 같은 Redis 시계라 보낸 명령과 결과를 견준다. */
+function idAfter(a: string, b: string): boolean {
+  const [am, as] = a.split('-').map((v) => BigInt(v));
+  const [bm, bs] = b.split('-').map((v) => BigInt(v));
+  return am === bm ? as > bs : am > bm;
+}
+
+const CONFIRM_ARM_MS = 5000;
+const CMD_SLOW_S = 180;
+
+/** 맵 확정 · 거절 (확대 화면). 러너는 맵을 저장할 때(기본 120 초) 명령을 읽는다. */
+function MapConfirmPanel() {
+  useLang();
+  const twin = useTwin();
+  const sent = useMapCmdSent();
+  const [by, setBy] = useState(() => rememberedBy());
+  const [note, setNote] = useState('');
+  const [armed, setArmed] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  useEffect(() => { if (!armed) return undefined; const id = setTimeout(() => setArmed(false), CONFIRM_ARM_MS); return () => clearTimeout(id); }, [armed]);
+  const latest = twin.latest;
+  const mapId = latest?.map?.msg.map_id ?? null;
+  const proposal = latest?.proposal ?? null;
+  const result = latest?.confirmed ?? null;
+  // 제안은 지금 지도의 것이고, 그 뒤 확정 · 거절 결과가 없을 때만 「열린 제안」이다.
+  const open = proposal !== null && (mapId === null || proposal.msg.map_id === mapId) && (result === null || idAfter(proposal.id, result.id)) ? proposal : null;
+  const answered = sent !== null && sent.id !== null && result !== null && idAfter(result.id, sent.id) ? result : null;
+  const waitS = sent === null ? 0 : Math.max(0, Math.round((now - sent.sentAtMs) / 1000));
+  const resultText = (r: NonNullable<typeof result>) => (!r.msg.ok
+    ? t('bs.mc.failed', { why: r.msg.error ?? '-' })
+    : r.msg.cmd === 'confirm' ? t('bs.mc.confirmed', { version: r.msg.version ?? '-', by: r.msg.by ?? '-' }) : t('bs.mc.rejected', { by: r.msg.by ?? '-' }));
+  const send = (cmd: 'confirm' | 'reject') => {
+    const name = by.trim();
+    if (name === '') return;
+    void sendMapCmd({
+      cmd, map_id: (open?.msg.map_id ?? mapId), by: name, note: note.trim(),
+      ...(cmd === 'confirm' && open !== null && open.msg.work_saved_at_ms !== null ? { expect_work_saved_at_ms: open.msg.work_saved_at_ms } : {}),
+    });
+    setArmed(false);
+  };
+  const busy = sent !== null && (sent.sending || (sent.id !== null && answered === null && waitS < CMD_SLOW_S * 2));
+  const pct = (v: number | null) => (v === null ? '-' : Math.round(v * 100));
+  const m2 = (v: number | null) => (v === null ? '-' : v.toFixed(1));
+  return <section className="twin-map__confirm">
+    <h5>{t('bs.mc.title')} <small>{t('bs.mc.map', { id: mapId ?? '-' })}</small></h5>
+    {open !== null ? <div className="twin-map__proposal">
+      <p><b>{t('bs.mc.proposal', { score: pct(open.msg.score), sec: open.ageMs === null ? '-' : Math.round(open.ageMs / 1000) })}</b></p>
+      {open.msg.plateau && <p className="scan-facts__bad">{t('bs.mc.plateau')}</p>}
+      {open.msg.reason.length > 0 && <p>{t('bs.mc.reason', { text: open.msg.reason.join(', ') })}</p>}
+      {open.msg.diff !== null && <p>{t('bs.mc.diff', {
+        against: open.msg.diff.against ?? t('bs.mc.none'), known: m2(open.msg.diff.unknown_to_known_m2), occ: m2(open.msg.diff.free_to_occ_m2), free: m2(open.msg.diff.occ_to_free_m2),
+      })}</p>}
+    </div> : <p className="scan-facts__wait">{t('bs.mc.noProposal')}</p>}
+    <div className="twin-map__confirm-form">
+      <label>{t('bs.mc.by')} <input value={by} onChange={(e) => setBy(e.target.value)} size={10} maxLength={40} /></label>
+      <label>{t('bs.mc.note')} <input value={note} onChange={(e) => setNote(e.target.value)} size={22} maxLength={300} /></label>
+      <button type="button" disabled={by.trim() === '' || busy || mapId === null} onClick={() => (armed ? send('confirm') : setArmed(true))}>
+        {armed ? t('bs.mc.confirmAgain') : open !== null ? t('bs.mc.confirm') : t('bs.mc.confirmNow')}
+      </button>
+      {open !== null && <button type="button" disabled={by.trim() === '' || busy} onClick={() => send('reject')}>{t('bs.mc.reject')}</button>}
+    </div>
+    {by.trim() === '' && <p className="scan-facts__wait">{t('bs.mc.needBy')}</p>}
+    {sent !== null && <p className={sent.error !== null || answered?.msg.ok === false ? 'scan-facts__bad' : 'scan-facts__wait'}>
+      {sent.sending ? t('bs.mc.sending')
+        : sent.error !== null ? t('bs.mc.sendFail', { why: sent.error === 'noRedis' ? t('bs.twin.noRedis') : sent.error })
+        : answered !== null ? resultText(answered)
+        : waitS >= CMD_SLOW_S ? t('bs.mc.slow', { sec: waitS })
+        : t('bs.mc.waiting', { sec: waitS })}
+    </p>}
+    {sent === null && result !== null && <p className="scan-facts__wait">{t('bs.mc.last', { text: resultText(result) })}</p>}
+    <small>{t('bs.mc.hint')}</small>
+  </section>;
 }
 
 /** 「지도 장애물 덜 믿기」 스위치 — 다음 경로 계산부터 쓴다. */
@@ -127,6 +242,7 @@ export function TwinMapNode({ zoom = false }: { zoom?: boolean }) {
   const replaying = useReplayingRecord();
   const [zone, setZone] = useState(twin.zone);
   return <div className={`twin-map${zoom ? ' twin-map--zoom' : ''}`}>
+    {zoom && <BackdropTools />}
     <LiveMiniMap width={zoom ? 760 : 300} height={zoom ? 680 : 300} legend={zoom} />
     {zoom && !replaying && <form className="twin-map__zone" onSubmit={(event) => { event.preventDefault(); setTwinZone(zone.trim()); }}>
       <label>{t('bs.mm.zone')} <input value={zone} onChange={(event) => setZone(event.target.value)} size={10} /></label>
@@ -134,6 +250,7 @@ export function TwinMapNode({ zoom = false }: { zoom?: boolean }) {
       <small>{t('bs.mm.zoneHint', { redis: twin.redis ?? '-' })}</small>
     </form>}
     {zoom && !replaying && <SoftMapToggle />}
+    {zoom && !replaying && <MapConfirmPanel />}
   </div>;
 }
 

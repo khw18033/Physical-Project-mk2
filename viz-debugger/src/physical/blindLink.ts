@@ -24,6 +24,7 @@ import {
 } from '../blindspot/blindStore.ts';
 import { holdTwin, twinState } from '../blindspot/twinStore.ts';
 import { beginBlindTrack, endBlindTrack } from '../blindspot/blindTrack.ts';
+import { holdBackdrop } from '../blindspot/twinBackdrop.ts';
 import { scanBaseFor } from '../detect/scan/scanAddress.ts';
 import { VISION_STREAM_PORTS } from '../vision/presets.ts';
 import { visionSources } from '../vision/store.ts';
@@ -109,7 +110,9 @@ async function launch(missionId: string, runKey: number): Promise<void> {
   }
   if (client === null) { emit('T-D0', 'failed', { reason: 'bs.d0.noSocket', detail: t('mr.noSocket', { device }) }); patchBlindRun({ phase: 'failed' }); return; }
 
+  // 실물 바탕도 판 동안 받는다 — 임무 이력에 10분마다 한 장 싣는다(261207). 바뀌었을 때만 오가서 가볍다.
   const releaseTwin = holdTwin();
+  const releaseBackdrop = holdBackdrop();
   // 지도 · 경로를 시각과 함께 남긴다 — 임무 이력 다시보기의 시간 막대(261204).
   beginBlindTrack(missionId, runKey, elapsedSec);
   const releaseFront = holdObstaclePolling();
@@ -161,6 +164,7 @@ async function launch(missionId: string, runKey: number): Promise<void> {
     patchBlindRun({ phase: 'failed' });
   } finally {
     endBlindTrack();
+    releaseBackdrop();
     releaseTwin();
     releaseFront();
   }

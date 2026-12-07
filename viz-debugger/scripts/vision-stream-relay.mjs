@@ -42,16 +42,26 @@
  * **261203 — 다섯째 경로 `twin`.** 사각지대 탐지 임무와 「트윈 요약 맵」 노드가 data_stream 디지털 트윈 러너의
  * `twin_stream:<구역>` 에서 kind 마다 최신 한 건을 받는다(`twin-redis-latest.mjs`). 런처는 구역을 `twin` 으로 띄운다.
  *
- *   GET /vision-stream/twin?redis=<redis://host:port>&zone=<구역>   → `{ map, coverage, labels, hud, robots, … }` 요약 JSON
+ *   GET /vision-stream/twin?redis=<redis://host:port>&zone=<구역>   → `{ map, coverage, labels, hud, robots, proposal, confirmed, … }` 요약 JSON
+ *
+ * **261207 — 여섯째 · 일곱째 경로.** 트윈 요약 맵의 실물 바탕과 맵 확정 명령.
+ *
+ *   GET  /vision-stream/twin-backdrop?redis=…&zone=…[&since=<id>]   → 위에서 본 5 cm 칸 그림(`twin-backdrop.mjs`). since 가 같으면 `{ same }`
+ *   POST /vision-stream/twin-map-cmd?redis=…&zone=…  몸통 {cmd, map_id, by, note, expect_work_saved_at_ms}
+ *        → `twin_map_cmd:<구역>` 에 XADD 한 번(`twin-map-cmd.mjs`). **이 창구에서 Redis 에 쓰는 유일한 경로다.** 다른 경로는 GET 만 받는다.
  */
 
 import { KEY_PART, readLatest } from './vision-redis-latest.mjs';
 import { readPlacement } from './vision-redis-placement.mjs';
-import { readTwin } from './twin-redis-latest.mjs';
+import { readTwin, readTwinBackdrop } from './twin-redis-latest.mjs';
+import { mapCmdKey, sendMapCmd, validateMapCmd } from './twin-map-cmd.mjs';
 
 import { firstJpeg } from './autodrive-ai-relay.mjs';
 
 export const VISION_RELAY_URL = '/vision-stream';
+const KINDS = ['health', 'frame', 'latest', 'placement', 'twin', 'twin-backdrop', 'twin-map-cmd'];
+/** 명령 몸통 상한 — 명령은 짧은 JSON 하나다. */
+const MAX_CMD_BODY = 4096;
 
 const MODEL = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_FRAME_READ = 8 * 1024 * 1024;
@@ -66,15 +76,18 @@ export function visionRelayTarget(url) {
   const [path, query = ''] = String(url).split('?');
   if (!path.startsWith(`${VISION_RELAY_URL}/`)) return null;
   const kind = path.slice(VISION_RELAY_URL.length + 1);
-  if (kind !== 'health' && kind !== 'frame' && kind !== 'latest' && kind !== 'placement' && kind !== 'twin') return { error: '열린 경로는 health, frame, latest, placement, twin 다섯뿐입니다' };
+  if (!KINDS.includes(kind)) return { error: `열린 경로는 ${KINDS.join(', ')} 뿐입니다` };
   const params = new URLSearchParams(query);
   if (kind === 'latest') return redisTarget(params);
-  if (kind === 'twin') {
+  if (kind === 'twin' || kind === 'twin-backdrop' || kind === 'twin-map-cmd') {
     const got = redisAddress(params);
     if ('error' in got) return got;
     const zone = params.get('zone') ?? 'twin';
     if (!KEY_PART.test(zone)) return { error: '구역 이름 형식이 아닙니다' };
-    return { kind, ...got, key: `twin_stream:${zone}` };
+    if (kind === 'twin-map-cmd') return { kind, ...got, key: mapCmdKey(zone) };
+    const since = params.get('since');
+    if (kind === 'twin-backdrop' && since !== null && !/^\d{1,20}-\d{1,20}$/.test(since)) return { error: 'since 형식이 아닙니다' };
+    return { kind, ...got, key: `twin_stream:${zone}`, ...(kind === 'twin-backdrop' ? { since } : {}) };
   }
   if (kind === 'placement') {
     const got = redisAddress(params);
@@ -208,12 +221,58 @@ async function relayTwin(res, target, twinReader) {
   }
 }
 
-/** 미들웨어 본체. `fetcher` · `reader` · `placementReader` · `twinReader` 는 검사가 갈아 끼운다. */
-export function handleVisionStream(req, res, next, fetcher = globalThis.fetch, reader = readLatest, placementReader = readPlacement, twinReader = readTwin) {
+async function relayBackdrop(res, target, backdropReader) {
+  try {
+    const got = await backdropReader({ host: target.host, port: target.port, key: target.key, since: target.since ?? null });
+    send(res, 200, JSON.stringify(got), 'application/json; charset=utf-8');
+  } catch (error) {
+    fail(res, 502, `Redis 를 못 읽었습니다: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/** 몸통을 읽는다 — 상한을 넘으면 null. 검사는 `req.body`(글)를 줄 수 있다. */
+function readBody(req) {
+  if (typeof req.body === 'string') return Promise.resolve(req.body.length > MAX_CMD_BODY ? null : req.body);
+  return new Promise((resolve) => {
+    let size = 0;
+    const parts = [];
+    req.on('data', (chunk) => { size += chunk.length; if (size <= MAX_CMD_BODY) parts.push(chunk); });
+    req.on('end', () => resolve(size > MAX_CMD_BODY ? null : Buffer.concat(parts).toString('utf8')));
+    req.on('error', () => resolve(null));
+  });
+}
+
+async function relayMapCmd(req, res, target, cmdSender) {
+  const raw = await readBody(req);
+  if (raw === null) { fail(res, 413, '명령이 너무 깁니다'); return; }
+  let body;
+  try { body = JSON.parse(raw); } catch { fail(res, 400, '명령이 JSON 이 아닙니다'); return; }
+  const got = validateMapCmd(body);
+  if ('error' in got) { fail(res, 400, got.error); return; }
+  try {
+    const id = await cmdSender({ host: target.host, port: target.port, key: target.key, cmd: got.cmd });
+    send(res, 200, JSON.stringify({ ok: true, id, key: target.key, cmd: got.cmd }), 'application/json; charset=utf-8');
+  } catch (error) {
+    fail(res, 502, `Redis 에 명령을 못 넣었습니다: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/**
+ * 미들웨어 본체. `fetcher` · `reader` · `placementReader` · `twinReader` 는 검사가 갈아 끼운다.
+ * 261207 — 뒤의 `extra` 로 바탕 읽기(`backdropReader`) · 명령 보내기(`cmdSender`)도 갈아 끼운다.
+ */
+export function handleVisionStream(req, res, next, fetcher = globalThis.fetch, reader = readLatest, placementReader = readPlacement, twinReader = readTwin,
+  { backdropReader = readTwinBackdrop, cmdSender = sendMapCmd } = {}) {
   const target = visionRelayTarget(req.url ?? '');
   if (target === null) return next();
-  if ((req.method ?? 'GET') !== 'GET') { fail(res, 405, 'GET 만 받습니다'); return undefined; }
+  const method = req.method ?? 'GET';
   if ('error' in target) { fail(res, 400, target.error); return undefined; }
+  if (target.kind === 'twin-map-cmd') {
+    if (method !== 'POST') { fail(res, 405, '맵 확정 명령은 POST 만 받습니다'); return undefined; }
+    return relayMapCmd(req, res, target, cmdSender);
+  }
+  if (method !== 'GET') { fail(res, 405, 'GET 만 받습니다'); return undefined; }
+  if (target.kind === 'twin-backdrop') return relayBackdrop(res, target, backdropReader);
   if (target.kind === 'latest') return relayLatest(res, target, reader);
   if (target.kind === 'placement') return relayPlacement(res, target, placementReader);
   if (target.kind === 'twin') return relayTwin(res, target, twinReader);

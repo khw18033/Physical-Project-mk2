@@ -4,6 +4,9 @@
  * `twinSummary()` 결과만 그린다. **360 카메라 정면(지도 +x)을 늘 위로** 둔다 — 원점이 화면에서 움직이지 않는다.
  * 뷰 노드 `twin-map` 과 노드 상세(T-D1 · T-D2 · T-D3 · T-D4 · T-D7 · T-D8)가 같이 쓴다.
  * 화면 글자에는 가운뎃점과 줄표를 쓰지 않는다(11-30 문구 규칙).
+ *
+ * 261207 — `backdrop` 을 주면 data_stream 실물 점 지도(위에서 본 5 cm 칸 그림)를 맨 밑에 깐다. 그때 장애물 칸은 실물이 보이게
+ * 점선 테두리로 옅게, 바닥 칸은 그리지 않는다. 어긋난 칸(`summary.lowCells`)은 주황 빗금.
  */
 
 import { useState } from 'react';
@@ -12,9 +15,13 @@ import { useLang } from '../shared/language.ts';
 import { fromScreen, toScreen, yawTo, type P2 } from './frame.ts';
 import type { TwinSummary } from './twinSummary.ts';
 
+/** 깔 그림 — 주소와 지도 위 자리(칸 수 · 크기). */
+export type MiniBackdrop = { url: string; x0: number; y0: number; nx: number; ny: number; cell: number };
+
 const C = {
   room: '#fbfcfd', roomLine: '#aeb8c4', floor: '#eef3f8', occ: '#7b8794', blind: '#9a6bd8', target: '#7b3fc4',
   path: '#2d6fd6', old: '#9aa6b4', detour: '#e07a1f', person: '#d93636', robot: '#17693b', other: '#5d6b7a', cam: '#33475b',
+  occLine: '#4b5563', low: '#e07a1f',
 };
 
 function fanPoints(at: { sx: number; sy: number }, yawDeg: number, fovDeg: number, rangePx: number): string {
@@ -42,8 +49,9 @@ export type MiniPick = (pose: P2 & { yawDeg: number }) => void;
 /**
  * `pick` 을 주면 시작 위치 찍기 — 첫 클릭이 자리, 둘째 클릭이 바라보는 쪽이다(위치 특정이 안 될 때 · 계획서 §8 질문 5).
  */
-export function TwinMiniMap({ summary, width, height, legend = true, pick }: {
+export function TwinMiniMap({ summary, width, height, legend = true, pick, backdrop = null, backdropOpacity = 0.85, cells = true, low = true }: {
   summary: TwinSummary; width: number; height: number; legend?: boolean; pick?: MiniPick;
+  backdrop?: MiniBackdrop | null; backdropOpacity?: number; cells?: boolean; low?: boolean;
 }) {
   useLang();
   const [pickAt, setPickAt] = useState<P2 | null>(null);
@@ -71,16 +79,39 @@ export function TwinMiniMap({ summary, width, height, legend = true, pick }: {
 
   const plan = summary.plan;
   const unitLen = Math.min(scale, width / 4);
-  return <div className="twin-mini">
+  const real = backdrop !== null;
+  const clipId = `tm-clip-${width}-${height}`;
+  const hatchId = `tm-low-${width}-${height}`;
+  const bdBox = backdrop === null ? null : (() => {
+    const tl = S({ x: backdrop.x0 + backdrop.nx * backdrop.cell, y: backdrop.y0 + backdrop.ny * backdrop.cell });
+    return { x: tl.sx, y: tl.sy, w: backdrop.ny * backdrop.cell * scale, h: backdrop.nx * backdrop.cell * scale };
+  })();
+  return <div className={`twin-mini${real ? ' twin-mini--real' : ''}`}>
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t('bs.mm.aria')}
       onClick={onClick} style={pick === undefined ? undefined : { cursor: 'crosshair' }}>
+      <defs>
+        <clipPath id={clipId}><rect x={0} y={0} width={width} height={height} rx={6} /></clipPath>
+        <pattern id={hatchId} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width={6} height={6} fill={C.low} fillOpacity={0.12} />
+          <line x1={0} y1={0} x2={0} y2={6} stroke={C.low} strokeWidth={2.2} strokeOpacity={0.8} />
+        </pattern>
+      </defs>
       <rect x={0} y={0} width={width} height={height} rx={6} fill="#fff" />
-      {summary.roomOutline.length > 2 && <polygon points={poly(summary.roomOutline)} fill={C.room} stroke={C.roomLine} strokeWidth={1.5} />}
-      {summary.cells.map((c, k) => {
+      {summary.roomOutline.length > 2 && <polygon points={poly(summary.roomOutline)} fill={C.room} stroke={real ? 'none' : C.roomLine} strokeWidth={1.5} />}
+      {backdrop !== null && bdBox !== null && <image href={backdrop.url} x={bdBox.x} y={bdBox.y} width={bdBox.w} height={bdBox.h}
+        preserveAspectRatio="none" opacity={backdropOpacity} clipPath={`url(#${clipId})`} style={{ imageRendering: 'pixelated' }} />}
+      {real && summary.roomOutline.length > 2 && <polygon points={poly(summary.roomOutline)} fill="none" stroke={C.roomLine} strokeWidth={1.5} />}
+      {cells && summary.cells.map((c, k) => {
         const s = S({ x: c.x + summary.cell / 2, y: c.y + summary.cell / 2 });
+        if (real && c.kind === 'floor') return null;
+        if (real && c.kind === 'occ') return <rect key={k} x={s.sx} y={s.sy} width={cellPx} height={cellPx} fill={C.occLine} fillOpacity={0.16} stroke={C.occLine} strokeOpacity={0.7} strokeWidth={1} strokeDasharray="3 2" />;
         const fill = c.kind === 'occ' ? C.occ : c.kind === 'floor' ? C.floor : c.kind === 'target' ? C.target : C.blind;
-        const op = c.kind === 'occ' ? 0.85 : c.kind === 'floor' ? 1 : c.kind === 'target' ? 0.45 : 0.25;
+        const op = c.kind === 'occ' ? 0.85 : c.kind === 'floor' ? 1 : c.kind === 'target' ? (real ? 0.55 : 0.45) : (real ? 0.4 : 0.25);
         return <rect key={k} x={s.sx} y={s.sy} width={cellPx} height={cellPx} fill={fill} fillOpacity={op} />;
+      })}
+      {cells && low && summary.lowCells.map((c, k) => {
+        const s = S({ x: c.x + summary.cell, y: c.y + summary.cell });
+        return <rect key={`low-${k}`} x={s.sx} y={s.sy} width={cellPx} height={cellPx} fill={`url(#${hatchId})`} stroke={C.low} strokeWidth={1.2} strokeDasharray="4 2" />;
       })}
       {/* 시야 */}
       {summary.cameras.filter((c) => !c.pano && c.yawDeg !== null).map((c) => (
@@ -134,6 +165,8 @@ export function TwinMiniMap({ summary, width, height, legend = true, pick }: {
       <text x={width - pad - unitLen / 2} y={height - 12} textAnchor="middle" fontSize={10} fill="#3a4150">{unitLen === scale ? '1 m' : `${(unitLen / scale).toFixed(1)} m`}</text>
     </svg>
     {legend && <p className="twin-mini__legend">
+      {real && <><i className="twin-mini__real" />{t('bs.bd.l.real')}</>}
+      {real && cells && low && summary.lowCells.length > 0 && <><i style={{ background: C.low, opacity: 0.6 }} />{t('bs.bd.l.low')}</>}
       <i style={{ background: C.cam }} />{t('bs.mm.l.camera')}
       <i style={{ background: C.robot }} />{t('bs.mm.l.robot')}
       <i style={{ background: C.occ }} />{t('bs.mm.l.obstacle')}

@@ -58,6 +58,7 @@
     "verify:blind-track": "node scripts/verify-blind-track.mjs",
     "verify:blind-link": "node scripts/verify-blind-link.mjs",
     "verify:twin-map": "node scripts/verify-twin-map.mjs",
+    "verify:twin-backdrop": "node scripts/verify-twin-backdrop.mjs",
     "verify:panels-imagery": "node scripts/verify-panels-imagery.mjs",
     "verify:obstacle-sources": "node scripts/verify-obstacle-sources.mjs",
     "verify:media-cues": "node scripts/verify-media-cues.mjs",

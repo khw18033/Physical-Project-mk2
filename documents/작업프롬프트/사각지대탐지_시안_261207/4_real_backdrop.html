@@ -1,0 +1,67 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>사각지대 탐지: 실물 바탕 트윈 요약 맵 (방법 B 시안)</title>
+<link rel="stylesheet" href="base.css"><script src="realmap.js"></script>
+<style>
+  .node { border: 1px solid #c9d1dc; border-radius: 10px; background: #fbfcfd; box-shadow: 0 1px 3px rgba(20,30,50,.08); }
+  .node .bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid #e3e8ef; background: #fff; border-radius: 10px 10px 0 0; }
+  .node .bar b { font-size: 14px; }
+  .node .bar .kind { color: #6b7385; font-size: 11.5px; }
+  .node .bar .x { color: #8a93a3; font-size: 15px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 8px 12px 4px; font-size: 12.5px; }
+  .tools label { display: inline-flex; align-items: center; gap: 5px; }
+  .chk { width: 14px; height: 14px; border-radius: 3px; background: #2d6fd6; display: inline-grid; place-items: center; color: #fff; font-size: 10px; }
+  .chk.off { background: #fff; border: 1.5px solid #9aa6b4; }
+  .slider { width: 110px; height: 4px; background: linear-gradient(90deg,#2d6fd6 85%,#d5dbe3 85%); border-radius: 2px; position: relative; display: inline-block; }
+  .slider::after { content: ''; position: absolute; left: 85%; top: -5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff; border: 2px solid #2d6fd6; }
+  .zone { margin-left: auto; color: #6b7385; }
+  .zone .in { border: 1px solid #c9d1dc; border-radius: 4px; padding: 1px 8px; background: #fff; color: #17202b; }
+  .ages { color: #657286; font-size: 11.5px; padding: 2px 12px 6px; }
+  .ages b { color: #3a4150; }
+  .warn { color: #9a3412; font-size: 11.5px; padding: 0 12px 8px; }
+  .card { width: 320px; }
+  .card .ttl { display: flex; justify-content: space-between; padding: 6px 10px; font-size: 12.5px; border-bottom: 1px solid #e3e8ef; background: #fff; border-radius: 10px 10px 0 0; }
+  .card .ttl span { color: #6b7385; font-size: 11px; }
+  .side h3 { margin-top: 14px; }
+  .side h3:first-child { margin-top: 0; }
+  .flow { font-size: 12px; line-height: 1.65; color: #3a4150; background: #f6f8fb; border: 1px solid #e1e6ee; border-radius: 8px; padding: 10px 12px; margin-top: 6px; }
+  .flow code { background: #eaeef4; border-radius: 4px; padding: 0 4px; font-size: 11.5px; }
+</style></head>
+<body>
+<div class="panel" style="width:1320px">
+  <h2>트윈 요약 맵 (twin-map): 실물 점 지도를 바탕으로 깐 모습 (방법 B)</h2>
+  <p class="sub">시안 (2026-12-07). 왼쪽은 노드를 크게 연 화면, 오른쪽은 같은 노드의 접힌 카드와 바탕을 끈 모습. 점 지도와 값은 예시다. 화면 문구는 11-30 규칙대로 가운뎃점, 줄표를 쓰지 않는다.</p>
+  <div class="row">
+    <div class="node">
+      <div class="bar"><span><b>트윈 요약 맵</b> <span class="kind">뷰 노드 twin-map</span></span><span class="x">✕</span></div>
+      <div class="tools">
+        <label><span class="chk">✓</span> 실물 바탕</label>
+        <label>진하기 <span class="slider"></span> 85%</label>
+        <label><span class="chk">✓</span> 판단 칸 (장애물, 사각지대)</label>
+        <label><span class="chk">✓</span> 어긋난 칸 표시</label>
+        <label><span class="chk off"></span> 지도 장애물 덜 믿기</label>
+        <span class="zone">구역 <span class="in">twin</span></span>
+      </div>
+      <div class="ages"><b>실물 지도 12초 전</b> (점 41,280개, 5 cm 칸, 바닥 위 0.15 ~ 1.8 m), 사각지대 6초 전, 로봇 1초 전 (매칭), 카메라 2초 전</div>
+      <div id="main" style="padding:0 10px"></div>
+      <div class="warn">어긋난 칸 2곳: 트윈은 장애물로 보지만 실물 점 지도는 빈 바닥입니다 (먼 바닥이 떠 보임). 「지도 장애물 덜 믿기」를 켜면 그쪽으로도 길을 찾습니다</div>
+    </div>
+    <div class="side">
+      <h3>접힌 카드 (노드 요약)</h3>
+      <div class="node card"><div class="ttl"><b>트윈 요약 맵</b><span>실물 12초 전</span></div><div id="small" style="padding:6px 10px"></div></div>
+      <h3>실물 바탕 끔 (지금 화면과 같음)</h3>
+      <div class="node card"><div class="ttl"><b>트윈 요약 맵</b><span>바탕 끔</span></div><div id="off" style="padding:6px 10px"></div></div>
+      <h3>데이터 길</h3>
+      <div class="flow">
+        Redis <code>twin_stream:twin</code> 의 최신 <code>snapshot</code> (점 <code>points_b64</code>, 색 <code>colors_b64</code>)<br>
+        → 개발 서버 창구가 풀어서 위에서 본 5 cm 칸 색 그림으로 줄임 (snapshot 이 바뀔 때만 다시)<br>
+        → 화면은 그 그림을 바탕에 깔고, 지금처럼 coverage, robot_pose, labels, 계획을 위에 겹침<br>
+        Data_stream 코드와 런처는 그대로. 포트도 지금 쓰는 6380 하나.
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  drawRealMap(document.getElementById('main'), { w: 860, h: 760 });
+  drawRealMap(document.getElementById('small'), { w: 300, h: 300, small: true, legend: false });
+  drawRealMap(document.getElementById('off'), { w: 300, h: 300, small: true, legend: false, real: false });
+</script>
+</body></html>

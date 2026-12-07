@@ -16,6 +16,7 @@
  * | `people` | 사람 자리가 바뀌었을 때(1초에 한 번까지) | `[t, [[x, y], …]]` |
  * | `cams` | 고정 카메라 자세가 바뀌었을 때 | 트윈 `map.sources` · `labels.views` 그대로 |
  * | `plan` | 계획(목표 · 경로 · 버린 경로 · 막힘 · 단계)이 바뀌었을 때 | 실행기 상태에서 위치 · 꼬리를 뺀 것 |
+ * | `backdrops` | 실물 바탕(261207) — 처음 · 지도가 바뀔 때 · 10분마다 | 10 cm 칸 RGBH 글(`twinBackdrop.coarsenBackdrop`) |
  *
  * 한 시간 순찰이 수백 KB 안팎이다(위치 1초 · 격자 10초 기준).
  */
@@ -25,6 +26,7 @@ import type { P2 } from './frame.ts';
 import { isPerson } from './blockage.ts';
 import { blindRun, subscribeBlindRun, type BlindPhase, type BlindRun } from './blindStore.ts';
 import { subscribeTwin, twinState } from './twinStore.ts';
+import { backdropOfRecord, backdropState, coarsenBackdrop, subscribeBackdrop, type Backdrop } from './twinBackdrop.ts';
 import type { TwinCoverageMsg, TwinLatest, TwinMapMsg, TwinView } from './twinTypes.ts';
 import { isReplayingRecord, subscribeReplayMode } from '../record/replayMode.ts';
 
@@ -35,6 +37,14 @@ const POSE_IDLE_S = 5;
 const PEOPLE_MIN_S = 1;
 /** 사람 칸은 이 나이(초)를 넘으면 안 그린다 — 요약 맵의 실시간 기준(5초)과 같다. */
 const PEOPLE_STALE_S = 5;
+/** 실물 바탕은 이만큼(초)마다 한 장 — 한 장이 수십 KB 라 자주 싣지 않는다. 지도가 바뀌면 바로. */
+const BACKDROP_EVERY_S = 600;
+/** 실을 때 칸을 이만큼 성기게(5 cm → 10 cm). */
+const BACKDROP_COARSEN = 2;
+/** 한 장 상한(글자) — 넘으면 더 성기게. 기록 서버는 progress.json 6 MB 까지 받는다. */
+const BACKDROP_SHEET_MAX = 200_000;
+/** 판 하나의 바탕 글 합 상한 — 넘으면 지도가 바뀔 때만 싣는다. */
+const BACKDROP_TOTAL_MAX = 2_500_000;
 /** 다시보기 꼬리 상한 — 넘으면 고르게 솎는다. */
 const TRAIL_MAX = 2000;
 
@@ -45,6 +55,7 @@ export type TrackPose = [t: number, x: number, y: number, yaw: number, via: numb
 export type TrackCoverage = { t: number; cell_m: number; x0: number; y0: number; nx: number; ny: number; grid: string };
 export type TrackPeople = [t: number, people: [number, number][]];
 export type TrackCams = { t: number; sources: TwinMapMsg['sources']; views: readonly TwinView[] };
+export type TrackBackdrop = { t: number; mapId: string | null; cell: number; x0: number; y0: number; nx: number; ny: number; data: string };
 export type TrackPlan = {
   t: number;
   phase: BlindPhase;
@@ -70,6 +81,8 @@ export type BlindTrack = {
   people: TrackPeople[];
   cams: TrackCams[];
   plan: TrackPlan[];
+  /** 261207 — 실물 바탕. 그 전 기록에는 없다. */
+  backdrops?: TrackBackdrop[];
 };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -121,7 +134,7 @@ export function decodeGrid(c: TrackCoverage): TwinCoverageMsg | null {
 let track: BlindTrack | null = null;
 let clock: () => number = () => 0;
 let unsubscribe: (() => void) | null = null;
-const last = { coverage: '', people: '', peopleT: -Infinity, cams: '', plan: '' };
+const last = { coverage: '', people: '', peopleT: -Infinity, cams: '', plan: '', backdropId: '', backdropMap: '' as string | null, backdropT: -Infinity };
 
 function peopleOf(latest: TwinLatest): [number, number][] {
   const labels = latest.labels;
@@ -186,6 +199,18 @@ export function sampleBlindTrack(): void {
       last.peopleT = t;
       track.people.push([t, people]);
     }
+    const bd: Backdrop | null = backdropState().backdrop;
+    if (bd !== null && bd.id !== last.backdropId && (bd.mapId !== last.backdropMap || t - last.backdropT >= BACKDROP_EVERY_S)) {
+      const changed = bd.mapId !== last.backdropMap;
+      last.backdropId = bd.id;
+      last.backdropMap = bd.mapId;
+      last.backdropT = t;
+      const list = (track.backdrops ??= []);
+      const total = list.reduce((n, b) => n + b.data.length, 0);
+      let sheet = coarsenBackdrop(bd, BACKDROP_COARSEN);
+      for (let f = BACKDROP_COARSEN * 2; sheet.data.length > BACKDROP_SHEET_MAX && f <= 16; f *= 2) sheet = coarsenBackdrop(bd, f);
+      if (changed || total + sheet.data.length <= BACKDROP_TOTAL_MAX) list.push({ t, mapId: bd.mapId, ...sheet });
+    }
     const sources = latest.map?.msg.sources ?? [];
     const robotNames = new Set(Object.keys(latest.robots));
     const views = (latest.labels?.msg.views ?? []).filter((v) => !robotNames.has(v.source));
@@ -200,12 +225,14 @@ export function sampleBlindTrack(): void {
 /** 판이 서면 실행기 연결(`blindLink.ts`)이 부른다. 앞 판 기록은 버린다(이미 그 판 파일에 들어갔다). */
 export function beginBlindTrack(missionId: string, runKey: number, now: () => number): void {
   endBlindTrack();
-  track = { v: BLIND_TRACK_VERSION, missionId, runKey, pose: [], coverage: [], people: [], cams: [], plan: [] };
+  track = { v: BLIND_TRACK_VERSION, missionId, runKey, pose: [], coverage: [], people: [], cams: [], plan: [], backdrops: [] };
   clock = now;
   last.coverage = ''; last.people = ''; last.peopleT = -Infinity; last.cams = ''; last.plan = '';
+  last.backdropId = ''; last.backdropMap = ''; last.backdropT = -Infinity;
   const offTwin = subscribeTwin(sampleBlindTrack);
   const offRun = subscribeBlindRun(sampleBlindTrack);
-  unsubscribe = () => { offTwin(); offRun(); };
+  const offBackdrop = subscribeBackdrop(sampleBlindTrack);
+  unsubscribe = () => { offTwin(); offRun(); offBackdrop(); };
   sampleBlindTrack();
 }
 
@@ -318,6 +345,18 @@ export function twinAt(tr: BlindTrack, t: number): TwinLatest {
     hud: null,
     robots,
   };
+}
+
+const recordedBackdrops = new WeakMap<TrackBackdrop, Backdrop | null>();
+
+/** 그 시각의 실물 바탕(그 전 마지막 한 장). 없으면 null. 푼 것은 기억해 둔다(재생 중 다시 풀지 않게). */
+export function backdropAt(tr: BlindTrack, t: number): Backdrop | null {
+  const list = tr.backdrops ?? [];
+  const i = lastAt(list, t, (b) => b.t);
+  if (i < 0) return null;
+  const rec = list[i];
+  if (!recordedBackdrops.has(rec)) recordedBackdrops.set(rec, backdropOfRecord(rec, `rec-${rec.t}`));
+  return recordedBackdrops.get(rec) ?? null;
 }
 
 /** 그 시각의 계획 — 위치 · 꼬리는 트윈 칸(`twinAt` 의 robots)이 그린다. 계획 기록이 아직 없으면 null. */

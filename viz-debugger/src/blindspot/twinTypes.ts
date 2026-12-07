@@ -68,6 +68,33 @@ export type TwinLabelsMsg = {
 
 export type TwinHudMsg = { kind: 'hud'; ts_ms: number | null; localize: Record<string, unknown> | null };
 
+/** 맵 확정 제안 (data_stream `mapflow.py`, 261207). 점수 0~1, 사유는 러너가 쓴 글 그대로. */
+export type TwinProposalMsg = {
+  kind: 'map_proposal';
+  map_id: string;
+  ts_ms: number | null;
+  /** 제안한 work 판의 저장 시각 — 확정할 때 그대로 돌려보내면 그 뒤 지도가 바뀐 경우 러너가 거절한다. */
+  work_saved_at_ms: number | null;
+  score: number | null;
+  /** 더 채워지지 않아서 낸 제안(완성도가 문턱 아래일 수 있다). */
+  plateau: boolean;
+  reason: readonly string[];
+  missing: readonly string[];
+  diff: { against: string | null; unknown_to_known_m2: number | null; free_to_occ_m2: number | null; occ_to_free_m2: number | null } | null;
+};
+
+/** 확정 · 거절 명령의 결과 (data_stream `mapflow.py` `poll`). */
+export type TwinConfirmedMsg = {
+  kind: 'map_confirmed';
+  ts_ms: number | null;
+  ok: boolean;
+  cmd: 'confirm' | 'reject' | null;
+  map_id: string | null;
+  version: string | null;
+  by: string | null;
+  error: string | null;
+};
+
 /** 항목 하나. `ageMs` 는 스트림 시계(맨 위 항목)에서 잰 나이다. */
 export type TwinItem<T> = { id: string; atMs: number | null; ageMs: number | null; msg: T };
 
@@ -82,6 +109,9 @@ export type TwinLatest = {
   labels: TwinItem<TwinLabelsMsg> | null;
   hud: TwinItem<TwinHudMsg> | null;
   robots: Readonly<Record<string, TwinItem<TwinPoseMsg> | null>>;
+  /** 261207 — 맵 확정 제안 · 명령 결과. 옛 창구 · 검사 값에는 없다. */
+  proposal?: TwinItem<TwinProposalMsg> | null;
+  confirmed?: TwinItem<TwinConfirmedMsg> | null;
 };
 
 /** 창구 답이 이 모양인가 — 아니면 화면이 「창구 답 모양이 아님」으로 내려간다. */

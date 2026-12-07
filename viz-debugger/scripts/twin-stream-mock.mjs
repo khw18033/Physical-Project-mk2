@@ -2,10 +2,16 @@
  * scripts/twin-stream-mock.mjs (261203 신설 — 사각지대 탐지 · 가짜 디지털 트윈)
  *
  * **data_stream 트윈 러너 없이** `twin_stream:<구역>` 을 흉내 낸다. 작은 Redis(RESP) 서버라 가시화 창구
- * (`/vision-stream/twin`)가 진짜 Redis 처럼 붙는다. 받는 명령은 `XREVRANGE` 하나(창구와 같다) · `PING`.
+ * (`/vision-stream/twin`)가 진짜 Redis 처럼 붙는다. 받는 명령은 `XREVRANGE`(창구와 같다) · `XADD`(맵 확정 명령, 261207) · `PING`.
  *
  *   npm run twin:mock -- [--port 6390] [--zone twin] [--person none|stand|walk] [--coverage-every 10] [--no-robot]
+ *                        [--drift] [--proposal-every 60]
  *   → 연결 관리의 추론 스트림 Redis 칸에 redis://127.0.0.1:6390 을 넣는다.
+ *
+ * 261207 — snapshot 에 진짜 모양의 점(float16 · 색)을 싣는다. 바닥 · 책상 · 선반 · 캐비닛 · 벽, 360 에서 가구 뒤로 가려진 쐐기는 비운다.
+ * `--drift` 는 먼 바닥이 떠 보이는 자리(점이 바닥 위 20 ~ 30 cm, coverage 는 장애물)를 하나 더한다 — 「어긋난 칸」 표시를 볼 때.
+ * `--proposal-every N` 은 N 초마다 맵 확정 제안(map_proposal)을 낸다. 화면이 보낸 확정 · 거절 명령(`XADD twin_map_cmd:<구역>`)은
+ * 받아 두고 2 초 뒤 결과(map_confirmed)를 낸다 — 진짜 러너는 맵을 저장할 때(기본 120 초) 처리한다.
  *
  * 장면은 시안 그림(`documents/작업프롬프트/사각지대탐지_시안_261203/`)과 같은 방이다: 360 원점, 책상 · 선반 · 캐비닛,
  * 책상 뒤 사각지대 A, 선반 뒤 B. 로봇(robot1)은 출발 자리에 서 있다(이 가짜는 로봇 명령을 받지 않는다 — 실행기 검사는
@@ -16,6 +22,7 @@
 
 import net from 'node:net';
 import { encodeCommand, parseResp } from './vision-redis-latest.mjs';
+import { encodeBlocks } from './twin-backdrop.mjs';
 
 export function mockScene() {
   return {
@@ -37,6 +44,57 @@ export function mockScene() {
 }
 
 const inside = (p, r) => p.x >= r.x[0] && p.x < r.x[1] && p.y >= r.y[0] && p.y < r.y[1];
+
+/** 먼 바닥이 떠 보이는 자리 (`--drift`) — 점은 바닥 위 20 ~ 30 cm, coverage 는 장애물로 본다. */
+export const DRIFT_ZONE = { x: [5.5, 6.0], y: [1.75, 2.75], name: 'drift' };
+
+/** 위 장면에 `--drift` 자리를 더한 것. */
+export function driftScene(scene = mockScene()) {
+  return { ...scene, obstacles: [...scene.obstacles, DRIFT_ZONE] };
+}
+
+const OBJECT_LOOK = { desk: { z: 0.75, rgb: [150, 108, 70] }, shelf: { z: 1.8, rgb: [88, 92, 100] }, cabinet: { z: 1.2, rgb: [120, 136, 152] } };
+
+/** 결정적 난수 (점 지도가 판마다 같게). */
+function seeded(seed) { let v = seed; return () => { v = (v * 1103515245 + 12345) & 0x7fffffff; return v / 0x7fffffff; }; }
+
+/**
+ * 장면 → 점 `[[x, y, z, r, g, b], …]` (5 cm 간격). 360(원점)에서 가구 뒤로 가려진 바닥은 비운다.
+ * `drift` 자리는 바닥 대신 20 ~ 30 cm 높이에 바닥 색 점을 둔다.
+ */
+export function scenePoints(scene = mockScene()) {
+  const rnd = seeded(11);
+  const pts = [];
+  const step = 0.05;
+  const solid = scene.obstacles.filter((o) => o.name !== 'drift');
+  const shadowed = (x, y) => solid.some((o) => {
+    if (inside({ x, y }, o)) return false;
+    for (let k = 1; k < 20; k += 1) { const t = k / 20; if (inside({ x: x * t, y: y * t }, o)) return true; }
+    return false;
+  });
+  for (let x = scene.room.x[0] + step / 2; x < scene.room.x[1]; x += step) {
+    for (let y = scene.room.y[0] + step / 2; y < scene.room.y[1]; y += step) {
+      const p = { x, y };
+      const ob = scene.obstacles.find((o) => inside(p, o));
+      const wall = x > scene.room.x[1] - 0.1 || y < scene.room.y[0] + 0.1 || y > scene.room.y[1] - 0.1;
+      const n = 0.9 + rnd() * 0.2;
+      if (ob?.name === 'drift') { const v = 200 * n; pts.push([x, y, 0.2 + rnd() * 0.1, v, v - 8, v - 22]); continue; }
+      if (ob) { const look = OBJECT_LOOK[ob.name] ?? { z: 1.0, rgb: [100, 100, 100] }; pts.push([x, y, look.z, ...look.rgb.map((c) => Math.min(255, c * n))]); continue; }
+      if (wall) { const v = 165 * n; pts.push([x, y, 1.0 + rnd() * 0.9, v, v, v + 6]); continue; }
+      if (shadowed(x, y) || rnd() > Math.max(0.25, 1 - Math.hypot(x, y) / 10)) continue;
+      const v = 215 * n - Math.hypot(x, y) * 3;
+      pts.push([x, y, (rnd() - 0.5) * 0.02, v, v - 8, v - 22]);
+    }
+  }
+  return pts.map((q) => [q[0], q[1], q[2], Math.round(q[3]), Math.round(q[4]), Math.round(q[5])]);
+}
+
+const blockCache = new Map();
+function sceneBlocks(scene) {
+  const k = JSON.stringify(scene.obstacles);
+  if (!blockCache.has(k)) blockCache.set(k, encodeBlocks(scenePoints(scene)));
+  return blockCache.get(k);
+}
 
 /**
  * 장면 → coverage 메시지 (data_stream `coverage.compute` 와 같은 칸 뜻). `seenBy` 는 로봇이 바라보는 칸을 채운다
@@ -106,8 +164,8 @@ export function sceneMessages({ scene = mockScene(), t = 0, person = 'none', rob
     : person === 'walk' ? { x: 3.0, y: -2.2 + 2.0 * (0.5 + 0.5 * Math.sin(t / 3)) } : null;
   const snapshot = {
     schema: 'twin/1', zone_id: 'twin', map_id: mapId, seq, ts_ms: now, map_frame: 'map', voxel_m: 0.025, kind: 'snapshot',
-    // 진짜 지도처럼 무거운 점 덩어리 — 창구가 버려야 한다.
-    geometry: { blocks_added: [{ key: [0, 0, 0], n: 20000, points_b64: 'A'.repeat(160_000), colors_b64: 'B'.repeat(80_000), src: 'cam360' }], blocks_removed: [] },
+    // 진짜 지도처럼 무거운 점 덩어리 — 요약 창구는 버리고, 바탕 창구는 위에서 본 칸 그림으로 줄인다(261207).
+    geometry: { blocks_added: sceneBlocks(scene), blocks_removed: [] },
     snapshot_url: null, anchors: [],
     sources: [
       { source: 'cam360', frame: 'cam360/rig', T_map_frame: { xyz: [0, 0, 0.9], quat_xyzw: quatOfR(camR(0)) }, method: 'floor_plane', provider: 'mono360_depth', ts_ms: now },
@@ -176,8 +234,11 @@ function respOf(entries) {
   return Buffer.concat(parts);
 }
 
-/** RESP 서버. `streams` 는 키 → MockStream. `log` 에 받은 명령을 쌓는다(검사가 본다). */
-export function startRedisMock({ port = 6390, host = '127.0.0.1', streams, log = [] }) {
+/**
+ * RESP 서버. `streams` 는 키 → MockStream. `log` 에 받은 명령을 쌓는다(검사가 본다).
+ * 261207 — `XADD key [MAXLEN ~ n] * data <JSON>` 도 받는다(맵 확정 명령). 받으면 `onAdd(key, data, id)` 를 부른다.
+ */
+export function startRedisMock({ port = 6390, host = '127.0.0.1', streams, log = [], onAdd = null }) {
   const server = net.createServer((socket) => {
     let buf = Buffer.alloc(0);
     socket.on('data', (chunk) => {
@@ -191,7 +252,19 @@ export function startRedisMock({ port = 6390, host = '127.0.0.1', streams, log =
         log.push(args);
         const cmd = (args[0] ?? '').toUpperCase();
         if (cmd === 'PING') { socket.write('+PONG\r\n'); continue; }
-        if (cmd !== 'XREVRANGE') { socket.write(`-ERR mock knows only XREVRANGE\r\n`); continue; }
+        if (cmd === 'XADD') {
+          const key = args[1];
+          const at = args.indexOf('*');
+          if (at < 0 || args[at + 1] !== 'data' || args[at + 2] === undefined) { socket.write('-ERR mock XADD wants * data <json>\r\n'); continue; }
+          if (!streams.has(key)) streams.set(key, new MockStream(100));
+          let data;
+          try { data = JSON.parse(args[at + 2]); } catch { data = args[at + 2]; }
+          const id = streams.get(key).add(data);
+          socket.write(`$${Buffer.byteLength(id)}\r\n${id}\r\n`);
+          if (onAdd !== null) onAdd(key, data, id);
+          continue;
+        }
+        if (cmd !== 'XREVRANGE') { socket.write(`-ERR mock knows only XREVRANGE, XADD\r\n`); continue; }
         const [, key, end, start, , n] = args;
         const stream = streams.get(key);
         socket.write(stream === undefined ? '*0\r\n' : respOf(stream.revrange(end, start, Number(n ?? 10))));
@@ -210,15 +283,41 @@ if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^
   const person = arg('person', 'none');
   const coverageEvery = Number(arg('coverage-every', '10'));
   const robot = !process.argv.includes('--no-robot');
+  const drift = process.argv.includes('--drift');
+  const proposalEvery = Number(arg('proposal-every', '0'));
+  const scene = drift ? driftScene() : mockScene();
   const stream = new MockStream();
   const streams = new Map([[`twin_stream:${zone}`, stream]]);
-  await startRedisMock({ port, streams });
+  const mapId = 'twin-mock0001';
+  let savedAt = Date.now();
+  let version = 0;
+  // 화면이 보낸 확정 · 거절 → 2 초 뒤 결과 (진짜 러너는 맵 저장 때)
+  const onAdd = (key, data) => {
+    if (key !== `twin_map_cmd:${zone}` || data === null || typeof data !== 'object') return;
+    setTimeout(() => {
+      const by = data.by || 'web';
+      let res;
+      if (data.cmd === 'confirm' && data.expect_work_saved_at_ms !== undefined && data.expect_work_saved_at_ms !== savedAt) res = { ok: false, error: `제안 뒤 지도가 바뀜 (제안 ${data.expect_work_saved_at_ms} · 지금 ${savedAt})` };
+      else if (data.cmd === 'confirm') { version += 1; res = { ok: true, version: `v${String(version).padStart(4, '0')}` }; }
+      else if (data.cmd === 'reject') res = { ok: true };
+      else res = { ok: false, error: '모르는 명령' };
+      stream.add({ schema: 'twin/1', kind: 'map_confirmed', zone, ts_ms: Date.now(), cmd: data.cmd ?? null, map_id: data.map_id || mapId, by, version: null, error: null, ...res });
+      console.log(`맵 명령 ${data.cmd} (${by}) → ${res.ok ? res.version ?? '거절함' : res.error}`);
+    }, 2000);
+  };
+  await startRedisMock({ port, streams, onAdd });
   const t0 = Date.now();
   let tick = 0;
   let lastCov = -Infinity;
   const step = () => {
     const t = (Date.now() - t0) / 1000;
-    const { all, coverage } = sceneMessages({ t, person, robot, seq: tick });
+    const { all, coverage } = sceneMessages({ scene, t, person, robot, seq: tick, mapId });
+    if (proposalEvery > 0 && tick > 0 && tick % proposalEvery === 0) {
+      savedAt = Date.now();
+      stream.add({ schema: 'twin/1', kind: 'map_proposal', zone, map_id: mapId, ts_ms: savedAt, work_saved_at_ms: savedAt, score: 0.62, plateau: true,
+        reason: ['완성도 62%', '6번 그대로', '더 채워지지 않음'], metrics: { score: 0.62, missing: ['사각지대 38%'] },
+        diff: { against: version > 0 ? `v${String(version).padStart(4, '0')}` : null, unknown_to_known_m2: 1.5, free_to_occ_m2: 0.25, occ_to_free_m2: 0.5 } });
+    }
     // 러너처럼 1 초에 몇 건 — snapshot 은 2 초마다
     for (const msg of all) if (msg.kind !== 'snapshot' || tick % 2 === 0) stream.add(msg);
     if (t - lastCov >= coverageEvery) { stream.add(coverage); lastCov = t; }
@@ -226,5 +325,5 @@ if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^
   };
   step();
   setInterval(step, 1000);
-  console.log(`가짜 트윈 스트림: redis://127.0.0.1:${port} 키 twin_stream:${zone} (사람 ${person}, coverage ${coverageEvery}초마다${robot ? '' : ', 로봇 없음'})`);
+  console.log(`가짜 트윈 스트림: redis://127.0.0.1:${port} 키 twin_stream:${zone} (사람 ${person}, coverage ${coverageEvery}초마다${robot ? '' : ', 로봇 없음'}${drift ? ', 떠 보이는 바닥' : ''}${proposalEvery > 0 ? `, 확정 제안 ${proposalEvery}초마다` : ''})`);
 }

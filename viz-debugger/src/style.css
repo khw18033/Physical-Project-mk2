@@ -1713,6 +1713,23 @@ button.flight-armed:not(:disabled){color:#fff!important;border-color:#8f1d22!imp
 .blind-facts__watch ul{margin:0;padding-left:18px;font-size:12px}
 .blind-soft{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0;font-size:12px}
 .blind-soft small{flex-basis:100%;color:#657286}
+/* 실물 바탕 · 맵 확정 (261207) */
+.twin-mini--real svg{background:#f4f1ea}
+.twin-mini--real svg text{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+.twin-mini__legend i.twin-mini__real{background:linear-gradient(135deg,#d8cfbf,#8c8f96 55%,#b48a5f)}
+.twin-mini__low{color:#c2560c}
+.twin-map__tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:12px;margin:2px 0}
+.twin-map__tools label{display:inline-flex;align-items:center;gap:4px}
+.twin-map__tools input[type=range]{width:90px}
+.twin-map__off{opacity:.45}
+.twin-map__confirm{margin:8px 0;padding:8px 10px;border:1px solid #d9dee6;border-radius:6px;font-size:12px}
+.twin-map__confirm h5{margin:0 0 4px;font-size:13px}
+.twin-map__confirm h5 small{font-weight:400;color:#657286;margin-left:6px}
+.twin-map__confirm p{margin:2px 0}
+.twin-map__confirm>small{display:block;color:#657286;margin-top:4px}
+.twin-map__proposal{padding:4px 8px;background:#f3f7ff;border-left:3px solid #2f6fd6;border-radius:3px}
+.twin-map__confirm-form{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0 2px}
+.twin-map__confirm-form label{display:inline-flex;align-items:center;gap:4px}
 /* 사각지대 다시보기 시간 막대 (261204) */
 .blind-replay { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; font-size: 12px; }
 .blind-replay input[type='range'] { flex: 1 1 160px; min-width: 120px; }

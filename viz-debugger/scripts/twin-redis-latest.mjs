@@ -10,7 +10,12 @@
  *   robot_pose         로봇 위치 · 방향(yaw 반시계 +, 도) · 지나온 길. 로봇이 여럿이면 소스마다
  *   labels             탐지 이름의 지도 위치 · 추적 · 소스 시야(views)
  *   hud                위치 특정 시도 · 성공 수
- *   그 밖(objects · zones · wifi)은 이 임무에서 안 쓴다 — 건너뛴다
+ *   map_proposal       맵 확정 제안(점수 · 사유 · 바뀐 넓이) — 261207, 확정 · 거절은 사람이 화면에서(`twin-map-cmd.mjs`)
+ *   map_confirmed      확정 · 거절 명령의 결과(판 이름 · 오류) — 261207
+ *   그 밖(objects · zones · wifi · track_stats · event_note)은 이 임무에서 안 쓴다 — 건너뛴다
+ *
+ * **실물 바탕 (261207).** snapshot 의 점은 화면으로 넘기지 않는 대신, 여기서 위에서 본 5 cm 칸 그림으로 줄여 구역마다 쥔다
+ * (`twin-backdrop.mjs`). 화면은 `readTwinBackdrop` 으로 그 그림만 받는다(바뀌었을 때만).
  *
  * ## 읽는 방법 (계획서 §3-1)
  *
@@ -26,6 +31,7 @@
 
 import net from 'node:net';
 import { encodeCommand, parseResp } from './vision-redis-latest.mjs';
+import { rasterizeSnapshot } from './twin-backdrop.mjs';
 
 /** 한 쪽 크기 — snapshot 이 수백 KB 라 작게 넘긴다. */
 export const TWIN_PAGE = 20;
@@ -113,6 +119,29 @@ export function slimTwinMessage(msg) {
     }) : [];
     return { kind, ts_ms: num(msg.ts_ms), labels, tracks, views };
   }
+  if (kind === 'map_proposal') {
+    if (typeof msg.map_id !== 'string') return null;
+    const reason = Array.isArray(msg.reason) ? msg.reason.filter((r) => typeof r === 'string') : [];
+    const metrics = msg.metrics !== null && typeof msg.metrics === 'object' && !Array.isArray(msg.metrics) ? msg.metrics : {};
+    const missing = Array.isArray(metrics.missing) ? metrics.missing.filter((r) => typeof r === 'string') : [];
+    const diff = msg.diff !== null && typeof msg.diff === 'object' && !Array.isArray(msg.diff) ? msg.diff : null;
+    return {
+      kind, map_id: msg.map_id, ts_ms: num(msg.ts_ms), work_saved_at_ms: num(msg.work_saved_at_ms), score: num(msg.score),
+      plateau: msg.plateau === true, reason, missing,
+      diff: diff === null ? null : {
+        against: typeof diff.against === 'string' ? diff.against : null,
+        unknown_to_known_m2: num(diff.unknown_to_known_m2), free_to_occ_m2: num(diff.free_to_occ_m2), occ_to_free_m2: num(diff.occ_to_free_m2),
+      },
+    };
+  }
+  if (kind === 'map_confirmed') {
+    const cmd = msg.cmd === 'confirm' || msg.cmd === 'reject' ? msg.cmd : null;
+    return {
+      kind, ts_ms: num(msg.ts_ms), ok: msg.ok === true, cmd, map_id: typeof msg.map_id === 'string' ? msg.map_id : null,
+      version: typeof msg.version === 'string' ? msg.version : null, by: typeof msg.by === 'string' ? msg.by : null,
+      error: typeof msg.error === 'string' ? msg.error : null,
+    };
+  }
   if (kind === 'hud') {
     const localize = msg.localize !== null && typeof msg.localize === 'object' && !Array.isArray(msg.localize) ? msg.localize : null;
     return { kind, ts_ms: num(msg.ts_ms), localize };
@@ -157,7 +186,7 @@ export function prevId(id) {
 
 /** 빈 상태. */
 export function emptyTwinState() {
-  return { topId: null, topAtMs: null, topChangedAt: null, latest: { map: null, coverage: null, labels: null, hud: null }, robots: {} };
+  return { topId: null, topAtMs: null, topChangedAt: null, latest: { map: null, coverage: null, labels: null, hud: null, map_proposal: null, map_confirmed: null }, robots: {} };
 }
 
 /**
@@ -182,7 +211,7 @@ export function mergeEntries(state, entries, nowMs = Date.now()) {
       if (have === undefined || compareId(got.id, have.id) > 0) next.robots[slim.source] = item;
       continue;
     }
-    const have = next.latest[slim.kind];
+    const have = next.latest[slim.kind] ?? null;
     if (have === null || compareId(got.id, have.id) > 0) next.latest[slim.kind] = item;
   }
   // 지도가 바뀌었다 — 그 지도 첫 항목보다 오래된 것은 다른 좌표계다.
@@ -215,6 +244,8 @@ export function twinView(state, key, nowMs = Date.now()) {
     coverage: wrap(state.latest.coverage),
     labels: wrap(state.latest.labels),
     hud: wrap(state.latest.hud),
+    proposal: wrap(state.latest.map_proposal ?? null),
+    confirmed: wrap(state.latest.map_confirmed ?? null),
     robots: Object.fromEntries(Object.entries(state.robots).map(([src, item]) => [src, wrap(item)])),
   };
 }
@@ -265,6 +296,7 @@ export async function readTwin({ host, port, key, range = readRange, nowMs = () 
     while (scanned < TWIN_SCAN_MAX) {
       const entries = await range({ host, port, key, end, start: '-', count: TWIN_PAGE });
       if (entries.length === 0) break;
+      noteSnapshots(at, entries);
       state = mergeEntries(state, entries, nowMs());
       scanned += entries.length;
       if (foundWanted(state) || entries.length < TWIN_PAGE) break;
@@ -274,8 +306,62 @@ export async function readTwin({ host, port, key, range = readRange, nowMs = () 
     }
   } else {
     const entries = await range({ host, port, key, end: '+', start: nextId(state.topId), count: TWIN_TAIL_MAX });
+    noteSnapshots(at, entries);
     state = mergeEntries(state, entries, nowMs());
   }
   cache.set(at, state);
   return twinView(state, key, nowMs());
+}
+
+// ── 실물 바탕 (261207) ──────────────────────────────────────────────────────
+
+/** 바탕 그림을 찾으러 거꾸로 넘길 때 한 쪽 — snapshot 한 건이 수 MB 일 수 있어 작게. */
+export const BACKDROP_PAGE = 4;
+/** 구역(`host:port/key`)마다 마지막 바탕 그림 `{ id, atMs, raster }`. */
+const backdrops = new Map();
+const missedAt = new Map();
+export const BACKDROP_RESCAN_MS = 10_000;
+
+/** 받은 항목(새것이 앞) 가운데 가장 새 snapshot 을 그림으로 줄여 둔다. 이미 쥔 것보다 새것일 때만. */
+export function noteSnapshots(at, entries, cache = backdrops) {
+  for (const entry of entries) {
+    const got = entryMessage(entry);
+    if (got === null || got.msg?.kind !== 'snapshot') continue;
+    const have = cache.get(at);
+    if (have !== undefined && compareId(got.id, have.id) <= 0) return;
+    const raster = rasterizeSnapshot(got.msg);
+    if (raster !== null) cache.set(at, { id: got.id, atMs: got.atMs, raster });
+    return;
+  }
+}
+
+/**
+ * 바탕 그림 한 번 묻기. `since` 가 지금 쥔 것과 같으면 `{ same: true, id }` 만(그림이 안 바뀜).
+ * 아직 없으면 스트림을 거꾸로 넘겨 가장 새 snapshot 을 찾는다(최대 200 건). 그래도 없으면 `{ id: null }`.
+ * 나이(`ageMs`)는 요약(`readTwin`)과 같은 스트림 시계로 잰다.
+ */
+export async function readTwinBackdrop({ host, port, key, since = null, range = readRange, cache = backdrops, twinCache = caches, nowMs = () => Date.now() }) {
+  const at = `${host}:${port}/${key}`;
+  // snapshot 이 없던 스트림을 묻는 때마다 200 건씩 다시 넘기지 않게 — 10 초에 한 번만 다시 찾는다.
+  if (!cache.has(at) && nowMs() - (missedAt.get(at) ?? -Infinity) >= BACKDROP_RESCAN_MS) {
+    missedAt.set(at, nowMs());
+    let end = '+';
+    let scanned = 0;
+    while (scanned < TWIN_SCAN_MAX && !cache.has(at)) {
+      const entries = await range({ host, port, key, end, start: '-', count: BACKDROP_PAGE });
+      if (entries.length === 0) break;
+      noteSnapshots(at, entries, cache);
+      scanned += entries.length;
+      if (entries.length < BACKDROP_PAGE) break;
+      const last = entryMessage(entries[entries.length - 1])?.id ?? null;
+      end = last === null ? null : prevId(last);
+      if (end === null) break;
+    }
+  }
+  const have = cache.get(at);
+  if (have === undefined) return { key, id: null };
+  const top = twinCache.get(at)?.topAtMs ?? null;
+  const ageMs = top === null || have.atMs === null ? null : Math.max(0, top - have.atMs);
+  if (since !== null && since === have.id) return { key, id: have.id, same: true, ageMs };
+  return { key, id: have.id, atMs: have.atMs, ageMs, ...have.raster };
 }

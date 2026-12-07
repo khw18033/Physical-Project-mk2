@@ -13,6 +13,7 @@ import { cellCenter, clustersOf, gridOf } from './plan.ts';
 import { isPerson } from './blockage.ts';
 import type { BlindRun } from './blindStore.ts';
 import type { TwinLatest } from './twinTypes.ts';
+import { lowObstacleCells, type Backdrop } from './twinBackdrop.ts';
 
 export type Say = { key: string; vars?: Record<string, string | number> };
 
@@ -42,6 +43,8 @@ export type TwinSummary = {
   /** 그림을 못 그리거나 덜 그리는 사유 — 화면에 그대로 적는다. */
   warnings: readonly Say[];
   mapId: string | null;
+  /** 어긋난 칸(261207) — 트윈은 장애물인데 실물 점이 바닥 가까이에만 있는 칸. 칸 왼쪽 아래 모서리. 바탕이 없으면 빈 목록. */
+  lowCells: readonly P2[];
 };
 
 const STALE = { coverageMs: 30_000, robotMs: 5_000, quietMs: 8_000 };
@@ -63,12 +66,12 @@ function hull(points: readonly P2[]): P2[] {
 export function twinSummary(
   latest: TwinLatest | null,
   run: BlindRun | null,
-  opts: { error?: string | null; source?: string | null } = {},
+  opts: { error?: string | null; source?: string | null; backdrop?: Pick<Backdrop, 'mapId' | 'cell' | 'x0' | 'y0' | 'nx' | 'ny' | 'bytes'> | null } = {},
 ): TwinSummary {
   const warnings: Say[] = [];
   const out: TwinSummary = {
     cell: 0.25, bounds: { xMin: -1, xMax: 4, yMin: -2.5, yMax: 2.5 }, cells: [], roomOutline: [], cameras: [], robots: [], people: [],
-    blindLabels: [], plan: null, ages: { coverage: null, robot: null, people: null }, warnings, mapId: null,
+    blindLabels: [], plan: null, ages: { coverage: null, robot: null, people: null }, warnings, mapId: null, lowCells: [],
   };
   if (opts.error) warnings.push({ key: 'bs.mm.relayErr', vars: { why: opts.error } });
   if (latest === null || latest.topId === null) {
@@ -106,6 +109,11 @@ export function twinSummary(
     const h = c.cell_m / 2;
     out.roomOutline = hull(roomPts.flatMap((p) => [{ x: p.x - h, y: p.y - h }, { x: p.x + h, y: p.y - h }, { x: p.x - h, y: p.y + h }, { x: p.x + h, y: p.y + h }]));
     pts.push({ x: c.x0, y: c.y0 }, { x: c.x0 + c.nx * c.cell_m, y: c.y0 + c.ny * c.cell_m });
+    // 어긋난 칸 — 바탕이 같은 지도일 때만(다른 map_id 면 좌표가 다르다).
+    const bd = opts.backdrop ?? null;
+    if (bd !== null && (bd.mapId === null || out.mapId === null || bd.mapId === out.mapId)) {
+      out.lowCells = lowObstacleCells(c, bd).map((i) => ({ x: c.x0 + (i % c.nx) * c.cell_m, y: c.y0 + Math.floor(i / c.nx) * c.cell_m }));
+    }
     const clusters = run?.clusters?.length ? run.clusters : clustersOf(g);
     out.blindLabels = clusters.map((k) => ({ id: k.id, x: k.center.x, y: k.center.y, target: run?.target?.id === k.id }));
   }
