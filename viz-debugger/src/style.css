@@ -1713,3 +1713,9 @@ button.flight-armed:not(:disabled){color:#fff!important;border-color:#8f1d22!imp
 .blind-facts__watch ul{margin:0;padding-left:18px;font-size:12px}
 .blind-soft{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0;font-size:12px}
 .blind-soft small{flex-basis:100%;color:#657286}
+/* 사각지대 다시보기 시간 막대 (261204) */
+.blind-replay { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; font-size: 12px; }
+.blind-replay input[type='range'] { flex: 1 1 160px; min-width: 120px; }
+.blind-replay__at { font-variant-numeric: tabular-nums; }
+.blind-replay__times { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; font-size: 12px; }
+.blind-replay__times h5 { flex-basis: 100%; margin: 0; }

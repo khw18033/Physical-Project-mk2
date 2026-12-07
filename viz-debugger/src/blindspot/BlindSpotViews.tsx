@@ -5,6 +5,10 @@
  *   BlindSpotFacts   노드 상세(T-D0 ~ T-D13) — 사유 · 수치를 사람 말로, 몇 노드에는 미니맵과 버튼
  *                    T-D12(감시)는 가 본 사각지대 목록 · 다음 재탐색까지 남은 시간 · 「순찰 끝내기」
  *
+ *   ReplayBar        임무 이력 다시보기(261204) — 시간 막대 · 재생. 그 시각의 지도 · 로봇 위치 · 지나온 길을 그린다(`blindTrack.ts`)
+ *
+ * 다시보기 중에는 노드 상세도 막대 시각까지의 기록 열로 채우고, 사람이 누르는 버튼(막힘 선택 · 순찰 끝내기 · 스위치 · 시작 찍기)은 감춘다.
+ *
  * 실행기 모듈(`physical/blindLink.ts`)을 끌어오지 않는다 — 사람이 누르는 것은 `blindStore.ts` 에 적고 실행기가 읽는다.
  * 화면 글자에는 가운뎃점과 줄표를 쓰지 않는다(11-30 문구 규칙 · 계획서 §6-2).
  */
@@ -12,15 +16,83 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ko, t } from '../i18n/dict.ts';
 import { useLang } from '../shared/language.ts';
-import { chooseBlind, setManualStart, setSoftOccupied, useBlindRun, useBlindTasks, useManualStart, useSoftOccupied } from './blindStore.ts';
+import { traceEvents } from '../data/trace.ts';
+import {
+  chooseBlind, setManualStart, setSoftOccupied, useBlindRun, useBlindTasks, useManualStart, useSoftOccupied, type BlindRun, type BlindTaskNote,
+} from './blindStore.ts';
+import { runAt, setBlindReplayCursor, twinAt, useBlindReplay, useReplayingRecord, type BlindReplay } from './blindTrack.ts';
 import { holdTwin, setTwinZone, useTwin } from './twinStore.ts';
 import { twinSummary, type Say } from './twinSummary.ts';
 import { TwinMiniMap } from './TwinMiniMap.tsx';
 
 const say = (s: Say) => t(s.key, s.vars);
 
-/** 요약 미니맵 하나 — 보는 동안 트윈을 붙잡는다. */
+/** 판 시작부터 초 → `m:ss` · `h:mm:ss`. */
+export function clockText(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+const SPEEDS = [1, 5, 20, 60] as const;
+const PLAY_TICK_MS = 200;
+
+/** 다시보기 시간 막대 — 막대 시각은 모든 지도 · 노드 상세가 함께 쓴다. */
+function ReplayBar({ replay }: { replay: BlindReplay }) {
+  useLang();
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState<number>(SPEEDS[1]);
+  useEffect(() => {
+    if (!playing) return undefined;
+    const id = setInterval(() => {
+      const now = replay.cursorSec;
+      if (now >= replay.endSec) { setPlaying(false); return; }
+      setBlindReplayCursor(now + (speed * PLAY_TICK_MS) / 1000);
+    }, PLAY_TICK_MS);
+    return () => clearInterval(id);
+  }, [playing, speed, replay]);
+  return <div className="blind-replay">
+    <button type="button" onClick={() => {
+      if (!playing && replay.cursorSec >= replay.endSec) setBlindReplayCursor(0);
+      setPlaying(!playing);
+    }}>{playing ? t('bs.rp.pause') : t('bs.rp.play')}</button>
+    <input type="range" min={0} max={replay.endSec} step={1} value={replay.cursorSec} aria-label={t('bs.rp.seek')}
+      onChange={(event) => { setPlaying(false); setBlindReplayCursor(Number(event.target.value)); }} />
+    <span className="blind-replay__at">{t('bs.rp.at', { now: clockText(replay.cursorSec), end: clockText(replay.endSec) })}</span>
+    <label>{t('bs.rp.speed')} <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+      {SPEEDS.map((v) => <option key={v} value={v}>{t('bs.rp.x', { n: v })}</option>)}
+    </select></label>
+  </div>;
+}
+
+/** 요약 미니맵 하나. 실시간이면 보는 동안 트윈을 붙잡고, 다시보기면 기록의 그 시각을 그린다. */
 function LiveMiniMap({ width, height, legend = true, pick = false }: { width: number; height: number; legend?: boolean; pick?: boolean }) {
+  useLang();
+  const replaying = useReplayingRecord();
+  const replay = useBlindReplay();
+  if (replay !== null) return <RecordedMiniMap replay={replay} width={width} height={height} legend={legend} />;
+  if (replaying) return <p className="scan-facts__wait">{t('bs.rp.none')}</p>;
+  return <RealtimeMiniMap width={width} height={height} legend={legend} pick={pick} />;
+}
+
+function RecordedMiniMap({ replay, width, height, legend }: { replay: BlindReplay; width: number; height: number; legend: boolean }) {
+  useLang();
+  // 막대는 1초 단위로 그린다 — 재생 중 0.2초마다 격자를 다시 풀지 않게.
+  const sec = Math.floor(replay.cursorSec);
+  const summary = useMemo(() => {
+    const run = runAt(replay.track, sec);
+    return twinSummary(twinAt(replay.track, sec), run, { source: run?.source ?? null });
+  }, [replay.track, sec]);
+  return <>
+    <ReplayBar replay={replay} />
+    <TwinMiniMap summary={summary} width={width} height={height} legend={legend} />
+    <p className="twin-mini__ages">{t('bs.rp.hint')}</p>
+  </>;
+}
+
+function RealtimeMiniMap({ width, height, legend, pick }: { width: number; height: number; legend: boolean; pick: boolean }) {
   useLang();
   useEffect(() => holdTwin(), []);
   const twin = useTwin();
@@ -52,15 +124,16 @@ function SoftMapToggle() {
 export function TwinMapNode({ zoom = false }: { zoom?: boolean }) {
   useLang();
   const twin = useTwin();
+  const replaying = useReplayingRecord();
   const [zone, setZone] = useState(twin.zone);
   return <div className={`twin-map${zoom ? ' twin-map--zoom' : ''}`}>
     <LiveMiniMap width={zoom ? 760 : 300} height={zoom ? 680 : 300} legend={zoom} />
-    {zoom && <form className="twin-map__zone" onSubmit={(event) => { event.preventDefault(); setTwinZone(zone.trim()); }}>
+    {zoom && !replaying && <form className="twin-map__zone" onSubmit={(event) => { event.preventDefault(); setTwinZone(zone.trim()); }}>
       <label>{t('bs.mm.zone')} <input value={zone} onChange={(event) => setZone(event.target.value)} size={10} /></label>
       <button type="submit">{t('bs.mm.zoneApply')}</button>
       <small>{t('bs.mm.zoneHint', { redis: twin.redis ?? '-' })}</small>
     </form>}
-    {zoom && <SoftMapToggle />}
+    {zoom && !replaying && <SoftMapToggle />}
   </div>;
 }
 
@@ -90,15 +163,14 @@ const MAP_TASKS = new Set(['T-D1', 'T-D2', 'T-D3', 'T-D4', 'T-D5', 'T-D7', 'T-D8
 const SOFT_TASKS = new Set(['T-D2', 'T-D3', 'T-D4', 'T-D7']);
 
 /** 감시 노드 — 가 본 사각지대와 다음 재탐색. 끝없는 임무라 여기서 사람이 끝낸다. */
-function WatchPanel() {
+function WatchPanel({ run, replaying }: { run: BlindRun | null; replaying: boolean }) {
   useLang();
-  const run = useBlindRun();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   if (run === null) return null;
   const watching = run.phase === 'watch';
   return <div className="blind-facts__watch">
-    <p className="scan-facts__wait">{t('bs.watch.cycle', { n: run.cycle })}{watching ? ` ${run.nextDueS === null ? t('bs.watch.nothing') : t('bs.watch.next', { s: run.nextDueS })}` : ''}</p>
+    <p className="scan-facts__wait">{t('bs.watch.cycle', { n: run.cycle })}{watching && !replaying ? ` ${run.nextDueS === null ? t('bs.watch.nothing') : t('bs.watch.next', { s: run.nextDueS })}` : ''}</p>
     {run.visits.length > 0 && <>
       <h5>{t('bs.watch.visits')}</h5>
       <ul>{run.visits.map((v) => {
@@ -106,24 +178,57 @@ function WatchPanel() {
         return <li key={`${v.id}-${v.atMs}`}>{v.ok ? t('bs.watch.visit', { id: v.id, ago, filled: v.filled ?? '-' }) : t('bs.watch.visitFail', { id: v.id, ago })}</li>;
       })}</ul>
     </>}
-    {watching && <div className="blind-facts__ask"><button type="button" onClick={() => chooseBlind('finish')}>{t('bs.watch.finish')}</button></div>}
+    {watching && !replaying && <div className="blind-facts__ask"><button type="button" onClick={() => chooseBlind('finish')}>{t('bs.watch.finish')}</button></div>}
+  </div>;
+}
+
+/** 다시보기 — 그 노드의 사건(기록 열, 막대 시각까지). */
+function nodeEvents(taskId: string, untilSec: number): { atSec: number; note: BlindTaskNote }[] {
+  const out: { atSec: number; note: BlindTaskNote }[] = [];
+  for (const event of traceEvents()) {
+    if (event.nodeId !== taskId || event.atSec > untilSec || event.producedBy !== 'backend') continue;
+    const payload = (event as { payload?: unknown }).payload;
+    out.push({
+      atSec: event.atSec,
+      note: { status: String(event.status ?? ''), attempt: (event as { attempt?: number }).attempt ?? 1, payload: payload !== null && typeof payload === 'object' ? payload as Record<string, unknown> : {} },
+    });
+  }
+  return out;
+}
+
+/** 다시보기 — 노드가 돈 시각들. 누르면 막대가 그 시각으로 간다. */
+function NodeTimes({ taskId }: { taskId: string }) {
+  useLang();
+  const all = nodeEvents(taskId, Infinity).filter((e) => e.note.status !== 'not_executed');
+  if (all.length === 0) return null;
+  const shown = all.slice(-20);
+  return <div className="blind-replay__times">
+    <h5>{t('bs.rp.times.title')}</h5>
+    {shown.map((e, k) => <button key={k} type="button" onClick={() => setBlindReplayCursor(Math.ceil(e.atSec))}>
+      {t('bs.rp.event', { at: clockText(e.atSec), status: t(`bs.rp.st.${e.note.status}`), n: e.note.attempt })}
+    </button>)}
   </div>;
 }
 
 export function BlindSpotFacts({ taskId }: { taskId: string }) {
   useLang();
-  const run = useBlindRun();
-  const tasks = useBlindTasks();
+  const liveRun = useBlindRun();
+  const liveTasks = useBlindTasks();
   const manual = useManualStart();
+  const replaying = useReplayingRecord();
+  const replay = useBlindReplay();
   if (!taskId.startsWith('T-D')) return null;
-  const note = tasks[taskId] ?? null;
+  // 다시보기면 막대 시각의 계획과 그때까지의 마지막 사건. 지도 기록이 없는 옛 판은 끝 모습(기록 열 전체)으로.
+  const untilSec = replay === null ? Infinity : replay.cursorSec;
+  const run = !replaying ? liveRun : replay === null ? null : runAt(replay.track, untilSec);
+  const note = !replaying ? liveTasks[taskId] ?? null : nodeEvents(taskId, untilSec).at(-1)?.note ?? null;
   const rows = note === null ? [] : Object.entries(note.payload).filter(([key]) => key !== 'reason' && key !== 'mission');
   const reason = note?.payload.reason;
-  const asking = taskId === 'T-D7' && run?.phase === 'ask' && run.ask !== null;
-  const picking = taskId === 'T-D1' && run?.phase === 'pose';
+  const asking = !replaying && taskId === 'T-D7' && run?.phase === 'ask' && run.ask !== null;
+  const picking = !replaying && taskId === 'T-D1' && run?.phase === 'pose';
   return <section className="scan-detect blind-facts">
     <h4>{t('bs.facts.title')}</h4>
-    {run === null && <p className="scan-facts__wait">{t('bs.facts.notStarted')}</p>}
+    {run === null && !replaying && <p className="scan-facts__wait">{t('bs.facts.notStarted')}</p>}
     {note !== null && note.attempt > 1 && <p className="scan-facts__wait">{t('bs.facts.attempt', { n: note.attempt })}</p>}
     {typeof reason === 'string' && <p className={note?.status === 'failed' ? 'scan-facts__bad' : 'scan-facts__wait'}>{valueText(reason)}</p>}
     {rows.length > 0 && <dl className="scan-facts">
@@ -136,8 +241,9 @@ export function BlindSpotFacts({ taskId }: { taskId: string }) {
       <button type="button" onClick={() => chooseBlind('next')}>{t('bs.ask.next')}</button>
       <button type="button" onClick={() => chooseBlind('abort')}>{t('bs.ask.abort')}</button>
     </div>}
-    {taskId === 'T-D12' && <WatchPanel />}
-    {SOFT_TASKS.has(taskId) && <SoftMapToggle />}
+    {taskId === 'T-D12' && <WatchPanel run={run} replaying={replaying} />}
+    {SOFT_TASKS.has(taskId) && !replaying && <SoftMapToggle />}
+    {replaying && <NodeTimes taskId={taskId} />}
     {picking && <p className="scan-facts__bad">{t('bs.facts.pickStart', { source: run?.source ?? '-' })}{manual === null ? '' : ` ${t('bs.facts.picked', { x: manual.x.toFixed(2), y: manual.y.toFixed(2), deg: manual.yawDeg })}`}</p>}
     {(MAP_TASKS.has(taskId) || picking) && <LiveMiniMap width={420} height={380} pick={picking} />}
   </section>;

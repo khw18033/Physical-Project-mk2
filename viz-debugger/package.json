@@ -55,6 +55,7 @@
     "scan:mock": "node scripts/scan-detect-mock.mjs",
     "twin:mock": "node scripts/twin-stream-mock.mjs",
     "verify:blind-plan": "node scripts/verify-blind-plan.mjs",
+    "verify:blind-track": "node scripts/verify-blind-track.mjs",
     "verify:blind-link": "node scripts/verify-blind-link.mjs",
     "verify:twin-map": "node scripts/verify-twin-map.mjs",
     "verify:panels-imagery": "node scripts/verify-panels-imagery.mjs",

@@ -23,6 +23,7 @@ import { restoreDetectLog, type DetectLogLine } from '../detect/detectLog.ts';
 import { restoreDetect, type RecordedDetect } from '../detect/store.ts';
 import { restoreScanRun } from '../detect/scan/scanStore.ts';
 import { restoreScanApproach } from '../physical/scanApproachRun.ts';
+import { restoreBlindTrack } from '../blindspot/blindTrack.ts';
 import { restoreDetectHistory } from '../detect/status/history.ts';
 import type { ScenarioEvent } from '../model/types.ts';
 import { restorePrepStage, type PrepState } from '../physical/prepStage.ts';
@@ -48,6 +49,8 @@ type ProgressFile = {
   scanApproach?: unknown;
   /** 객체 탐지 상태판의 변경 기록 (261124) — 임무 판이 돈 동안의 모델 · 대상 변화. 옛 기록에는 없다. */
   detectModels?: unknown;
+  /** 사각지대 탐지 편 (261204) — 트윈 요약 맵의 시각별 재료. 옛 기록 · 다른 편 기록에는 없다. */
+  blind?: unknown;
   /** 자율주행 편 (260915) — pi1 중계 상태·사건. 문 찾기 편 기록에는 없다. */
   nav?: Partial<RecordedNavFeed>;
   /** 자율주행 편 (260915) — AI 서버 장애물 기록. */
@@ -80,6 +83,7 @@ export async function openRecordedRun(date: string, run: string): Promise<OpenRe
     restoreScanRun(progress.scan ?? null, { date, run });
     restoreScanApproach(progress.scanApproach ?? null);
     restoreDetectHistory(progress.detectModels ?? null, { date, run });
+    restoreBlindTrack(progress.blind ?? null, progress.headSec ?? 0);
     // 자율주행 편 — 없으면(문 찾기 편 기록) 비운다. 지금 받고 있던 값이 지난 판 자리에 남으면 안 된다.
     restoreNavFeed(progress.nav);
     restoreObstacle(progress.obstacle);

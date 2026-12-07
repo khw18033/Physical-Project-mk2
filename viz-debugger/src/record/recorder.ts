@@ -53,6 +53,7 @@ import { detectLog } from '../detect/detectLog.ts';
 import { frameImageKinds } from '../detect/frameImage.ts';
 import { detectState, recordableDetect } from '../detect/store.ts';
 import { prepState } from '../physical/prepStage.ts';
+import { recordableBlindTrack } from '../blindspot/blindTrack.ts';
 import { recordableRobotSession, robotDrives, robotSession } from '../physical/robotSession.ts';
 import type { ScanFeedMessage } from '../physical/scanFeed.ts';
 import { connectionAddress } from '../shared/connections.ts';
@@ -282,6 +283,8 @@ function buildBodies(target: Run): { mission: string; progress: string } {
     } : {}),
     // 객체 탐지 상태판의 변경 기록 (261124) — 임무 판이 도는 동안만 쌓인다. 사건이 없으면 칸을 안 둔다.
     ...(recordableDetectHistory() === null ? {} : { detectModels: recordableDetectHistory() }),
+    // 사각지대 탐지 편 (261204) — 트윈 요약 맵의 시각별 재료(격자 · 위치 · 사람 · 계획). 이 판의 것일 때만 싣는다.
+    ...(recordableBlindTrack(view.missionId, robotSession().startedAtMs) === null ? {} : { blind: recordableBlindTrack(view.missionId, robotSession().startedAtMs) }),
     ...(relayDriven(view.missionId) ? {
       nav: recordableNavFeed(navRun()?.startedAtMs ?? target.navStartedAtMs),
       obstacle: recordableObstacle(),
