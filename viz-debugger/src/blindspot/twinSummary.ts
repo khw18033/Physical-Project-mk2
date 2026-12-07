@@ -34,7 +34,8 @@ export type TwinSummary = {
     path: readonly P2[];
     dropped: readonly (readonly P2[])[];
     discs: readonly { x: number; y: number; r: number }[];
-    view: { x: number; y: number; faceYawDeg: number } | null;
+    /** `tier` — 관측 단계(261207). 옛 기록에는 없다. */
+    view: { x: number; y: number; faceYawDeg: number; tier?: 'near' | 'far' | 'edge' } | null;
     target: { id: string; x: number; y: number } | null;
     detour: boolean;
   } | null;
@@ -188,7 +189,7 @@ export function twinSummary(
   if (run !== null && run.path.length > 0) {
     out.plan = {
       path: run.path, dropped: run.dropped, discs: run.discs.map((d) => ({ x: d.x, y: d.y, r: d.r })),
-      view: run.view === null ? null : { x: run.view.at.x, y: run.view.at.y, faceYawDeg: run.view.faceYawDeg },
+      view: run.view === null ? null : { x: run.view.at.x, y: run.view.at.y, faceYawDeg: run.view.faceYawDeg, ...(run.view.tier ? { tier: run.view.tier } : {}) },
       target: run.target === null ? null : { id: run.target.id, x: run.target.center.x, y: run.target.center.y },
       detour: run.dropped.length > 0,
     };

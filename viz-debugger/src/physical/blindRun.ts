@@ -13,14 +13,16 @@
  *   T-D6  돌발 감지           막힘 → 정지 → 3 초 기다림 (풀리면 같은 길로)
  *   T-D7  경로 재탐색         일시 막힘 원을 넣고 지금 자리에서 다시 (없으면 기다렸다 사람에게 묻는다)
  *   T-D8  우회 이동           다시 막히면 T-D6 ~ T-D8 이 attempt 를 올려 다시 켜진다
- *   T-D9  사각지대 바라보기, 탐지
- *   T-D10 채워짐 확인         도착 뒤 coverage 에서 목표 칸이 채워졌나
+ *   T-D9  사각지대 바라보기, 탐지  정면 → +30° → −30° 각도마다 머물며 채운다(261207)
+ *   T-D10 채워짐 확인         채움과 끝난 까닭. 덜 채웠고 더 가까이 설 자리가 열렸으면 다가간다(T-D2 부터 attempt 를 올려, 최대 3번)
  *   T-D11 보고
  *   T-D12 탐지 시각 감시      사각지대마다 마지막으로 가 본 때를 들고 기다린다
  *   T-D13 재탐색 판정         처음 보는 사각지대가 생기거나 마지막 탐지가 `rescanMs`(10분)를 넘으면 T-D0 부터 다시(attempt 를 올려)
  *
  * **끝나지 않는 임무다**(261203 사용자 결정 · 옛 편 MSN-260831-02 의 「10분 넘으면 재탐색」을 옮긴 것).
  * 사람이 T-D12 의 「순찰 끝내기」를 누르거나 정지 버튼을 누를 때까지 돈다. 목표 하나를 못 채워도 판을 끝내지 않고 감시로 간다.
+ *
+ * 로봇은 아는 바닥으로만 다니고 사각지대 안에는 들어가지 않는다(261207 「아는 곳만 이동」 계획, `plan.ts`).
  *
  * 우회 갈래(T-D6 ~ T-D8)는 처음에 「실행 안 됨」으로 칠해 두고 돌발이 생기면 켠다(노드 집합은 실행 중에 바뀌지 않는다).
  * 돌발이 풀려 목적지에 닿으면 T-D6 을 「완료(해결)」로 바꾼다 — 마일스톤이 끝까지 빨갛게 남지 않게.
@@ -30,7 +32,7 @@ import type { TaskStatus } from '../model/types.ts';
 import { addDisc, judgeBlock, liveDiscs, PERSON_MAX_AGE_MS, segDist, type Block, type Front, type Person, type TimedDisc } from '../blindspot/blockage.ts';
 import type { BlindChoice, BlindRun, BlindVisit } from '../blindspot/blindStore.ts';
 import { advance, dist, turnCmdDeg, yawAfterTurn, yawTo, type P2 } from '../blindspot/frame.ts';
-import { blindClusters, cellCenter, filledRatio, pathLength, planRoute, sameBlind, type Cluster, type RoutePlan } from '../blindspot/plan.ts';
+import { blindClusters, cellCenter, filledRatio, pathLength, planRoute, sameBlind, unfilledCells, type Cluster, type RoutePlan, type ViewTier } from '../blindspot/plan.ts';
 import type { TwinCoverageMsg, TwinLatest } from '../blindspot/twinTypes.ts';
 
 export type Motion = { kind: 'turn'; deg: number } | { kind: 'forward'; m: number };
@@ -76,13 +78,23 @@ export const BLIND_LIMITS = {
   maxReplans: 5,
   /** 재탐색 경로가 남은 원래 길의 이 배수를 넘으면 사람에게 묻는다. */
   detourRatioMax: 2.5,
-  coverageWaitCount: 3,
-  coverageWaitMs: 45_000,
   fillOk: 0.7,
+  /** 바라보는 각도(관측 방향에서). 어안 펼침 약 120° 라 ±30° 면 묶음 양끝까지 들어온다. */
+  lookAnglesDeg: [0, 30, -30] as readonly number[],
+  /** 한 각도에 머무는 상한. coverage 는 10 초마다 오므로 적어도 20 초는 머문다. */
+  dwellMaxMs: 40_000,
+  /** 바라보기 전체 상한. */
+  lookMaxMs: 120_000,
+  /** 새 coverage 가 이만큼(비율) 못 늘기를 `stallCount` 번 하면 다음 각도로. */
+  stallGain: 0.02,
+  stallCount: 2,
+  /** 한 사각지대에 다가가는 횟수 상한. */
+  approachMax: 3,
+  /** 남은 칸까지 이만큼(m) 넘게 가까워지거나 더 가까운 단계여야 다가간다. */
+  approachGainM: 0.5,
   pollMs: 200,
   poseSettleMs: 2_500,
   deviateM: 0.6,
-  lookDeg: 30,
   /** 사각지대의 마지막 탐지가 이보다 오래되면 다시 간다(편 `params.rescan_threshold_sec` = 600). */
   rescanMs: 600_000,
   /** 감시(T-D12) 중 coverage 를 보는 간격. */
@@ -123,6 +135,8 @@ export function dueBlind(cov: TwinCoverageMsg, visits: readonly BlindVisit[], no
 }
 
 const r2 = (v: number) => Number(v.toFixed(2));
+/** 관측 단계 순위 — 작을수록 가깝다. */
+const TIER_RANK: Record<ViewTier, number> = { near: 0, far: 1, edge: 2 };
 const p2 = (p: P2) => [r2(p.x), r2(p.y)];
 
 /** 사람 위치 — tracks 와 labels 중 사람, 스트림 시계로 신선한 것만. */
@@ -355,6 +369,8 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
 
     /** 이번 바퀴에 사람이 「다른 사각지대로」로 넘긴 곳. */
     const skip: P2[] = [];
+    /** 다가가기(261207) — 덜 채운 사각지대를 더 가까이서 다시 볼 때. 미리 세운 계획과 처음 묶음 칸을 들고 간다. */
+    let focus: { plan: Extract<RoutePlan, { ok: true }>; allCells: P2[]; approaches: number } | null = null;
 
     // 목표 하나씩 (사람이 「다른 사각지대로」를 고르면 다음 묶음으로 다시)
     for (;;) {
@@ -365,7 +381,11 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
       deps.update({ phase: 'plan', attempt: round });
       deps.emit('T-D2', round === 1 ? 'running' : 'rerunning', {}, round);
       const here0 = cur();
-      const plan: RoutePlan = planRoute(coverage(), here0, { discs: liveDiscs(discs, deps.now()), skip: [...skip, ...recent()], softOccupied: soft() });
+      const plan: RoutePlan = focus !== null ? focus.plan
+        : planRoute(coverage(), here0, { discs: liveDiscs(discs, deps.now()), skip: [...skip, ...recent()], softOccupied: soft() });
+      const approaches: number = focus?.approaches ?? 0;
+      const focusCells: P2[] | null = focus?.allCells ?? null;
+      focus = null;
       const clusters = plan.clusters.map((c) => ({ id: c.id, center: c.center, areaM2: c.areaM2, kind: c.kind }));
       deps.update({ clusters });
       deps.emit('T-D2', 'done', {
@@ -392,7 +412,8 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
       }
       const { target } = plan;
       const g = { x0: coverage().x0, y0: coverage().y0, nx: coverage().nx, cell: coverage().cell_m };
-      const cellsAt = target.cluster.cells.map((i) => cellCenter(g, i));
+      // 채움은 처음 고른 묶음 칸으로 잰다(다가가는 동안 묶음이 줄어도 같은 기준).
+      const cellsAt: P2[] = focusCells ?? target.cluster.cells.map((i) => cellCenter(g, i));
       deps.update({
         target: { id: target.cluster.id, center: target.cluster.center, areaM2: target.cluster.areaM2, cellsAt },
         view: target.view, path: plan.path, dropped: [],
@@ -400,8 +421,9 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
       deps.emit('T-D3', 'done', {
         blind: target.cluster.id, area_m2: target.cluster.areaM2, kind: target.cluster.kind,
         view: p2(target.view.at), face_deg: target.view.faceYawDeg, visible: target.view.visible,
+        tier: target.view.tier, near_m: target.view.nearM, ...(approaches > 0 ? { approach: approaches } : {}),
       }, round);
-      deps.emit('T-D4', 'done', { length_m: plan.lengthM, waypoints: plan.path.map(p2), ...(soft() ? { soft_map: true } : {}) }, round);
+      deps.emit('T-D4', 'done', { length_m: plan.lengthM, waypoints: plan.path.map(p2), known_only: true, ...(soft() ? { soft_map: true } : {}) }, round);
 
       // 이동 (T-D5, 막히면 T-D6 → T-D7 → T-D8)
       let path: P2[] = plan.path;
@@ -519,20 +541,9 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
       }
       if (next === 'nextCluster') continue;
 
-      // T-D9 사각지대 바라보기 · 탐지
+      // T-D9 사각지대 바라보기 · 탐지 — 각도마다 머물며 채운다(261207 계획 §2-3).
       deps.update({ phase: 'look', note: null });
       deps.emit('T-D9', round === 1 ? 'running' : 'rerunning', {}, round);
-      const covIdAtArrive = deps.twin()?.coverage?.id ?? null;
-      {
-        const here = cur();
-        const turn = turnCmdDeg(here.yawDeg, target.view.faceYawDeg);
-        if (Math.abs(turn) >= 5) {
-          const moved = await deps.move({ kind: 'turn', deg: turn }, 'T-D9');
-          if (deps.stopped()) return stoppedOutcome();
-          if (!moved.ok) return fail('T-D9', 'bs.move.failed', { detail: moved.reason }, round);
-          await settlePose({ ...here, yawDeg: yawAfterTurn(here.yawDeg, turn), via: 'dead' });
-        }
-      }
       const seen = (): string[] => {
         const twin = deps.twin();
         const name = pickSource(twin, source);
@@ -540,51 +551,81 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
         const names = (twin?.labels?.msg.labels ?? []).filter((l) => (name === null || l.source === name) && l.xyz[0] >= box.x0 && l.xyz[0] <= box.x1 && l.xyz[1] >= box.y0 && l.xyz[1] <= box.y1).map((l) => l.name);
         return [...new Set(names)];
       };
-      deps.emit('T-D9', 'done', { facing_deg: target.view.faceYawDeg, seen: seen() }, round);
-
-      // T-D10 채워짐 확인 — 도착 뒤 새로 온 coverage 를 본다.
-      deps.update({ phase: 'confirm' });
-      deps.emit('T-D10', round === 1 ? 'running' : 'rerunning', {}, round);
       let filled: number | null = null;
       let fresh = 0;
-      let lastId = covIdAtArrive;
-      let looked = false;
-      const confirmUntil = deps.now() + L.coverageWaitMs;
-      while (fresh < L.coverageWaitCount && deps.now() < confirmUntil) {
-        if (deps.stopped()) return stoppedOutcome();
-        await deps.sleep(L.pollMs * 2);
-        const item = deps.twin()?.coverage ?? null;
-        if (item === null || item.id === lastId) continue;
-        lastId = item.id;
-        fresh += 1;
-        filled = filledRatio(item.msg, cellsAt);
-        deps.update({ filled });
-        if (filled >= L.fillOk) break;
-        // 두 번 봐도 모자라면 좌우로 한 번 둘러본다.
-        if (fresh === 2 && !looked) {
-          looked = true;
-          for (const deg of [L.lookDeg, -2 * L.lookDeg, L.lookDeg]) {
-            const here = cur();
-            const moved = await deps.move({ kind: 'turn', deg }, 'T-D10');
-            if (deps.stopped()) return stoppedOutcome();
-            if (!moved.ok) break;
-            await settlePose({ ...here, yawDeg: yawAfterTurn(here.yawDeg, deg), via: 'dead' });
+      let lastId = deps.twin()?.coverage?.id ?? null;
+      const looks: { deg: number; s: number; filled: number | null }[] = [];
+      const lookUntil = deps.now() + L.lookMaxMs;
+      let lookWhy: 'bs.look.filled' | 'bs.look.allAngles' | 'bs.look.time' = 'bs.look.allAngles';
+      for (const off of L.lookAnglesDeg) {
+        if (deps.now() >= lookUntil) { lookWhy = 'bs.look.time'; break; }
+        const here = cur();
+        const turn = turnCmdDeg(here.yawDeg, target.view.faceYawDeg + off);
+        if (Math.abs(turn) >= 5) {
+          const moved = await deps.move({ kind: 'turn', deg: turn }, 'T-D9');
+          if (deps.stopped()) return stoppedOutcome();
+          if (!moved.ok) return fail('T-D9', 'bs.move.failed', { detail: moved.reason }, round);
+          await settlePose({ ...here, yawDeg: yawAfterTurn(here.yawDeg, turn), via: 'dead' });
+        }
+        const t0 = deps.now();
+        const until = Math.min(t0 + L.dwellMaxMs, lookUntil);
+        let ref = filled ?? 0;
+        let stall = 0;
+        while (deps.now() < until) {
+          if (deps.stopped()) return stoppedOutcome();
+          await deps.sleep(L.pollMs * 2);
+          const item = deps.twin()?.coverage ?? null;
+          if (item === null || item.id === lastId) continue;
+          lastId = item.id;
+          fresh += 1;
+          filled = filledRatio(item.msg, cellsAt);
+          deps.update({ filled });
+          if (filled >= L.fillOk) break;
+          if (filled >= ref + L.stallGain) { ref = filled; stall = 0; } else stall += 1;
+          if (stall >= L.stallCount) break;
+        }
+        looks.push({ deg: off, s: Math.round((deps.now() - t0) / 1000), filled });
+        if (filled !== null && filled >= L.fillOk) { lookWhy = 'bs.look.filled'; break; }
+        if (deps.now() >= lookUntil) { lookWhy = 'bs.look.time'; break; }
+      }
+      const lookRows = looks.map((l) => ({
+        key: 'bs.look.row', vars: { dir: l.deg === 0 ? 'bs.look.front' : l.deg > 0 ? 'bs.look.left' : 'bs.look.right', s: l.s, pct: l.filled === null ? '-' : Math.round(l.filled * 100) },
+      }));
+      deps.emit('T-D9', 'done', { facing_deg: target.view.faceYawDeg, looks: lookRows, seen: seen() }, round);
+
+      // T-D10 채워짐 확인 → 다가가기 또는 다음 사각지대
+      deps.update({ phase: 'confirm' });
+      deps.emit('T-D10', round === 1 ? 'running' : 'rerunning', {}, round);
+      lastFilled = filled;
+      const ok = filled !== null && filled >= L.fillOk;
+      const localized = cur().via === 'twin' || cur().via === 'odom';
+      if (!ok && localized && approaches < L.approachMax) {
+        // 덜 채웠다 — 바라보는 동안 채워진 칸이 다닐 수 있는 칸이 되어 더 가까운 자리가 열렸을 수 있다. 남은 칸으로 다시 센다.
+        const cov = coverage();
+        const remaining = unfilledCells(cov, cellsAt);
+        const again = remaining.length === 0 ? null
+          : planRoute(cov, cur(), { discs: liveDiscs(discs, deps.now()), onlyCells: remaining, softOccupied: soft() });
+        if (again !== null && again.ok) {
+          const nowNear = Math.min(...remaining.map((p) => dist(cur(), p)));
+          const closer = TIER_RANK[again.target.view.tier] < TIER_RANK[target.view.tier] || nowNear - again.target.view.nearM > L.approachGainM;
+          if (closer) {
+            deps.emit('T-D10', 'done', { filled, fresh, why: lookWhy, next: 'bs.next.approach' }, round);
+            deps.update({ note: { key: 'bs.note.approach', vars: { n: approaches + 1 } } });
+            focus = { plan: again, allCells: cellsAt, approaches: approaches + 1 };
+            continue;
           }
         }
       }
-      lastFilled = filled;
-      const ok = filled !== null && filled >= L.fillOk;
       remember(target.cluster, filled, ok);
-      const localized = cur().via === 'twin' || cur().via === 'odom';
       if (!ok) {
-        deps.emit('T-D10', 'failed', { filled, wanted: L.fillOk, fresh, why: localized ? 'bs.fill.notEnough' : 'bs.fill.notLocalized' }, round);
-        deps.emit('T-D11', 'done', { blind: target.cluster.id, filled, detours, cycle, visited: visits.length, result: 'bs.report.notFilled' }, round);
+        deps.emit('T-D10', 'failed', { filled, wanted: L.fillOk, fresh, why: localized ? lookWhy : 'bs.fill.notLocalized', next: 'bs.next.nextBlind' }, round);
+        deps.emit('T-D11', 'done', { blind: target.cluster.id, filled, detours, approach: approaches, cycle, visited: visits.length, result: 'bs.report.notFilled' }, round);
         deps.update({ note: { key: 'bs.report.notFilled' } });
         break;
       }
-      deps.emit('T-D10', 'done', { filled, fresh }, round);
+      deps.emit('T-D10', 'done', { filled, fresh, why: lookWhy, next: 'bs.next.nextBlind' }, round);
       deps.emit('T-D11', 'done', {
-        mission: input.missionId, blind: target.cluster.id, area_m2: target.cluster.areaM2, filled, detours, cycle, visited: visits.length, result: 'bs.report.filled',
+        mission: input.missionId, blind: target.cluster.id, area_m2: target.cluster.areaM2, filled, detours, approach: approaches, cycle, visited: visits.length, result: 'bs.report.filled',
       }, round);
       deps.update({ note: { key: 'bs.report.filled' } });
       break;

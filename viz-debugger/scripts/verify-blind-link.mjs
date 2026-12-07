@@ -12,6 +12,9 @@
 //  6. 직진 한 걸음이 0.5 m 를 넘는다(걸음 사이에 막힘을 못 본다).
 //  7. 순찰(261203 · 끝없는 임무): 한 곳을 보고 끝나 버린다 · 방금 본 곳으로 바로 다시 간다 · 처음 보는 곳이나
 //     기준 시간이 지난 곳이 생겼는데 다시 안 돈다 · 「순찰 끝내기」를 눌렀는데 계속 돈다.
+//  8. 아는 곳만 이동(261207): 다 채웠는데 더 돈다 · 채움이 멈췄는데 다음 각도로 안 간다 · 시간 상한을 넘긴다 ·
+//     더 가까운 자리가 열렸는데 안 다가간다 · 나아지지 않는데 다가간다 · 위치를 못 잡는데 다가간다 ·
+//     로봇이 모르는 칸이나 사각지대 칸 위로 걷는다.
 // 대조군 포함.
 
 import { join } from 'node:path';
@@ -22,7 +25,7 @@ const load = (...p) => import(pathToFileURL(join(root, ...p)).href);
 
 const { mockScene, sceneCoverage } = await load('scripts', 'twin-stream-mock.mjs');
 const { runBlindSpot, BLIND_LIMITS } = await load('src', 'physical', 'blindRun.ts');
-const { planRoute } = await load('src', 'blindspot', 'plan.ts');
+const { planRoute, gridOf, cellOf } = await load('src', 'blindspot', 'plan.ts');
 const { TURN_CMD_SIGN, wrapDeg } = await load('src', 'blindspot', 'frame.ts');
 
 const failures = [];
@@ -31,7 +34,7 @@ const check = (ok, message) => { if (!ok) failures.push(message); };
 
 const LIMITS = {
   ...BLIND_LIMITS, connectWaitMs: 300, poseWaitMs: 300, poseFreshMs: 60_000, quietMaxMs: 60_000, waitClearMs: 120,
-  noRouteWaitMs: 300, noRouteRetryMs: 80, coverageWaitMs: 3000, pollMs: 8, poseSettleMs: 60, maxReplans: 5,
+  noRouteWaitMs: 300, noRouteRetryMs: 80, dwellMaxMs: 600, lookMaxMs: 3000, pollMs: 8, poseSettleMs: 60, maxReplans: 5,
   // 순찰은 끝이 없다 — 판 하나를 보는 검사는 한 바퀴에서 끊는다(⑩ ⑪ 이 순찰을 본다).
   maxCycles: 1, watchPollMs: 20,
 };
@@ -43,19 +46,30 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
  *   person(state) → {x, y} | null   지금 사람 자리 (트윈 labels 로 나간다)
  *   front(state)  → Front | null     앞 카메라
  *   noTwin · noRobot · manual · stopWhen(state) · choice · scene
+ *   look(robot, p, view) → bool      로봇이 칸 p 를 보나(기본: 관측 지점에서 목표 쪽 35° 안). 261207
+ *   accumulate                       한 번 본 칸은 계속 채워진 채로(트윈 지도처럼). 기본은 지금 보는 칸만
  */
 async function runCase(opts = {}) {
   const scene = opts.scene ?? mockScene();
   const robot = { x: scene.start.x, y: scene.start.y, yaw: scene.start.yawDeg };
-  const state = { t0: Date.now(), moves: [], halts: 0, emits: [], updates: [], robot, halted: false, poseId: 1, covId: 1, stopped: false, minPerson: Infinity, phase: 'idle', askSeen: null, stopAtMoves: null };
+  const state = { t0: Date.now(), moves: [], halts: 0, emits: [], updates: [], robot, halted: false, poseId: 1, covId: 1, stopped: false, minPerson: Infinity, phase: 'idle', askSeen: null, stopAtMoves: null, onBlind: [] };
   const view = () => state.updates.reduce((acc, u) => ({ ...acc, ...u }), {});
   /** 로봇이 관측 지점에서 목표 쪽을 보면 그 칸이 채워진다(트윈이 로봇 시야를 센다). */
+  const filledSet = new Set();
   const seenBy = (p) => {
+    const k = `${p.x.toFixed(3)},${p.y.toFixed(3)}`;
+    if (opts.accumulate && filledSet.has(k)) return true;
     const v = view().view;
     if (!v || opts.noRobot) return false;
-    const near = Math.hypot(robot.x - v.at.x, robot.y - v.at.y) < 0.45;
-    const facing = Math.abs(wrapDeg(robot.yaw - v.faceYawDeg)) < 35;
-    return near && facing && scene.blind.some((b) => inside(p, b));
+    let now;
+    if (opts.look) now = opts.look(robot, p, v);
+    else {
+      const near = Math.hypot(robot.x - v.at.x, robot.y - v.at.y) < 0.45;
+      const facing = Math.abs(wrapDeg(robot.yaw - v.faceYawDeg)) < 35;
+      now = near && facing && scene.blind.some((b) => inside(p, b));
+    }
+    if (now && opts.accumulate) filledSet.add(k);
+    return now;
   };
   let coverage = sceneCoverage(scene);
   const covTimer = setInterval(() => { coverage = sceneCoverage(scene, seenBy); state.covId += 1; }, 40);
@@ -97,13 +111,15 @@ async function runCase(opts = {}) {
         if (state.halted) { state.poseId += 1; return { ok: false, reason: 'ABORTED' }; }
         robot.x += (Math.cos(a) * motion.m) / parts;
         robot.y += (Math.sin(a) * motion.m) / parts;
+        // 걸은 자리가 그때 지도의 사각지대(모르는 칸 포함) 칸인가 — 출발 0.3 m 안은 뺀다(계획도 그 칸을 열어 둔다).
+        { const g = gridOf(coverage); const i = cellOf(g, robot); if (i !== null && g.blind[i] && Math.hypot(robot.x - scene.start.x, robot.y - scene.start.y) > 0.3) state.onBlind.push({ x: robot.x, y: robot.y }); }
         if (opts.person) { const p = opts.person(state); if (p) state.minPerson = Math.min(state.minPerson, Math.hypot(robot.x - p.x, robot.y - p.y)); }
       }
       state.poseId += 1;
       return { ok: true };
     },
     async halt() { state.halts += 1; state.halted = true; },
-    emit: (taskId, status, payload, attempt) => state.emits.push({ taskId, status, payload, attempt: attempt ?? 1 }),
+    emit: (taskId, status, payload, attempt) => state.emits.push({ taskId, status, payload, attempt: attempt ?? 1, at: Date.now() - state.t0 }),
     stopped: () => state.stopped,
     sleep,
     now: () => Date.now(),
@@ -281,6 +297,100 @@ const midFirst = (() => {
   check(endAt >= 0 && !state.updates.slice(endAt + 1).some((u) => u.phase !== undefined), '끝낸 뒤에도 단계가 바뀌었다');
 }
 
+// ── 12. 아는 곳만 이동 — 바라보며 채우기 · 다가가기 (261207 계획 §6 ⑥ ~ ⑩) ──────────
+{
+  const sceneA = mockScene();
+  const A = sceneA.blind[0];
+  const inA = (p) => inside(p, A);
+  /** 로봇 방향이 관측 방향에서 얼마나 돌았나(+ 왼쪽). */
+  const offOf = (robotNow, v) => wrapDeg(robotNow.yaw - v.faceYawDeg);
+  const d9Turns = (st) => st.moves.filter((m) => m.taskId === 'T-D9' && m.kind === 'turn').length;
+
+  // ⑥ 정면에서 다 채우면 좌우로 돌지 않는다.
+  {
+    const { outcome, state, last } = await runCase({ name: '정면에서 채움', accumulate: true, maxMs: 8000 });
+    check(outcome.ok && outcome.filled >= 0.7, `정면에서 채워지는 판이 채움으로 안 끝난다: ${JSON.stringify(outcome)}`);
+    check(last('T-D10')?.payload.why === 'bs.look.filled', `다 채웠는데 까닭이 ${last('T-D10')?.payload.why}`);
+    check(d9Turns(state) <= 1, `정면에서 다 채웠는데 더 돌았다: T-D9 회전 ${d9Turns(state)}번`);
+    check(state.onBlind.length === 0, `로봇이 사각지대 칸 위를 걸었다: ${JSON.stringify(state.onBlind.slice(0, 3))}`);
+  }
+
+  // ⑦ 정면에서 반만 채워지고 멈추면 왼쪽(+30°), 오른쪽(−30°) 순서로 돌며 마저 채운다.
+  {
+    const look = (r, p, v) => {
+      if (!inA(p) || Math.hypot(r.x - v.at.x, r.y - v.at.y) > 0.45) return false;
+      const off = offOf(r, v);
+      if (Math.abs(off) < 10) return p.x < 3.75;          // 정면: 앞쪽 반
+      if (off < -20) return true;                          // 오른쪽: 나머지
+      return false;                                        // 왼쪽: 아무것도
+    };
+    const { outcome, state, last } = await runCase({ name: '각도마다 머묾', accumulate: true, look, maxMs: 8000 });
+    const turns = state.moves.filter((m) => m.taskId === 'T-D9' && m.kind === 'turn').map((m) => m.deg);
+    check(outcome.ok && outcome.filled >= 0.7, `왼쪽 · 오른쪽을 돌아 채우지 못했다: ${JSON.stringify(outcome)}`);
+    // 지도 기준 방향 변화(+ 반시계 = 왼쪽): 정면으로 돈 뒤 +30°, 그다음 −60°.
+    const deltas = turns.map((d) => d / TURN_CMD_SIGN);
+    check(deltas.length >= 3 && Math.abs(deltas.at(-2) - 30) < 10 && Math.abs(deltas.at(-1) + 60) < 10, `회전이 정면 → 왼쪽 → 오른쪽이 아니다(지도 기준): ${deltas.join(', ')}`);
+    const looks = last('T-D9')?.payload.looks ?? [];
+    check(looks.length === 3 && looks.map((l) => l.vars.dir).join(',') === 'bs.look.front,bs.look.left,bs.look.right', `각도 기록이 세 방향이 아니다: ${JSON.stringify(looks)}`);
+    controls.push(`각도마다 머묾: 지도 기준 회전 ${deltas.join(' → ')}, 채움 ${looks.map((l) => l.vars.pct + '%').join(' → ')}`);
+  }
+
+  // ⑦-2 채움이 늘지 않으면(멈춤 판정 끔) 각도마다 상한까지만, 전체는 바라보기 상한까지만 머문다.
+  {
+    const look = () => false;
+    const limits = { dwellMaxMs: 300, lookMaxMs: 700, stallCount: 1000, approachMax: 0 };
+    const { state, last } = await runCase({ name: '시간 상한', accumulate: true, look, limits, maxMs: 8000 });
+    const start = state.emits.find((e) => e.taskId === 'T-D9' && e.status === 'running')?.at ?? 0;
+    const end = state.emits.find((e) => e.taskId === 'T-D10' && e.status !== 'running')?.at ?? Infinity;
+    check(last('T-D10')?.payload.why === 'bs.look.time', `바라보기 상한을 다 썼는데 까닭이 ${last('T-D10')?.payload.why}`);
+    check(end - start <= 700 + 250, `바라보기가 상한(0.7초)을 넘겼다: ${end - start} ms`);
+    check((last('T-D9')?.payload.looks ?? []).length === 3, `0.3초씩이면 세 방향을 봐야 한다(마지막은 잘림): ${JSON.stringify(last('T-D9')?.payload.looks)}`);
+  }
+
+  // ⑧ 처음엔 먼 자리 — 바라보는 동안 앞쪽 모르는 칸이 채워져 다닐 수 있게 되면 더 가까이 다가가 마저 본다.
+  //    A 남쪽에 모르는 칸(F)을 붙인다(묶음 하나). 로봇은 2.2 m 안, 앞 ±60° 안 칸만 채운다.
+  const fogScene = { ...sceneA, blind: [...sceneA.blind, { id: 'F', x: [3.0, 4.5], y: [-0.75, 0.75], kind: 'unseen' }] };
+  const reachLook = (r, p) => {
+    if (!fogScene.blind.some((b) => inside(p, b))) return false;
+    const d = Math.hypot(p.x - r.x, p.y - r.y);
+    const bearing = (Math.atan2(p.y - r.y, p.x - r.x) * 180) / Math.PI;
+    return d <= 2.2 && Math.abs(wrapDeg(bearing - r.yaw)) <= 60;
+  };
+  {
+    const { outcome, state } = await runCase({ name: '다가가기', scene: fogScene, accumulate: true, look: reachLook, maxMs: 12_000 });
+    const d10 = state.emits.filter((e) => e.taskId === 'T-D10' && e.status !== 'running');
+    const approached = d10.filter((e) => e.payload.next === 'bs.next.approach').length;
+    check(approached >= 1 && approached <= 3, `더 가까운 자리가 열렸는데 다가가지 않았다(또는 3번 넘게): ${d10.map((e) => e.payload.next).join(',')}`);
+    const d3 = state.emits.filter((e) => e.taskId === 'T-D3' && e.status === 'done');
+    check(d3.length === approached + 1 && d3.at(-1).payload.approach === approached, `다가갈 때 T-D3 이 다시 안 켜졌거나 횟수가 안 실렸다: ${d3.map((e) => e.payload.approach ?? 0).join(',')}`);
+    check(d3.every((e, k) => k === 0 || e.attempt > d3[k - 1].attempt), `다가갈 때 T-D3 attempt 가 안 올랐다: ${d3.map((e) => e.attempt).join(',')}`);
+    check(outcome.ok && outcome.filled >= 0.7, `다가간 뒤에도 못 채웠다: ${JSON.stringify(outcome)}`);
+    check(state.onBlind.length === 0, `다가가는 동안 로봇이 사각지대 칸 위를 걸었다: ${JSON.stringify(state.onBlind.slice(0, 3))}`);
+    controls.push(`다가가기: ${approached}번, 관측 단계 ${d3.map((e) => `${e.payload.tier} ${e.payload.near_m} m`).join(' → ')}, 채움 ${outcome.filled}`);
+    // 대조군: 다가가기 상한 0 이면 같은 장면에서 다가가지 않고 「못 채움」으로 다음으로 간다.
+    const capped = await runCase({ name: '다가가기 상한 0', scene: fogScene, accumulate: true, look: reachLook, limits: { approachMax: 0 }, maxMs: 12_000 });
+    const capD10 = capped.last('T-D10');
+    check(capD10?.status === 'failed' && capD10.payload.next === 'bs.next.nextBlind', `대조군: 상한 0 인데 ${JSON.stringify(capD10?.payload)}`);
+  }
+
+  // ⑨ 나아지지 않으면(같은 자리밖에 없음) 다가가지 않고 다음으로 간다.
+  {
+    const { state, last } = await runCase({ name: '나아지지 않음', accumulate: true, look: () => false, limits: { stallCount: 1 }, maxMs: 8000 });
+    const d10 = last('T-D10');
+    check(d10?.status === 'failed' && d10.payload.next === 'bs.next.nextBlind', `나아지지 않는데 ${JSON.stringify(d10?.payload)}`);
+    check(state.emits.filter((e) => e.taskId === 'T-D3' && e.status === 'done').length === 1, '나아지지 않는데 다가갔다');
+  }
+
+  // ⑩ 위치를 못 잡으면(트윈 위치 없음, 사람이 찍은 시작) 다가가지 않고 「위치 못 잡음」, 판은 계속(감시로).
+  {
+    const s = sceneA.start;
+    const { outcome, state, last } = await runCase({ name: '위치 못 잡음', scene: fogScene, noRobot: true, manual: { x: s.x, y: s.y, yawDeg: s.yawDeg }, limits: { stallCount: 1 }, maxMs: 8000 });
+    check(last('T-D10')?.payload.why === 'bs.fill.notLocalized', `위치를 못 잡는데 까닭이 ${last('T-D10')?.payload.why}`);
+    check(state.emits.filter((e) => e.taskId === 'T-D3' && e.status === 'done').length === 1, '위치를 못 잡는데 다가갔다');
+    check(outcome.ok, `위치를 못 잡아 못 채웠다고 판이 멈췄다: ${JSON.stringify(outcome)}`);
+  }
+}
+
 // 돌연변이 확인 (261203): 사람 판정(isPerson)을 끄면 ② 가 「사람에게 0.02 m 까지 다가갔다」로, 걷는 중 halt 를 빼면 ④ 가 실패한다.
 controls.push('사람 판 최소 거리는 ② 가 잰다 (0.55 m 넘어야 통과)');
 
@@ -291,4 +401,4 @@ if (real.length > 0) {
   for (const f of real) console.error(`  - ${f}`);
   process.exit(1);
 }
-console.log('✅ verify:blind-link — 평소 · 사람 막힘 우회 · 잠깐 막힘 재개 · 앞 카메라 멈춤 · 길 없음 묻기 · 정지 · 트윈 없음 · 수동 시작 · 사각지대 없음 · 순찰 · 순찰 끝내기');
+console.log('✅ verify:blind-link — 평소 · 사람 막힘 우회 · 잠깐 막힘 재개 · 앞 카메라 멈춤 · 길 없음 묻기 · 정지 · 트윈 없음 · 수동 시작 · 사각지대 없음 · 순찰 · 순찰 끝내기 · 각도마다 머묾 · 다가가기 · 사각지대 안 걷기');

@@ -9,6 +9,7 @@
 //  3. 재탐색이 사람 원을 안 피한다 / 길이 없는데 길을 낸다.
 //  4. 막힘 판정 — 앞 카메라 · 경로 위 사람은 막힘, 경로 뒤 사람 · 목적지 너머 검출 · 오래된 값은 막힘이 아니다.
 //  5. 방위 부호 — 지도 반시계 90° 는 turn −90 (오른쪽 +).
+//  6. (261207) 경로가 모르는 칸 · 사각지대를 지난다 · 사각지대 안에 선다 · 관측 단계(가까이 → 멀리 → 닿는 곳 끝)를 안 따른다.
 // 대조군 포함.
 
 import { join } from 'node:path';
@@ -195,10 +196,81 @@ let first;
   check(toScreen({ x: 0, y: 1 }, view).sx < toScreen({ x: 0, y: 0 }, view).sx, '왼쪽(+y)이 화면 왼쪽이 아니다');
 }
 
+// ── 7. 아는 곳만 이동 (261207 계획 §6 ① ~ ⑤) ──────────────────────────────
+// 로봇은 바닥을 본 칸으로만 다니고 사각지대(모르는 칸 포함) 안에는 서지도 지나지도 않는다. 관측 지점은 가까이 → 멀리 → 닿는 곳 끝.
+{
+  const { costField, pathTo } = await load('src', 'blindspot', 'plan.ts');
+  /** 꺾은선을 5 cm 마다 따라가며 사각지대 칸 위 점 수(출발 0.3 m 안은 뺀다). */
+  const onBlind = (g, path) => {
+    let n = 0;
+    walk(path, (p) => { const i = cellOf(g, p); if (i !== null && g.blind[i] && Math.hypot(p.x - path[0].x, p.y - path[0].y) > 0.3) n += 1; });
+    return n;
+  };
+  const A = scene.blind[0];
+  const aCenter = { x: (A.x[0] + A.x[1]) / 2, y: (A.y[0] + A.y[1]) / 2 };
+  // ① 출발과 A 사이에 한 칸 폭 모르는 띠(y 2.5 ~ 3.0 만 틈). 옛 규칙(모르는 칸 비용 3)은 띠를 가로지르고, 새 규칙은 틈으로 돈다.
+  const strip = { id: 'S', x: [1.5, 1.75], y: [-3.0, 2.5], kind: 'unseen' };
+  const stripScene = { ...scene, blind: [...scene.blind, strip] };
+  const covS = sceneCoverage(stripScene);
+  const viaGap = planRoute(covS, scene.start, { onlyCluster: aCenter });
+  check(viaGap.ok, `모르는 띠에 틈이 있는데 A 로 가는 길이 없다: ${viaGap.ok ? '' : JSON.stringify(viaGap.reason)}`);
+  if (viaGap.ok) {
+    const g = gridOf(covS);
+    check(onBlind(g, viaGap.path) === 0, `경로가 모르는 칸이나 사각지대 칸을 지난다: ${onBlind(g, viaGap.path)}점`);
+    const vi = cellOf(g, viaGap.target.view.at);
+    check(vi !== null && !g.blind[vi], '관측 지점이 사각지대 칸 위다');
+    // 대조군: 사각지대 칸을 열면(옛 규칙) 같은 관측 지점으로 가는 길이 띠를 가로지른다.
+    const old = gridOf(covS);
+    for (let i = 0; i < old.block.length; i += 1) if (old.blind[i] && !old.occupied[i]) old.block[i] = 0;
+    const oldPath = pathTo(old, costField(old, scene.start), scene.start, vi);
+    const crossed = oldPath === null ? 0 : onBlind(g, oldPath);
+    check(crossed > 0, '대조군: 옛 규칙 경로도 띠를 안 지난다 — ① 이 무엇도 안 잰다');
+    controls.push(`아는 곳만: 새 경로 ${viaGap.lengthM} m(띠 위 0점), 옛 규칙 ${oldPath === null ? '-' : pathLength(oldPath).toFixed(2)} m(띠 위 ${crossed}점)`);
+  }
+  // ② unwatched 묶음(B, 바닥은 보였던 칸) 안에도 서지 않는다. 옛 규칙은 그 칸이 known 이라 안에 섰다.
+  const B = scene.blind[1];
+  const toB = planRoute(cov, scene.start, { onlyCluster: { x: (B.x[0] + B.x[1]) / 2, y: (B.y[0] + B.y[1]) / 2 } });
+  check(toB.ok, `B 로 가는 길이 없다: ${toB.ok ? '' : JSON.stringify(toB.reason)}`);
+  if (toB.ok) {
+    check(!inside(toB.target.view.at, B), `unwatched 사각지대 B 안에 관측 지점이 섰다: ${JSON.stringify(toB.target.view.at)}`);
+    const g = gridOf(cov);
+    const bCells = toB.target.cluster.cells;
+    check(bCells.every((i) => g.known[i] === 1), '대조군: B 칸이 known 이 아니다 — 옛 규칙이 안에 설 수 있던 칸인지 못 잰다');
+    check(onBlind(g, toB.path) === 0, 'B 로 가는 경로가 사각지대 칸을 지난다');
+  }
+  // ③ 단계 — 평소는 가까이. A 둘레를 사람 원으로 막으면(원은 시선을 막지 않는다) 멀리, 더 넓게 막으면 닿는 곳 끝.
+  check(first.ok && first.target.view.tier === 'near', `평소 관측 단계가 가까이가 아니다: ${first.ok ? first.target.view.tier : '-'}`);
+  const tierWith = (r) => planRoute(cov, scene.start, { onlyCluster: aCenter, discs: [{ x: aCenter.x, y: aCenter.y, r }] });
+  const far = tierWith(2.4);
+  check(far.ok && far.target.view.tier === 'far' && far.target.view.nearM > 1.5 && far.target.view.nearM <= 3.0, `1.5 m 안이 막혔는데 멀리 단계가 아니다: ${far.ok ? `${far.target.view.tier} ${far.target.view.nearM}` : JSON.stringify(far.reason)}`);
+  const edge = tierWith(3.7);
+  check(edge.ok && edge.target.view.tier === 'edge' && edge.target.view.nearM > 3.0, `3 m 안이 막혔는데 닿는 곳 끝 단계가 아니다: ${edge.ok ? `${edge.target.view.tier} ${edge.target.view.nearM}` : JSON.stringify(edge.reason)}`);
+  if (far.ok && edge.ok) controls.push(`관측 단계: 평소 ${first.ok ? first.target.view.nearM : '-'} m 가까이, 원 2.4 m ${far.target.view.nearM} m 멀리, 원 3.7 m ${edge.target.view.nearM} m 끝`);
+  // ④ 스위치 (가) — 방을 가르는 occupied 띠. 켜면 띠 너머 아는 바닥까지 길이 닿고(띠 칸을 다닌다), 끄면 안 닿는다.
+  // (켜면 띠가 시선도 막지 않아 띠 앞에서 건너다보는 자리를 고를 수 있다 — 3-2 가 본다.)
+  {
+    const band = { x: [2.25, 2.75], y: [-3.0, 3.0], name: 'floor-looks-raised' };
+    const covB = sceneCoverage({ ...scene, obstacles: [...scene.obstacles, band] });
+    const beyond = { x: 4.0, y: -1.0 };
+    const reach = (soft) => { const g = gridOf(covB, [], ROBOT_R, soft); const i = cellOf(g, beyond); return Number.isFinite(costField(g, scene.start).cost[i]); };
+    check(reach(true), '스위치를 켰는데 occupied 띠 너머 바닥에 길이 닿지 않는다');
+    check(!reach(false), '스위치를 껐는데 occupied 띠 너머 바닥에 길이 닿는다');
+    check(planRoute(covB, scene.start, { softOccupied: true, onlyCluster: aCenter }).ok && !planRoute(covB, scene.start, { onlyCluster: aCenter }).ok, '스위치 켬 · 끔에 따라 A 로 가는 계획이 갈리지 않는다');
+  }
+  // ⑤ 출발 자리 — 모르는 칸 한 칸 위면 0.3 m 안 아는 칸으로 나간다. 둘레가 모두 모르는 칸이면 길이 없다.
+  const onStrip = { x: 1.62, y: -1.5, yawDeg: 0 };
+  const fromStrip = planRoute(covS, onStrip, { onlyCluster: aCenter });
+  check(fromStrip.ok, `모르는 칸 한 칸 위에서 출발을 못 한다: ${fromStrip.ok ? '' : JSON.stringify(fromStrip.reason)}`);
+  const fog = { id: 'F', x: [0.0, 2.0], y: [-2.75, -0.25], kind: 'unseen' };
+  const covF = sceneCoverage({ ...scene, blind: [...scene.blind, fog] });
+  const lost = planRoute(covF, { x: 1.0, y: -1.5, yawDeg: 0 }, { onlyCluster: aCenter });
+  check(!lost.ok, `둘레가 모두 모르는 칸인데 길을 냈다: ${lost.ok ? JSON.stringify(lost.path) : ''}`);
+}
+
 for (const line of controls) console.log(`  ${line}`);
 if (failures.length > 0) {
   console.error(`❌ verify:blind-plan 실패 ${failures.length}건`);
   for (const f of failures) console.error(`  - ${f}`);
   process.exit(1);
 }
-console.log('✅ verify:blind-plan — 사각지대 식 · 경로 · 재탐색 · 막힘 판정 · 방위 부호 · 지도 장애물 덜 믿기');
+console.log('✅ verify:blind-plan — 사각지대 식 · 경로 · 재탐색 · 막힘 판정 · 방위 부호 · 지도 장애물 덜 믿기 · 아는 곳만 이동 · 관측 단계');

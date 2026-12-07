@@ -266,6 +266,13 @@ function valueText(value: unknown): string {
     // 실행기가 남긴 짧은 값(front · person · twin · unseen …)은 사람 말로.
     return ko[`bs.v.${value}`] !== undefined ? t(`bs.v.${value}`) : value;
   }
+  // 문구 키와 값 — 실행기가 언어 없이 남긴 줄(예: 각도마다 머문 시간과 채움). 값이 `bs.` 키면 그것도 옮긴다.
+  if (typeof value === 'object' && !Array.isArray(value) && typeof (value as { key?: unknown }).key === 'string') {
+    const { key, vars } = value as { key: string; vars?: Record<string, unknown> };
+    const said: Record<string, string | number> = {};
+    for (const [k, v] of Object.entries(vars ?? {})) said[k] = typeof v === 'string' && v.startsWith('bs.') ? t(v) : typeof v === 'number' ? v : String(v);
+    return t(key, said);
+  }
   if (Array.isArray(value)) {
     if (value.length === 0) return '-';
     if (value.every((v) => typeof v === 'number')) return `(${value.join(', ')})`;

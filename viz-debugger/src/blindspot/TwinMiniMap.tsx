@@ -134,7 +134,10 @@ export function TwinMiniMap({ summary, width, height, legend = true, pick, backd
       {plan?.view && (() => {
         const s = S(plan.view);
         const tip = S({ x: plan.view.x + Math.cos((plan.view.faceYawDeg * Math.PI) / 180) * 0.5, y: plan.view.y + Math.sin((plan.view.faceYawDeg * Math.PI) / 180) * 0.5 });
-        return <g><circle cx={s.sx} cy={s.sy} r={6} fill="#fff" stroke={C.target} strokeWidth={2} /><line x1={s.sx} y1={s.sy} x2={tip.sx} y2={tip.sy} stroke={C.target} strokeWidth={1.5} /></g>;
+        // 관측 단계 이름(261207) — 가까이, 멀리, 닿는 곳 끝
+        const tier = plan.view.tier;
+        return <g><circle cx={s.sx} cy={s.sy} r={6} fill="#fff" stroke={C.target} strokeWidth={2} /><line x1={s.sx} y1={s.sy} x2={tip.sx} y2={tip.sy} stroke={C.target} strokeWidth={1.5} />
+          {tier !== undefined && <text x={s.sx + 8} y={s.sy - 8} fontSize={Math.max(9, fs - 2)} fill={C.target}>{t(`bs.mm.tier.${tier}`)}</text>}</g>;
       })()}
       {/* 사람 */}
       {summary.people.map((p, k) => { const s = S(p); return <circle key={`pp-${k}`} cx={s.sx} cy={s.sy} r={6} fill={C.person} />; })}
