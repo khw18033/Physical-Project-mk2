@@ -12,7 +12,9 @@
  *   hud                위치 특정 시도 · 성공 수
  *   map_proposal       맵 확정 제안(점수 · 사유 · 바뀐 넓이) — 261207, 확정 · 거절은 사람이 화면에서(`twin-map-cmd.mjs`)
  *   map_confirmed      확정 · 거절 명령의 결과(판 이름 · 오류) — 261207
- *   그 밖(objects · zones · wifi · track_stats · event_note)은 이 임무에서 안 쓴다 — 건너뛴다
+ *   objects            장면 물체(`scene_objects.py`) — 261207 이동 장애물. 배경이 아닌 것(머묾 · 이동 중 · 이동 물체)만 남기고,
+ *                      움직임 층 점(`dynamic`) · 사건(`changes`) · 근거 글은 버린다. 근거에 「로봇 위치」가 있으면 `robot` 칸에 그 이름
+ *   그 밖(zones · wifi · track_stats · event_note)은 이 임무에서 안 쓴다 — 건너뛴다
  *
  * **실물 바탕 (261207).** snapshot 의 점은 화면으로 넘기지 않는 대신, 여기서 위에서 본 5 cm 칸 그림으로 줄여 구역마다 쥔다
  * (`twin-backdrop.mjs`). 화면은 `readTwinBackdrop` 으로 그 그림만 받는다(바뀌었을 때만).
@@ -42,6 +44,12 @@ export const TWIN_TAIL_MAX = 60;
 const MAX_REPLY = 48 * 1024 * 1024;
 /** 처음 넘길 때 찾으면 멈추는 kind. 로봇 위치는 없을 수 있다(런처에서 로봇 소스를 안 골랐다). */
 const WANTED = ['map', 'coverage', 'labels'];
+/** 장면 물체 상태(러너가 쓰는 말) → 짧은 이름. 배경은 버린다. */
+export const OBJECT_STATES = { '머묾': 'stay', '이동 중': 'moving', '이동 물체': 'mobile' };
+/** 한 메시지에서 남기는 물체 수 상한. */
+const OBJECTS_MAX = 120;
+/** 추적 궤적은 최근 이만큼 점만. */
+const TRACK_TRAIL_MAX = 12;
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const xyz = (v) => (Array.isArray(v) && v.length >= 2 && v.slice(0, 3).every((c) => typeof c === 'number' && Number.isFinite(c))
@@ -108,7 +116,9 @@ export function slimTwinMessage(msg) {
     }) : [];
     const tracks = Array.isArray(msg.tracks) ? msg.tracks.flatMap((tr) => {
       const at = tr !== null && typeof tr === 'object' ? xyz(tr.xyz) : null;
-      return at === null ? [] : [{ name: typeof tr.name === 'string' ? tr.name : '?', source: typeof tr.source === 'string' ? tr.source : null, track_id: tr.track_id ?? null, xyz: at }];
+      if (at === null) return [];
+      const trail = Array.isArray(tr.trail) ? tr.trail.map(xyz).filter((p) => p !== null).slice(-TRACK_TRAIL_MAX) : [];
+      return [{ name: typeof tr.name === 'string' ? tr.name : '?', source: typeof tr.source === 'string' ? tr.source : null, track_id: tr.track_id ?? null, xyz: at, trail }];
     }) : [];
     const views = Array.isArray(msg.views) ? msg.views.flatMap((v) => {
       if (v === null || typeof v !== 'object' || typeof v.source !== 'string') return [];
@@ -141,6 +151,18 @@ export function slimTwinMessage(msg) {
       version: typeof msg.version === 'string' ? msg.version : null, by: typeof msg.by === 'string' ? msg.by : null,
       error: typeof msg.error === 'string' ? msg.error : null,
     };
+  }
+  if (kind === 'objects') {
+    const objects = Array.isArray(msg.objects) ? msg.objects.flatMap((o) => {
+      if (o === null || typeof o !== 'object') return [];
+      const state = OBJECT_STATES[o.state] ?? (Object.values(OBJECT_STATES).includes(o.state) ? o.state : null);
+      const at = xyz(o.xy);
+      if (state === null || at === null) return [];
+      const evidence = Array.isArray(o.evidence) ? o.evidence.filter((e) => typeof e === 'string') : [];
+      const self = evidence.map((e) => /^로봇 위치 \((.+)\)$/.exec(e)?.[1] ?? null).find((n) => n !== null) ?? null;
+      return [{ id: o.id ?? null, state, xy: [at[0], at[1]], cls: typeof o.cls === 'string' ? o.cls : null, area_m2: num(o.area_m2), moved_m: num(o.moved_m), robot: self }];
+    }).slice(0, OBJECTS_MAX) : [];
+    return { kind, ts_ms: num(msg.ts_ms), objects };
   }
   if (kind === 'hud') {
     const localize = msg.localize !== null && typeof msg.localize === 'object' && !Array.isArray(msg.localize) ? msg.localize : null;
@@ -186,7 +208,7 @@ export function prevId(id) {
 
 /** 빈 상태. */
 export function emptyTwinState() {
-  return { topId: null, topAtMs: null, topChangedAt: null, latest: { map: null, coverage: null, labels: null, hud: null, map_proposal: null, map_confirmed: null }, robots: {} };
+  return { topId: null, topAtMs: null, topChangedAt: null, latest: { map: null, coverage: null, labels: null, hud: null, map_proposal: null, map_confirmed: null, objects: null }, robots: {} };
 }
 
 /**
@@ -217,7 +239,7 @@ export function mergeEntries(state, entries, nowMs = Date.now()) {
   // 지도가 바뀌었다 — 그 지도 첫 항목보다 오래된 것은 다른 좌표계다.
   const map = next.latest.map;
   if (map !== null && state.latest.map !== null && state.latest.map.msg.map_id !== map.msg.map_id) {
-    for (const kind of ['coverage', 'labels', 'hud']) {
+    for (const kind of ['coverage', 'labels', 'hud', 'objects']) {
       const it = next.latest[kind];
       if (it !== null && compareId(it.id, map.id) < 0) next.latest[kind] = null;
     }
@@ -246,6 +268,7 @@ export function twinView(state, key, nowMs = Date.now()) {
     hud: wrap(state.latest.hud),
     proposal: wrap(state.latest.map_proposal ?? null),
     confirmed: wrap(state.latest.map_confirmed ?? null),
+    objects: wrap(state.latest.objects ?? null),
     robots: Object.fromEntries(Object.entries(state.robots).map(([src, item]) => [src, wrap(item)])),
   };
 }

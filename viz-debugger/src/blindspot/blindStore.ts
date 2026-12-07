@@ -118,5 +118,20 @@ export function useSoftOccupied(): boolean {
   return useSyncExternalStore(subscribeBlindRun, softOccupied, softOccupied);
 }
 
+// ── 「이동 장애물 미리 피하기」 스위치 (261207) ──────────────────────────────────
+// 켜면 경로를 셀 때부터 지금 보이는 이동 장애물(사람 · 추적 물체 · 움직인 장면 물체) 둘레를 막는다. 끄면 만났을 때만 피한다.
+// 멈춘 이동 물체는 트윈이 60 초 기억해서 그동안 길을 막을 수 있다 — 그래서 기본은 끔. 이 브라우저에 남는다.
+const AVOID_KEY = 'viz.blind.avoidMovers';
+let avoid = (() => { try { return globalThis.localStorage?.getItem(AVOID_KEY) === '1'; } catch { return false; } })();
+export function avoidMovers(): boolean { return avoid; }
+export function setAvoidMovers(next: boolean): void {
+  avoid = next;
+  try { globalThis.localStorage?.setItem(AVOID_KEY, next ? '1' : '0'); } catch { /* 저장 못 해도 이번 판에는 쓴다 */ }
+  for (const l of listeners) l();
+}
+export function useAvoidMovers(): boolean {
+  return useSyncExternalStore(subscribeBlindRun, avoidMovers, avoidMovers);
+}
+
 /** 판이 끝나거나 새로 시작할 때. */
 export function resetBlindChoices(): void { choice = null; manual = null; tasks = {}; halted.clear(); }

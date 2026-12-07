@@ -62,7 +62,8 @@ export type TwinLabelsMsg = {
   kind: 'labels';
   ts_ms: number | null;
   labels: readonly { name: string; source: string | null; conf: number | null; xyz: Xyz }[];
-  tracks: readonly { name: string; source: string | null; track_id: unknown; xyz: Xyz }[];
+  /** `trail` — 최근 궤적(261207, 옛 창구 값에는 없다). */
+  tracks: readonly { name: string; source: string | null; track_id: unknown; xyz: Xyz; trail?: readonly Xyz[] }[];
   views: readonly TwinView[];
 };
 
@@ -95,6 +96,17 @@ export type TwinConfirmedMsg = {
   error: string | null;
 };
 
+/**
+ * 장면 물체 (data_stream `scene_objects.py`, 261207 이동 장애물). 배경이 아닌 것만 온다.
+ *   stay   머묾 — 새로 나타나 서 있음(맵에만 그린다)
+ *   moving 이동 중 — 움직였다(사람이 옮긴 의자 등)
+ *   mobile 이동 물체 — 스스로 움직이는 것(멈춰도 60 초 기억)
+ * `robot` — 근거에 「로봇 위치 (이름)」이 있으면 그 이름(그 로봇 자신이다).
+ */
+export type TwinObjectState = 'stay' | 'moving' | 'mobile';
+export type TwinObject = { id: unknown; state: TwinObjectState; xy: readonly [number, number]; cls: string | null; area_m2: number | null; moved_m: number | null; robot: string | null };
+export type TwinObjectsMsg = { kind: 'objects'; ts_ms: number | null; objects: readonly TwinObject[] };
+
 /** 항목 하나. `ageMs` 는 스트림 시계(맨 위 항목)에서 잰 나이다. */
 export type TwinItem<T> = { id: string; atMs: number | null; ageMs: number | null; msg: T };
 
@@ -112,6 +124,8 @@ export type TwinLatest = {
   /** 261207 — 맵 확정 제안 · 명령 결과. 옛 창구 · 검사 값에는 없다. */
   proposal?: TwinItem<TwinProposalMsg> | null;
   confirmed?: TwinItem<TwinConfirmedMsg> | null;
+  /** 261207 — 장면 물체(이동 장애물). 옛 창구 · 검사 값에는 없다. */
+  objects?: TwinItem<TwinObjectsMsg> | null;
 };
 
 /** 창구 답이 이 모양인가 — 아니면 화면이 「창구 답 모양이 아님」으로 내려간다. */

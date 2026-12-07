@@ -10,6 +10,8 @@
 //  4. 막힘 판정 — 앞 카메라 · 경로 위 사람은 막힘, 경로 뒤 사람 · 목적지 너머 검출 · 오래된 값은 막힘이 아니다.
 //  5. 방위 부호 — 지도 반시계 90° 는 turn −90 (오른쪽 +).
 //  6. (261207) 경로가 모르는 칸 · 사각지대를 지난다 · 사각지대 안에 선다 · 관측 단계(가까이 → 멀리 → 닿는 곳 끝)를 안 따른다.
+//  7. (261207 이동 장애물) 사람만 막고 추적 물체 · 움직인 장면 물체는 안 막는다 · 머문 물체나 이 로봇 자신을 막힘으로 본다 ·
+//     큰 물체를 사람 크기로 본다 · 미리 피하기를 켰는데 경로가 물체 자리를 지난다.
 // 대조군 포함.
 
 import { join } from 'node:path';
@@ -20,7 +22,7 @@ const load = (...p) => import(pathToFileURL(join(root, ...p)).href);
 
 const { mockScene, sceneCoverage } = await load('scripts', 'twin-stream-mock.mjs');
 const { gridOf, clustersOf, planRoute, cellOf, filledRatio, pathLength, ROBOT_R } = await load('src', 'blindspot', 'plan.ts');
-const { judgeBlock, pathAhead, segDist } = await load('src', 'blindspot', 'blockage.ts');
+const { judgeBlock, pathAhead, segDist, moversOf, moverDiscs, isMover, DISC_R_M } = await load('src', 'blindspot', 'blockage.ts');
 const { turnCmdDeg, yawAfterTurn, wrapDeg, yawOfQuat, toScreen, fromScreen } = await load('src', 'blindspot', 'frame.ts');
 const { quatOfR, camR } = await load('scripts', 'twin-stream-mock.mjs');
 
@@ -176,6 +178,46 @@ let first;
   const ahead = pathAhead([{ x: 0, y: 0 }, { x: 10, y: 0 }], { x: 1, y: 0 }, 2);
   check(Math.abs(ahead[ahead.length - 1].x - 3) < 1e-6, `앞 2 m 자르기가 틀렸다: ${JSON.stringify(ahead)}`);
   check(Math.abs(segDist({ x: 1, y: 1 }, { x: 0, y: 0 }, { x: 2, y: 0 }) - 1) < 1e-9, '선분 거리 계산이 틀렸다');
+
+  // 이동 장애물 (261207) — 추적 물체 · 장면 물체도 막는다. 이름 붙은 탐지(labels)는 사람일 때만.
+  const track = judgeBlock({ pose, path, people: [{ x: 2.0, y: 0.2, name: 'cart', source: 'cam360', kind: 'track' }], front: null, nowMs: now });
+  check(track.blocked && track.cause === 'mover' && track.label === 'cart', `경로 위 추적 물체를 이동 장애물 막힘으로 안 본다: ${JSON.stringify(track)}`);
+  const obj = judgeBlock({ pose, path, people: [{ x: 2.0, y: 0.2, name: 'object', source: null, kind: 'object', r: 0.3 }], front: null, nowMs: now });
+  check(obj.blocked && obj.cause === 'mover', '경로 위 움직인 장면 물체를 막힘으로 안 본다');
+  // 큰 물체 — 반지름 0.7 m 면 경로에서 0.9 m 떨어져도 닿는다(0.6 + 0.4). 사람 크기면 안 닿는다(대조군).
+  const big = judgeBlock({ pose, path, people: [{ x: 2.0, y: 0.9, name: 'cart', source: null, kind: 'object', r: 0.7 }], front: null, nowMs: now });
+  check(big.blocked && Math.abs(big.disc.r - (DISC_R_M + 0.4)) < 1e-9, `큰 물체를 사람 크기로 본다: ${JSON.stringify(big)}`);
+  check(!judgeBlock({ pose, path, people: [{ x: 2.0, y: 0.9, name: 'cart', source: null, kind: 'object', r: 0.3 }], front: null, nowMs: now }).blocked, '대조군: 사람 크기 물체가 0.9 m 옆인데 막힘이다');
+
+  // moversOf — 머묾 · 배경은 빼고, 이 로봇 자신(근거 이름 · 0.6 m 안)은 빼고, 사람 · 추적과 겹친 물체는 하나로.
+  const it = (msg, ageMs = 0) => ({ id: '1-0', atMs: 0, ageMs, msg });
+  const o = (state, x, y, extra = {}) => ({ id: null, state, xy: [x, y], cls: null, area_m2: 0.36, moved_m: 1, robot: null, ...extra });
+  const twin = {
+    labels: it({ kind: 'labels', ts_ms: 0, labels: [{ name: 'chair', source: 'cam360', conf: 0.9, xyz: [3, 3, 0] }], tracks: [{ name: 'person', source: 'cam360', track_id: 1, xyz: [2, -1, 0] }], views: [] }),
+    objects: it({ kind: 'objects', ts_ms: 0, objects: [
+      o('mobile', 1.5, 1.5), o('moving', 3.0, 0.5), o('stay', 4.0, 0), o('mobile', 2.1, -1.1),
+      o('mobile', 0.0, 0.0, { robot: 'robot1', cls: 'robot1' }), o('mobile', 0.2, 0.3),
+    ] }),
+  };
+  const ms = moversOf(twin, { self: 'robot1', at: { x: 0, y: 0 } });
+  const movers = ms.filter(isMover);
+  const sig = movers.map((m) => `${m.kind ?? 'p'}@${m.x},${m.y}`).sort().join(' ');
+  check(sig === 'object@1.5,1.5 object@3,0.5 p@2,-1', `이동 장애물 고르기가 틀렸다(이동 물체 · 이동 중 · 사람만, 머묾 · 자기 자신 · 0.6 m 안 · 사람과 겹친 것은 빼야): ${sig}`);
+  check(moversOf({ ...twin, objects: it(twin.objects.msg, 9_000) }, { self: 'robot1' }).every((m) => m.kind !== 'object'), '9초 묵은 장면 물체를 쓴다');
+  // 대조군: 이 로봇을 모르면 robot1 물체도 이동 장애물이다(자기 자신 규칙이 정말 그것을 뺐는지)
+  check(moversOf(twin, {}).some((m) => m.kind === 'object' && m.x === 0 && m.y === 0), '대조군: 이 로봇 이름 · 자리를 모를 때도 robot1 물체를 뺀다');
+
+  // 미리 피하기 — 이동 장애물 원을 넣으면 경로가 그 자리를 비켜 간다. 안 넣으면(대조군) 지난다.
+  const firstPath = planRoute(cov, scene.start);
+  if (firstPath.ok) {
+    const mid = firstPath.path[Math.floor(firstPath.path.length / 2)];
+    const discs = moverDiscs([{ x: mid.x, y: mid.y, name: 'cart', source: null, kind: 'object', r: 0.3 }], now);
+    const around = planRoute(cov, scene.start, { discs, onlyCluster: firstPath.target.cluster.center });
+    let closest = Infinity;
+    if (around.ok) walk(around.path, (p) => { if (Math.hypot(p.x - scene.start.x, p.y - scene.start.y) > 0.3) closest = Math.min(closest, Math.hypot(p.x - mid.x, p.y - mid.y)); });
+    check(around.ok && closest >= DISC_R_M - 0.13, `미리 피하기 원을 넣었는데 경로가 물체 자리를 지난다: ${around.ok ? closest.toFixed(2) : JSON.stringify(around.reason)}`);
+    controls.push(`미리 피하기: 원 없이 물체 자리 위를 지남, 원 넣으면 가장 가까이 ${closest.toFixed(2)} m`);
+  } else failures.push('장면 첫 경로가 없다 — 미리 피하기를 못 잰다');
 }
 
 // ── 6. 방위 · 좌표 ──────────────────────────────────────────────────────
@@ -273,4 +315,4 @@ if (failures.length > 0) {
   for (const f of failures) console.error(`  - ${f}`);
   process.exit(1);
 }
-console.log('✅ verify:blind-plan — 사각지대 식 · 경로 · 재탐색 · 막힘 판정 · 방위 부호 · 지도 장애물 덜 믿기 · 아는 곳만 이동 · 관측 단계');
+console.log('✅ verify:blind-plan — 사각지대 식 · 경로 · 재탐색 · 막힘 판정 · 방위 부호 · 지도 장애물 덜 믿기 · 아는 곳만 이동 · 관측 단계 · 이동 장애물');

@@ -9,6 +9,8 @@
 //  4. 요약 미니맵 — 원점(360) · 다른 카메라 방향 · 로봇 · 사각지대 칸 · 빈 상태 사유가 틀린다.
 //  5. 새 편과 옛 사각지대 편이 같은 문장에 둘 다 맞아 모호 거부된다.
 //  6. 화면 문구에 가운뎃점(·)이나 줄표(—)가 들어간다 (11-30 문구 규칙).
+//  7. 이동 장애물(261207): 창구가 장면 물체(objects)를 버린다 · 배경 물체까지 넘긴다 · 움직임 층 점을 넘긴다 ·
+//     지도가 바뀌었는데 옛 물체를 쓴다 · 맵이 이 로봇 자신을 이동 장애물로 그린다 · 머문 물체를 안 그린다.
 
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -17,7 +19,8 @@ const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const load = (...p) => import(pathToFileURL(join(root, ...p)).href);
 
 const { MockStream, startRedisMock, sceneMessages, mockScene } = await load('scripts', 'twin-stream-mock.mjs');
-const { readTwin, nextId, prevId, compareId } = await load('scripts', 'twin-redis-latest.mjs');
+const { readTwin, nextId, prevId, compareId, slimTwinMessage } = await load('scripts', 'twin-redis-latest.mjs');
+const { objectsMessage, cartAt } = await load('scripts', 'twin-stream-mock.mjs');
 const { visionRelayTarget, handleVisionStream } = await load('scripts', 'vision-stream-relay.mjs');
 const { twinSummary } = await load('src', 'blindspot', 'twinSummary.ts');
 const { ko, en } = await load('src', 'i18n', 'dict.ts');
@@ -68,6 +71,8 @@ try {
   const view4 = await readTwin({ host: '127.0.0.1', port, key, cache });
   check(view4.map?.msg.map_id === 'twin-mock0002', '새 지도 id 를 못 받았다');
   check(view4.coverage === null && Object.keys(view4.robots).length === 0, '지도가 바뀌었는데 옛 coverage · 로봇 위치를 그대로 쓴다');
+  check(view1.objects !== null && view1.objects !== undefined, '창구가 장면 물체(objects)를 안 넘긴다');
+  check(view4.objects === null, '지도가 바뀌었는데 옛 장면 물체를 그대로 쓴다');
 } finally {
   server.close();
 }
@@ -112,6 +117,38 @@ check(compareId(nextId('5-3'), '5-3') > 0 && prevId('5-0') === '4-18446744073709
   check(keys(twinSummary({ ...view1, coverage: null }, null)).includes('bs.mm.noCoverage'), 'coverage 없음 사유가 없다');
   check(keys(twinSummary({ ...view1, robots: {} }, null)).includes('bs.mm.noRobot'), '로봇 없음 사유가 없다');
   check(keys(twinSummary({ ...view1, quietMs: 20_000 }, null)).includes('bs.mm.quiet'), '러너가 멎었을 때 사유가 없다');
+  check(s.movers.length === 0, `이동 장애물이 없는데 맵에 그린다(로봇 자신?): ${JSON.stringify(s.movers)}`);
+}
+
+// ── 6. 이동 장애물 (261207) ──────────────────────────────────────────────
+{
+  const start = mockScene().start;
+  const raw = objectsMessage({ t: 0, mover: 'cart', robotPose: start });
+  const slim = slimTwinMessage(raw);
+  const states = (slim?.objects ?? []).map((o) => o.state).sort().join(',');
+  check(states === 'mobile,mobile,stay', `물체 상태를 못 옮겼다(배경은 버리고 이동 물체 둘 · 머묾 하나): ${states}`);
+  check(!JSON.stringify(slim).includes('points_b64') && !('changes' in (slim ?? {})), '창구가 움직임 층 점이나 사건을 넘긴다');
+  const self = slim?.objects.find((o) => o.cls === 'robot1');
+  check(self?.robot === 'robot1', `근거 「로봇 위치 (robot1)」에서 로봇 이름을 못 뽑았다: ${JSON.stringify(self)}`);
+  check(slimTwinMessage({ kind: 'objects', objects: [{ state: '이동 물체' }, { state: '이동 중', xy: 'x' }] }).objects.length === 0, '자리가 없는 물체를 넘긴다');
+  // 추적 궤적은 최근 12 점만
+  const lab = slimTwinMessage({ kind: 'labels', labels: [], tracks: [{ name: 'cart', source: 'cam360', track_id: 3, xyz: [1, 1, 0], trail: Array.from({ length: 30 }, (_, k) => [k / 10, 1, 0]) }], views: [] });
+  check(lab.tracks[0].trail.length === 12 && lab.tracks[0].trail.at(-1)[0] === 2.9, `추적 궤적을 최근 것으로 줄이지 않았다: ${lab.tracks[0].trail.length}`);
+
+  const item = (msg, ageMs = 0) => ({ id: '1-0', atMs: 0, ageMs, msg });
+  const live = { ...view1, objects: item(slim), labels: item({ ...view1.labels.msg, labels: [], tracks: [{ ...lab.tracks[0], xyz: [5.0, -2.0, 0] }] }) };
+  const sum = twinSummary(live, null, { source: 'robot1' });
+  const kinds = sum.movers.map((m) => m.kind).sort().join(',');
+  check(kinds === 'mobile,stay,track', `맵의 이동 장애물이 틀렸다(수레 · 머문 상자 · 추적 하나, 로봇 자신은 빼야): ${kinds}`);
+  const cart = sum.movers.find((m) => m.kind === 'mobile');
+  const c0 = cartAt(0);
+  check(cart && Math.hypot(cart.x - c0.x, cart.y - c0.y) < 1e-6 && Math.abs(cart.r - Math.sqrt(0.36 / Math.PI)) < 1e-6, `수레 자리 · 크기가 틀렸다: ${JSON.stringify(cart)}`);
+  check(sum.movers.find((m) => m.kind === 'track')?.trail.length === 12, '추적 물체 궤적을 안 그린다');
+  // 대조군: 로봇 이름을 모르면(다른 로봇) 그 물체도 이동 장애물이다 — 위에서 빠진 것이 정말 「자기 자신」 규칙 때문인지
+  const other = twinSummary({ ...live, robots: {} }, null, { source: 'robot1' });
+  check(other.movers.length === 4, `대조군: 이 로봇이 없을 때 robot1 물체도 그려야 한다: ${other.movers.length}`);
+  // 오래된 물체(8 초 넘게)는 안 그린다
+  check(twinSummary({ ...live, objects: item(slim, 9_000) }, null, { source: 'robot1' }).movers.every((m) => m.kind === 'track'), '9초 묵은 장면 물체를 그린다');
 }
 
 // ── 4. 편 등록 · 매칭 ───────────────────────────────────────────────────
@@ -159,4 +196,4 @@ if (failures.length > 0) {
   for (const f of failures) console.error(`  - ${f}`);
   process.exit(1);
 }
-console.log('✅ verify:twin-map — 창구(최신 고르기 · 점 버리기 · 새 것만 · 지도 바뀜) · 경로 · 요약 미니맵 · 빈 상태 · 편 매칭 · 문구 규칙');
+console.log('✅ verify:twin-map — 창구(최신 고르기 · 점 버리기 · 새 것만 · 지도 바뀜) · 경로 · 요약 미니맵 · 빈 상태 · 편 매칭 · 문구 규칙 · 이동 장애물');

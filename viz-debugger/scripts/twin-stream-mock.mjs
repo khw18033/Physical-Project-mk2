@@ -5,13 +5,15 @@
  * (`/vision-stream/twin`)가 진짜 Redis 처럼 붙는다. 받는 명령은 `XREVRANGE`(창구와 같다) · `XADD`(맵 확정 명령, 261207) · `PING`.
  *
  *   npm run twin:mock -- [--port 6390] [--zone twin] [--person none|stand|walk] [--coverage-every 10] [--no-robot]
- *                        [--drift] [--proposal-every 60]
+ *                        [--drift] [--proposal-every 60] [--mover none|cart]
  *   → 연결 관리의 추론 스트림 Redis 칸에 redis://127.0.0.1:6390 을 넣는다.
  *
  * 261207 — snapshot 에 진짜 모양의 점(float16 · 색)을 싣는다. 바닥 · 책상 · 선반 · 캐비닛 · 벽, 360 에서 가구 뒤로 가려진 쐐기는 비운다.
  * `--drift` 는 먼 바닥이 떠 보이는 자리(점이 바닥 위 20 ~ 30 cm, coverage 는 장애물)를 하나 더한다 — 「어긋난 칸」 표시를 볼 때.
  * `--proposal-every N` 은 N 초마다 맵 확정 제안(map_proposal)을 낸다. 화면이 보낸 확정 · 거절 명령(`XADD twin_map_cmd:<구역>`)은
  * 받아 두고 2 초 뒤 결과(map_confirmed)를 낸다 — 진짜 러너는 맵을 저장할 때(기본 120 초) 처리한다.
+ * `--mover cart` 는 장면 물체(objects, 261207 이동 장애물)를 낸다 — 출발 자리와 A 사이를 오가는 수레(이동 물체), 머문 상자 하나,
+ * 배경 물체 하나. 로봇이 있으면 로봇 자리에 그 로봇 자신(근거 「로봇 위치 (robot1)」)도 낸다 — 진짜 러너처럼.
  *
  * 장면은 시안 그림(`documents/작업프롬프트/사각지대탐지_시안_261203/`)과 같은 방이다: 360 원점, 책상 · 선반 · 캐비닛,
  * 책상 뒤 사각지대 A, 선반 뒤 B. 로봇(robot1)은 출발 자리에 서 있다(이 가짜는 로봇 명령을 받지 않는다 — 실행기 검사는
@@ -157,7 +159,26 @@ export function camT(x, y, z, yawDeg) {
 const K = (w, h, hfov) => { const f = w / 2 / Math.tan((hfov * Math.PI) / 360); return [[f, 0, w / 2], [0, f, h / 2], [0, 0, 1]]; };
 
 /** 지금 장면의 메시지들. `t` 는 초. */
-export function sceneMessages({ scene = mockScene(), t = 0, person = 'none', robot = true, mapId = 'twin-mock0001', seq = 0, robotPose = null, seenBy = null } = {}) {
+/** 오가는 수레 자리 (`--mover cart`) — x 1.9 에서 y −2.5 ~ 0 사이를 8 초쯤에 한 번 오간다. */
+export function cartAt(t) {
+  return { x: 1.9, y: -2.5 + 2.5 * (0.5 + 0.5 * Math.sin(t / 2.5)) };
+}
+
+/** 장면 물체 메시지 — 러너(`scene_objects.summary`)와 같은 모양(상태는 러너가 쓰는 말 그대로). */
+export function objectsMessage({ t = 0, mover = 'cart', robotPose = null, now = Date.now() } = {}) {
+  const objects = [{ id: 1, state: '배경', xy: [6.2, 0.2], cls: null, moved_m: 0, area_m2: 0.7, since: 0, evidence: [] }];
+  if (mover === 'cart') {
+    const c = cartAt(t);
+    objects.push(
+      { id: 2, state: '이동 물체', xy: [c.x, c.y], cls: null, moved_m: 6.0, area_m2: 0.36, since: 0, evidence: ['깊이 변화', '이동 1.2 m'] },
+      { id: 3, state: '머묾', xy: [4.2, -1.2], cls: null, moved_m: 0, area_m2: 0.16, since: 0, evidence: ['깊이 변화'] },
+    );
+  }
+  if (robotPose !== null) objects.push({ id: 9, state: '이동 물체', xy: [robotPose.x, robotPose.y], cls: 'robot1', moved_m: 1.0, area_m2: 0.3, since: 0, evidence: ['로봇 위치 (robot1)'] });
+  return { schema: 'twin/1', kind: 'objects', source: 'cam360', zone: 'twin', map_id: 'twin-mock0001', ts_ms: now, objects, changes: [], dynamic: { n: 0, points_b64: '', colors_b64: '' } };
+}
+
+export function sceneMessages({ scene = mockScene(), t = 0, person = 'none', robot = true, mapId = 'twin-mock0001', seq = 0, robotPose = null, seenBy = null, mover = 'none' } = {}) {
   const now = Date.now();
   const rp = robotPose ?? scene.start;
   const personAt = person === 'stand' ? scene.person
@@ -189,6 +210,7 @@ export function sceneMessages({ scene = mockScene(), t = 0, person = 'none', rob
     { kind: 'hud', schema: 'twin/1', ts_ms: now, sources: {}, voxels: 22000, frames: Math.round(t * 5), localize: robot ? { robot1: { tries: Math.round(t), ok: Math.round(t * 0.9) } } : {} },
     { kind: 'zones', schema: 'twin/1', ts_ms: now, zones: [] },
   ];
+  if (mover !== 'none' || robot) out.push(objectsMessage({ t, mover, robotPose: robot ? rp : null, now }));
   if (robot) out.push({ kind: 'robot_pose', schema: 'twin/1', source: 'robot1', ts_ms: now, pose: { xyz: [rp.x, rp.y, 0.3], yaw_deg: rp.yawDeg, inliers: 60, via: 'match' }, trail: [[scene.start.x, scene.start.y, 0.3], [rp.x, rp.y, 0.3]], experimental: true });
   return { all: out, coverage: { ...sceneCoverage(scene, seenBy), ts_ms: now } };
 }
@@ -285,6 +307,7 @@ if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^
   const robot = !process.argv.includes('--no-robot');
   const drift = process.argv.includes('--drift');
   const proposalEvery = Number(arg('proposal-every', '0'));
+  const mover = arg('mover', 'none');
   const scene = drift ? driftScene() : mockScene();
   const stream = new MockStream();
   const streams = new Map([[`twin_stream:${zone}`, stream]]);
@@ -311,7 +334,7 @@ if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^
   let lastCov = -Infinity;
   const step = () => {
     const t = (Date.now() - t0) / 1000;
-    const { all, coverage } = sceneMessages({ scene, t, person, robot, seq: tick, mapId });
+    const { all, coverage } = sceneMessages({ scene, t, person, robot, seq: tick, mapId, mover });
     if (proposalEvery > 0 && tick > 0 && tick % proposalEvery === 0) {
       savedAt = Date.now();
       stream.add({ schema: 'twin/1', kind: 'map_proposal', zone, map_id: mapId, ts_ms: savedAt, work_saved_at_ms: savedAt, score: 0.62, plateau: true,
@@ -325,5 +348,5 @@ if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^
   };
   step();
   setInterval(step, 1000);
-  console.log(`가짜 트윈 스트림: redis://127.0.0.1:${port} 키 twin_stream:${zone} (사람 ${person}, coverage ${coverageEvery}초마다${robot ? '' : ', 로봇 없음'}${drift ? ', 떠 보이는 바닥' : ''}${proposalEvery > 0 ? `, 확정 제안 ${proposalEvery}초마다` : ''})`);
+  console.log(`가짜 트윈 스트림: redis://127.0.0.1:${port} 키 twin_stream:${zone} (사람 ${person}, coverage ${coverageEvery}초마다${robot ? '' : ', 로봇 없음'}${drift ? ', 떠 보이는 바닥' : ''}${proposalEvery > 0 ? `, 확정 제안 ${proposalEvery}초마다` : ''}${mover !== 'none' ? `, 이동 장애물 ${mover}` : ''})`);
 }

@@ -11,6 +11,8 @@
 //  6. 다시보기가 아닌데 기록 지도를 그린다 · 옛 기록(모양 다름)을 받아들인다.
 //  7. 한 시간 순찰 기록이 너무 크다(임무 이력은 1.5초마다 progress.json 을 통째로 보낸다).
 //  8. 연결 · 기록기 · 다시보기 불러오기에 기록이 이어지지 않았다.
+//  9. (261207) 이동 장애물이 기록에 안 남는다 · 이 로봇 자신을 남긴다 · 다시보기에서 그 시각의 물체가 안 그려진다 ·
+//     오래 서 있던 물체가 다시보기에서 사라진다 · 옛 기록(이동 장애물 칸 없음)에서 깨진다.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -46,7 +48,7 @@ function coverage(fill = 0, occBand = true) {
 }
 let twin = null;
 const item = (msg) => ({ id: '1-0', atMs: 0, ageMs: 0, msg });
-function setTwin({ cov, people = [] }) {
+function setTwin({ cov, people = [], objects = null }) {
   twin = {
     key: 'twin_stream:twin', topId: '1-0', topAtMs: 0, quietMs: 0,
     map: item({ kind: 'map', map_id: 'm1', zone_id: 'twin', seq: 1, ts_ms: 0, voxel_m: 0.05, snapshot: true, sources: [{ source: 'cam360', xyz: [0, 0, 2], quat_xyzw: null, method: null, provider: null }, { source: 'camera-02', xyz: [3, 1.5, 2], quat_xyzw: [0, 0, 1, 0], method: null, provider: null }] }),
@@ -54,6 +56,7 @@ function setTwin({ cov, people = [] }) {
     labels: item({ kind: 'labels', ts_ms: 0, labels: people.map(([x, y]) => ({ name: 'person', source: 'cam360', conf: 0.9, xyz: [x, y, 0] })), tracks: [], views: [] }),
     hud: null,
     robots: {},
+    ...(objects === null ? {} : { objects: item({ kind: 'objects', ts_ms: 0, objects }) }),
   };
   // 실제 상점은 commit 으로 알린다 — 가짜 원천을 다시 꽂아 구독을 깨운다.
   resetTwinStore({ source: () => twin });
@@ -182,6 +185,43 @@ if (tr !== null) {
   check(big.length < 1024 * 1024, `⑦ 한 시간 기록이 1 MB 를 넘는다: ${kb} KB`);
 }
 
+// ── 9. 이동 장애물 (261207) ─────────────────────────────────────────────
+{
+  T.resetBlindTrack();
+  const key = RUN_KEY + 9;
+  const o = (state, x, y, extra = {}) => ({ id: null, state, xy: [x, y], cls: null, area_m2: 0.36, moved_m: 1, robot: null, ...extra });
+  const self = o('mobile', 1, 0, { cls: 'robot1', robot: 'robot1' });
+  setTwin({ cov: coverage(0) });
+  setBlindRun({ ...baseRun, runKey: key, pose: { x: 1, y: 0, yawDeg: 0, via: 'twin' } });
+  now = 0;
+  T.beginBlindTrack('MSN-261203-01', key, () => now);
+  now = 5; setTwin({ cov: coverage(0), objects: [self, o('mobile', 2, 1), o('stay', 3, -1)] });
+  now = 5.3; setTwin({ cov: coverage(0), objects: [self, o('mobile', 2.1, 1), o('stay', 3, -1)] });   // 1 초 안 — 안 남김
+  now = 8; setTwin({ cov: coverage(0), objects: [self, o('mobile', 2.5, 1), o('stay', 3, -1)] });
+  now = 40; setTwin({ cov: coverage(0), objects: [self] });                                           // 다 떠남
+  T.endBlindTrack();
+  const tr = T.recordableBlindTrack('MSN-261203-01', key);
+  const mv = tr?.movers ?? [];
+  check(mv.length === 4, `⑨ 이동 장애물 기록은 처음(없음) · 5초 · 8초 · 40초 네 번: ${JSON.stringify(mv)}`);
+  check(mv.every(([, list]) => list.every((m) => !(m[0] === 1 && m[1] === 0))), '⑨ 이 로봇 자신을 이동 장애물로 남겼다');
+  check(mv[1]?.[1].length === 2 && mv[1][1].some((m) => m[3] === 2) && mv[1][1].some((m) => m[3] === 3), `⑨ 5초에 수레(이동 물체) · 상자(머묾)를 안 남겼다: ${JSON.stringify(mv[1])}`);
+  enterRecordReplay('261207', '120000_MSN-261203-01');
+  const saved = JSON.parse(JSON.stringify(tr));
+  T.restoreBlindTrack(saved, 0);
+  // 30초 — 8초 기록이 22초 전이지만 그때 모습 그대로 그린다(기록은 바뀔 때만 남는다).
+  const at30 = twinSummary(T.twinAt(saved, 30), T.runAt(saved, 30), { source: 'robot1' });
+  const kinds = at30.movers.map((m) => `${m.kind}@${m.x}`).sort().join(' ');
+  check(kinds === 'mobile@2.5 stay@3', `⑨ 30초 다시보기의 이동 장애물이 틀렸다(8초 모습 그대로여야): ${kinds}`);
+  check(twinSummary(T.twinAt(saved, 6), null, {}).movers.some((m) => m.kind === 'mobile' && m.x === 2), '⑨ 6초 다시보기에 그때 수레 자리(2, 1)가 안 그려진다');
+  check(twinSummary(T.twinAt(saved, 45), null, {}).movers.length === 0, '⑨ 다 떠난 뒤(45초)에도 물체를 그린다');
+  // 옛 기록(이동 장애물 칸 없음)
+  const old = { ...saved };
+  delete old.movers;
+  const oldAt = T.twinAt(old, 30);
+  check(oldAt.objects === null && twinSummary(oldAt, null, {}).movers.length === 0, '⑨ 옛 기록에서 이동 장애물을 지어냈다');
+  leaveRecordReplay();
+}
+
 // ── 8. 이어 붙임 ────────────────────────────────────────────────────────
 {
   const src = (...p) => readFileSync(join(root, ...p), 'utf8');
@@ -203,4 +243,4 @@ if (failures.length > 0) {
   for (const f of failures) console.error(`  - ${f}`);
   process.exit(1);
 }
-console.log('verify:blind-track 통과 — 격자 글 왕복 · 위치 솎기 · 바뀐 때만 · 다른 판 차단 · 시각별 되살리기 · 한 시간 크기 · 이어 붙임');
+console.log('verify:blind-track 통과 — 격자 글 왕복 · 위치 솎기 · 바뀐 때만 · 다른 판 차단 · 시각별 되살리기 · 한 시간 크기 · 이어 붙임 · 이동 장애물');

@@ -14,6 +14,7 @@
  * | `pose` | 로봇 위치가 3 cm · 3° 넘게 바뀌거나 5초 지남 | `[t, x, y, yaw, via]` (via 0 트윈 · 1 주행 기록 · 2 명령으로 셈 · 3 사람이 찍음) |
  * | `coverage` | 격자가 바뀌었을 때 | 칸 상태 한 글자(a~p = 바닥 1 · 방 2 · 장애물 4 · 채워짐 8)를 줄여 쓴 글 |
  * | `people` | 사람 자리가 바뀌었을 때(1초에 한 번까지) | `[t, [[x, y], …]]` |
+ * | `movers` | 이동 장애물(261207)이 바뀌었을 때(1초에 한 번까지) | `[t, [[x, y, r, 종류, 이름], …]]` (종류 0 추적 · 1 이동 중 · 2 이동 물체 · 3 머묾) |
  * | `cams` | 고정 카메라 자세가 바뀌었을 때 | 트윈 `map.sources` · `labels.views` 그대로 |
  * | `plan` | 계획(목표 · 경로 · 버린 경로 · 막힘 · 단계)이 바뀌었을 때 | 실행기 상태에서 위치 · 꼬리를 뺀 것 |
  * | `backdrops` | 실물 바탕(261207) — 처음 · 지도가 바뀔 때 · 10분마다 | 10 cm 칸 RGBH 글(`twinBackdrop.coarsenBackdrop`) |
@@ -26,6 +27,7 @@ import type { P2 } from './frame.ts';
 import { isPerson } from './blockage.ts';
 import { blindRun, subscribeBlindRun, type BlindPhase, type BlindRun } from './blindStore.ts';
 import { subscribeTwin, twinState } from './twinStore.ts';
+import { miniMovers, type MiniMover } from './twinSummary.ts';
 import { backdropOfRecord, backdropState, coarsenBackdrop, subscribeBackdrop, type Backdrop } from './twinBackdrop.ts';
 import type { TwinCoverageMsg, TwinLatest, TwinMapMsg, TwinView } from './twinTypes.ts';
 import { isReplayingRecord, subscribeReplayMode } from '../record/replayMode.ts';
@@ -54,6 +56,9 @@ type Via = (typeof VIA)[number];
 export type TrackPose = [t: number, x: number, y: number, yaw: number, via: number];
 export type TrackCoverage = { t: number; cell_m: number; x0: number; y0: number; nx: number; ny: number; grid: string };
 export type TrackPeople = [t: number, people: [number, number][]];
+export type TrackMover = [x: number, y: number, r: number, kind: number, name: string];
+export type TrackMovers = [t: number, movers: TrackMover[]];
+const MOVER_KINDS = ['track', 'moving', 'mobile', 'stay'] as const;
 export type TrackCams = { t: number; sources: TwinMapMsg['sources']; views: readonly TwinView[] };
 export type TrackBackdrop = { t: number; mapId: string | null; cell: number; x0: number; y0: number; nx: number; ny: number; data: string };
 export type TrackPlan = {
@@ -83,6 +88,8 @@ export type BlindTrack = {
   plan: TrackPlan[];
   /** 261207 — 실물 바탕. 그 전 기록에는 없다. */
   backdrops?: TrackBackdrop[];
+  /** 261207 — 이동 장애물. 그 전 기록에는 없다. */
+  movers?: TrackMovers[];
 };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -134,7 +141,17 @@ export function decodeGrid(c: TrackCoverage): TwinCoverageMsg | null {
 let track: BlindTrack | null = null;
 let clock: () => number = () => 0;
 let unsubscribe: (() => void) | null = null;
-const last = { coverage: '', people: '', peopleT: -Infinity, cams: '', plan: '', backdropId: '', backdropMap: '' as string | null, backdropT: -Infinity };
+const last = { coverage: '', people: '', peopleT: -Infinity, movers: '', moversT: -Infinity, cams: '', plan: '', backdropId: '', backdropMap: '' as string | null, backdropT: -Infinity };
+
+/** 지금 이동 장애물 — 이 판 로봇(실행기 위치가 있으면 그것, 없으면 트윈 위치)은 뺀다. */
+function moversNow(latest: TwinLatest, run: BlindRun | null, people: readonly [number, number][]): TrackMover[] {
+  const name = run?.source ?? null;
+  const pose = run?.pose ?? (name !== null ? latest.robots[name]?.msg ?? null : null);
+  const at = pose === null ? null : 'xyz' in pose ? { x: pose.xyz[0], y: pose.xyz[1] } : { x: pose.x, y: pose.y };
+  const mine = name !== null && at !== null ? { name, ...at } : null;
+  return miniMovers(latest, mine, people.map(([x, y]) => ({ x, y })))
+    .map((m: MiniMover): TrackMover => [r2(m.x), r2(m.y), r2(m.r), MOVER_KINDS.indexOf(m.kind), m.name]);
+}
 
 function peopleOf(latest: TwinLatest): [number, number][] {
   const labels = latest.labels;
@@ -199,6 +216,13 @@ export function sampleBlindTrack(): void {
       last.peopleT = t;
       track.people.push([t, people]);
     }
+    const movers = moversNow(latest, run !== null && run.runKey === track.runKey ? run : null, people);
+    const ms = JSON.stringify(movers);
+    if (ms !== last.movers && t - last.moversT >= PEOPLE_MIN_S) {
+      last.movers = ms;
+      last.moversT = t;
+      (track.movers ??= []).push([t, movers]);
+    }
     const bd: Backdrop | null = backdropState().backdrop;
     if (bd !== null && bd.id !== last.backdropId && (bd.mapId !== last.backdropMap || t - last.backdropT >= BACKDROP_EVERY_S)) {
       const changed = bd.mapId !== last.backdropMap;
@@ -225,9 +249,9 @@ export function sampleBlindTrack(): void {
 /** 판이 서면 실행기 연결(`blindLink.ts`)이 부른다. 앞 판 기록은 버린다(이미 그 판 파일에 들어갔다). */
 export function beginBlindTrack(missionId: string, runKey: number, now: () => number): void {
   endBlindTrack();
-  track = { v: BLIND_TRACK_VERSION, missionId, runKey, pose: [], coverage: [], people: [], cams: [], plan: [], backdrops: [] };
+  track = { v: BLIND_TRACK_VERSION, missionId, runKey, pose: [], coverage: [], people: [], cams: [], plan: [], backdrops: [], movers: [] };
   clock = now;
-  last.coverage = ''; last.people = ''; last.peopleT = -Infinity; last.cams = ''; last.plan = '';
+  last.coverage = ''; last.people = ''; last.peopleT = -Infinity; last.movers = ''; last.moversT = -Infinity; last.cams = ''; last.plan = '';
   last.backdropId = ''; last.backdropMap = ''; last.backdropT = -Infinity;
   const offTwin = subscribeTwin(sampleBlindTrack);
   const offRun = subscribeBlindRun(sampleBlindTrack);
@@ -337,12 +361,20 @@ export function twinAt(tr: BlindTrack, t: number): TwinLatest {
     };
   }
   const peopleLabels = (people?.[1] ?? []).map(([x, y]) => ({ name: 'person', source: null, conf: null, xyz: [x, y, 0] as const }));
+  const mi = lastAt(tr.movers ?? [], t, (m) => m[0]);
+  const movers = mi < 0 ? null : (tr.movers ?? [])[mi];
+  // 기록은 바뀔 때만 남는다 — 마지막 기록이 그 시각의 모습이다. 추적 물체도 장면 물체(이동 물체)로 되살린다(사람 칸의 나이에 묶이지 않게).
+  const moverObjects = (movers?.[1] ?? []).filter((m) => m[3] >= 0 && m[3] < MOVER_KINDS.length).map(([x, y, r, k, name]) => ({
+    id: null, state: (k === 0 ? 'mobile' : MOVER_KINDS[k]) as Exclude<MiniMover['kind'], 'track'>, xy: [x, y] as const, cls: name || null, area_m2: Math.PI * r * r, moved_m: null, robot: null,
+  }));
   return {
     key: 'record', topId: 'record', topAtMs: null, quietMs: 0,
     map: cams === null ? null : { id: 'record-map', atMs: null, ageMs: ms(cams.t), msg: { kind: 'map', map_id: 'record', zone_id: null, seq: null, ts_ms: null, voxel_m: null, snapshot: false, sources: cams.sources } },
     coverage: cov === null ? null : { id: 'record-cov', atMs: null, ageMs: ms(tr.coverage[ci].t), msg: cov },
     labels: { id: 'record-labels', atMs: null, ageMs: people === null ? null : ms(people[0]), msg: { kind: 'labels', ts_ms: null, labels: peopleLabels, tracks: [], views: cams?.views ?? [] } },
     hud: null,
+    // 이동 장애물 — 기록 때 이미 이 로봇과 오래된 것을 뺐다.
+    objects: movers === null ? null : { id: 'record-objects', atMs: null, ageMs: 0, msg: { kind: 'objects', ts_ms: null, objects: moverObjects } },
     robots,
   };
 }

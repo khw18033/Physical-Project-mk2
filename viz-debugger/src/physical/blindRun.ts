@@ -24,12 +24,17 @@
  *
  * 로봇은 아는 바닥으로만 다니고 사각지대 안에는 들어가지 않는다(261207 「아는 곳만 이동」 계획, `plan.ts`).
  *
+ * 이동 장애물(261207): 사람만 보던 막힘을 트윈의 추적 물체와 움직인 장면 물체(objects)까지 넓혔다(`moversOf` · `blockage.ts`).
+ * 만나면 지금처럼 멈추고, 기다리고, 원을 넣어 다시 찾는다. 「이동 장애물 미리 피하기」 스위치를 켜면 경로를 셀 때부터
+ * 지금 보이는 이동 장애물 둘레를 막는다(`avoidMovers`). 이 로봇 자신(근거에 「로봇 위치 (이 소스)」, 또는 0.6 m 안의 물체)은 뺀다.
+ *
  * 우회 갈래(T-D6 ~ T-D8)는 처음에 「실행 안 됨」으로 칠해 두고 돌발이 생기면 켠다(노드 집합은 실행 중에 바뀌지 않는다).
  * 돌발이 풀려 목적지에 닿으면 T-D6 을 「완료(해결)」로 바꾼다 — 마일스톤이 끝까지 빨갛게 남지 않게.
  */
 
 import type { TaskStatus } from '../model/types.ts';
-import { addDisc, judgeBlock, liveDiscs, PERSON_MAX_AGE_MS, segDist, type Block, type Front, type Person, type TimedDisc } from '../blindspot/blockage.ts';
+import { addDisc, judgeBlock, liveDiscs, moverDiscs, moversOf, segDist, type Block, type Front, type TimedDisc } from '../blindspot/blockage.ts';
+export { moversOf, objectRadius, SELF_M } from '../blindspot/blockage.ts';
 import type { BlindChoice, BlindRun, BlindVisit } from '../blindspot/blindStore.ts';
 import { advance, dist, turnCmdDeg, yawAfterTurn, yawTo, type P2 } from '../blindspot/frame.ts';
 import { blindClusters, cellCenter, filledRatio, pathLength, planRoute, sameBlind, unfilledCells, type Cluster, type RoutePlan, type ViewTier } from '../blindspot/plan.ts';
@@ -59,6 +64,8 @@ export type BlindDeps = {
   takeChoice(): BlindChoice | null;
   /** 「지도 장애물 덜 믿기」 — 켜져 있으면 트윈 occupied 칸을 비싼 칸으로만 본다(plan.ts `soft`). 판 중에 바꿔도 다음 계산부터 쓴다. */
   softOccupied?(): boolean;
+  /** 「이동 장애물 미리 피하기」(261207) — 켜져 있으면 경로를 셀 때 지금 보이는 이동 장애물 둘레를 막는다. */
+  avoidMovers?(): boolean;
   update(patch: Partial<BlindRun>): void;
 };
 
@@ -139,16 +146,6 @@ const r2 = (v: number) => Number(v.toFixed(2));
 const TIER_RANK: Record<ViewTier, number> = { near: 0, far: 1, edge: 2 };
 const p2 = (p: P2) => [r2(p.x), r2(p.y)];
 
-/** 사람 위치 — tracks 와 labels 중 사람, 스트림 시계로 신선한 것만. */
-export function peopleOf(twin: TwinLatest | null, maxAgeMs = PERSON_MAX_AGE_MS): Person[] {
-  const labels = twin?.labels;
-  if (!labels || labels.ageMs === null || labels.ageMs > maxAgeMs) return [];
-  const out: Person[] = [];
-  for (const tr of labels.msg.tracks) out.push({ x: tr.xyz[0], y: tr.xyz[1], name: tr.name, source: tr.source });
-  for (const l of labels.msg.labels) out.push({ x: l.xyz[0], y: l.xyz[1], name: l.name, source: l.source });
-  return out;
-}
-
 /** 이 로봇의 트윈 소스. 정한 이름이 트윈에 있으면 그것, 없고 로봇이 하나뿐이면 그것. */
 export function pickSource(twin: TwinLatest | null, wanted: string | null): string | null {
   const names = Object.keys(twin?.robots ?? {});
@@ -205,7 +202,7 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
     setPose({ ...dead, via: 'dead' });
   };
 
-  const people = () => peopleOf(deps.twin());
+  const people = () => moversOf(deps.twin(), { self: pickSource(deps.twin(), source), at: pose });
   const blockNow = (path: readonly P2[], goal: P2): Block => {
     const here = pose as Pose;
     return judgeBlock({ pose: here, path, people: people(), front: deps.front(), nowMs: deps.now(), remainingM: dist(here, goal) });
@@ -275,6 +272,13 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
 
   const coverage = (): TwinCoverageMsg => (deps.twin()?.coverage?.msg ?? null) as TwinCoverageMsg;
   const soft = (): boolean => deps.softOccupied?.() === true;
+  const avoid = (): boolean => deps.avoidMovers?.() === true;
+  /** 계획에 넣을 원 — 막혔던 자리(시간이 지나면 풀린다)에, 스위치가 켜졌으면 지금 보이는 이동 장애물 둘레를 더한다. */
+  const planDiscs = (): TimedDisc[] => {
+    const now = deps.now();
+    const live = liveDiscs(discs, now);
+    return avoid() ? [...live, ...moverDiscs(people(), now)] : live;
+  };
   const visits: BlindVisit[] = [];
   let detours = 0;
   let replans = 0;
@@ -331,6 +335,7 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
       const warnings: string[] = [];
       if (!deps.frontLive()) warnings.push('bs.warn.noFront');
       if (twin.labels === null) warnings.push('bs.warn.noPeople');
+      if (!twin.objects) warnings.push('bs.warn.noObjects');
       if (soft() && !deps.frontLive()) warnings.push('bs.warn.softNoFront');
       deps.update({ note: null });
       deps.emit('T-D0', 'done', {
@@ -382,7 +387,7 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
       deps.emit('T-D2', round === 1 ? 'running' : 'rerunning', {}, round);
       const here0 = cur();
       const plan: RoutePlan = focus !== null ? focus.plan
-        : planRoute(coverage(), here0, { discs: liveDiscs(discs, deps.now()), skip: [...skip, ...recent()], softOccupied: soft() });
+        : planRoute(coverage(), here0, { discs: planDiscs(), skip: [...skip, ...recent()], softOccupied: soft() });
       const approaches: number = focus?.approaches ?? 0;
       const focusCells: P2[] | null = focus?.allCells ?? null;
       focus = null;
@@ -423,7 +428,10 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
         view: p2(target.view.at), face_deg: target.view.faceYawDeg, visible: target.view.visible,
         tier: target.view.tier, near_m: target.view.nearM, ...(approaches > 0 ? { approach: approaches } : {}),
       }, round);
-      deps.emit('T-D4', 'done', { length_m: plan.lengthM, waypoints: plan.path.map(p2), known_only: true, ...(soft() ? { soft_map: true } : {}) }, round);
+      deps.emit('T-D4', 'done', {
+        length_m: plan.lengthM, waypoints: plan.path.map(p2), known_only: true, ...(soft() ? { soft_map: true } : {}),
+        ...(avoid() ? { avoid_movers: moverDiscs(people(), deps.now()).length } : {}),
+      }, round);
 
       // 이동 (T-D5, 막히면 T-D6 → T-D7 → T-D8)
       let path: P2[] = plan.path;
@@ -444,7 +452,7 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
         }
         if (r.kind === 'deviated') {
           // 위치가 계획에서 벗어났다 — 돌발이 아니다. 같은 목표로 지금 자리에서 다시 센다(노드는 그대로, 상세에 적는다).
-          const again = planRoute(coverage(), cur(), { discs: liveDiscs(discs, deps.now()), onlyCluster: target.cluster.center, softOccupied: soft() });
+          const again = planRoute(coverage(), cur(), { discs: planDiscs(), onlyCluster: target.cluster.center, softOccupied: soft() });
           if (!again.ok) return fail(moveTask, again.reason.key, { why: 'deviated' });
           path = again.path;
           deps.update({ path, note: { key: 'bs.note.deviated' } });
@@ -457,7 +465,7 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
         blockedHere += 1;
         detours += 1;
         discs = addDisc(liveDiscs(discs, deps.now()), block.disc);
-        deps.update({ phase: 'blocked', discs, note: { key: block.cause === 'front' ? 'bs.note.blockFront' : 'bs.note.blockPerson' } });
+        deps.update({ phase: 'blocked', discs, note: { key: block.cause === 'front' ? 'bs.note.blockFront' : block.cause === 'person' ? 'bs.note.blockPerson' : 'bs.note.blockMover' } });
         const remainingBefore = pathLength([cur(), ...path.slice(1)]);
         deps.emit(moveTask, 'skipped', { blocked: true, progress_m: r2(r.progressM), remaining_m: r2(remainingBefore) }, moveTask === 'T-D8' ? a8 : round);
         deps.emit('T-D6', 'failed', {
@@ -488,7 +496,7 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
         let found: Extract<RoutePlan, { ok: true }> | null = null;
         let tooLong = false;
         const tryPlan = () => {
-          const p = planRoute(coverage(), cur(), { discs: liveDiscs(discs, deps.now()), onlyCluster: target.cluster.center, softOccupied: soft() });
+          const p = planRoute(coverage(), cur(), { discs: planDiscs(), onlyCluster: target.cluster.center, softOccupied: soft() });
           if (!p.ok) return null;
           if (p.lengthM > Math.max(remainingOld * L.detourRatioMax, remainingOld + 2)) { tooLong = true; return null; }
           return p;
@@ -604,7 +612,7 @@ export async function runBlindSpot(input: { missionId: string }, deps: BlindDeps
         const cov = coverage();
         const remaining = unfilledCells(cov, cellsAt);
         const again = remaining.length === 0 ? null
-          : planRoute(cov, cur(), { discs: liveDiscs(discs, deps.now()), onlyCells: remaining, softOccupied: soft() });
+          : planRoute(cov, cur(), { discs: planDiscs(), onlyCells: remaining, softOccupied: soft() });
         if (again !== null && again.ok) {
           const nowNear = Math.min(...remaining.map((p) => dist(cur(), p)));
           const closer = TIER_RANK[again.target.view.tier] < TIER_RANK[target.view.tier] || nowNear - again.target.view.nearM > L.approachGainM;

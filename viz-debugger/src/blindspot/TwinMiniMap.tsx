@@ -21,7 +21,7 @@ export type MiniBackdrop = { url: string; x0: number; y0: number; nx: number; ny
 const C = {
   room: '#fbfcfd', roomLine: '#aeb8c4', floor: '#eef3f8', occ: '#7b8794', blind: '#9a6bd8', target: '#7b3fc4',
   path: '#2d6fd6', old: '#9aa6b4', detour: '#e07a1f', person: '#d93636', robot: '#17693b', other: '#5d6b7a', cam: '#33475b',
-  occLine: '#4b5563', low: '#e07a1f',
+  occLine: '#4b5563', low: '#e07a1f', mover: '#b4530a', stay: '#8a6d3b',
 };
 
 function fanPoints(at: { sx: number; sy: number }, yawDeg: number, fovDeg: number, rangePx: number): string {
@@ -139,6 +139,17 @@ export function TwinMiniMap({ summary, width, height, legend = true, pick, backd
         return <g><circle cx={s.sx} cy={s.sy} r={6} fill="#fff" stroke={C.target} strokeWidth={2} /><line x1={s.sx} y1={s.sy} x2={tip.sx} y2={tip.sy} stroke={C.target} strokeWidth={1.5} />
           {tier !== undefined && <text x={s.sx + 8} y={s.sy - 8} fontSize={Math.max(9, fs - 2)} fill={C.target}>{t(`bs.mm.tier.${tier}`)}</text>}</g>;
       })()}
+      {/* 이동 장애물(261207) — 크기만 한 원, 머문 물체는 점선 */}
+      {(summary.movers ?? []).map((m, k) => {
+        const s = S(m);
+        const stay = m.kind === 'stay';
+        const color = stay ? C.stay : C.mover;
+        return <g key={`mv-${k}`}>
+          {m.trail.length > 1 && <polyline points={poly(m.trail)} fill="none" stroke={color} strokeOpacity={0.45} strokeWidth={1.5} strokeDasharray="3 3" />}
+          <circle cx={s.sx} cy={s.sy} r={Math.max(5, m.r * scale)} fill={color} fillOpacity={stay ? 0.12 : 0.35} stroke={color} strokeWidth={1.5} strokeDasharray={stay ? '4 3' : undefined} />
+          {m.name !== '' && <text x={s.sx + Math.max(5, m.r * scale) + 3} y={s.sy + 4} fontSize={Math.max(9, fs - 2)} fill={color}>{m.name}</text>}
+        </g>;
+      })}
       {/* 사람 */}
       {summary.people.map((p, k) => { const s = S(p); return <circle key={`pp-${k}`} cx={s.sx} cy={s.sy} r={6} fill={C.person} />; })}
       {/* 카메라 */}
@@ -178,6 +189,8 @@ export function TwinMiniMap({ summary, width, height, legend = true, pick, backd
       <i className="twin-mini__line" style={{ background: C.path }} />{t('bs.mm.l.path')}
       {plan?.detour && <><i className="twin-mini__line" style={{ background: C.old }} />{t('bs.mm.l.dropped')}<i className="twin-mini__line" style={{ background: C.detour }} />{t('bs.mm.l.detour')}</>}
       <i style={{ background: C.person }} />{t('bs.mm.l.person')}
+      {(summary.movers ?? []).some((m) => m.kind !== 'stay') && <><i style={{ background: C.mover }} />{t('bs.mm.l.mover')}</>}
+      {(summary.movers ?? []).some((m) => m.kind === 'stay') && <><i style={{ background: C.stay, opacity: 0.5 }} />{t('bs.mm.l.stay')}</>}
     </p>}
     {pick !== undefined && <p className="twin-mini__hint">{pickAt === null ? t('bs.mm.pickWhere') : t('bs.mm.pickFacing')}</p>}
   </div>;

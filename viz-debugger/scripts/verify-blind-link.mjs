@@ -15,6 +15,8 @@
 //  8. 아는 곳만 이동(261207): 다 채웠는데 더 돈다 · 채움이 멈췄는데 다음 각도로 안 간다 · 시간 상한을 넘긴다 ·
 //     더 가까운 자리가 열렸는데 안 다가간다 · 나아지지 않는데 다가간다 · 위치를 못 잡는데 다가간다 ·
 //     로봇이 모르는 칸이나 사각지대 칸 위로 걷는다.
+//  9. 이동 장애물(261207): 경로 위 수레(장면 물체)에 안 멈춘다 · 이 로봇 자신이나 머문 물체에 멈춘다 ·
+//     「미리 피하기」를 켰는데 만나고서야 돈다.
 // 대조군 포함.
 
 import { join } from 'node:path';
@@ -46,13 +48,15 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
  *   person(state) → {x, y} | null   지금 사람 자리 (트윈 labels 로 나간다)
  *   front(state)  → Front | null     앞 카메라
  *   noTwin · noRobot · manual · stopWhen(state) · choice · scene
- *   look(robot, p, view) → bool      로봇이 칸 p 를 보나(기본: 관측 지점에서 목표 쪽 35° 안). 261207
+ *   look(robot, p, view, state) → bool  로봇이 칸 p 를 보나(기본: 관측 지점에서 목표 쪽 35° 안). 261207
  *   accumulate                       한 번 본 칸은 계속 채워진 채로(트윈 지도처럼). 기본은 지금 보는 칸만
+ *   objects(state) → [{state, xy, robot?, area_m2?}]  장면 물체 (트윈 objects, 261207). 로봇 자신은 `self: true` 면 로봇 자리에
+ *   avoid                            「이동 장애물 미리 피하기」 스위치
  */
 async function runCase(opts = {}) {
   const scene = opts.scene ?? mockScene();
   const robot = { x: scene.start.x, y: scene.start.y, yaw: scene.start.yawDeg };
-  const state = { t0: Date.now(), moves: [], halts: 0, emits: [], updates: [], robot, halted: false, poseId: 1, covId: 1, stopped: false, minPerson: Infinity, phase: 'idle', askSeen: null, stopAtMoves: null, onBlind: [] };
+  const state = { t0: Date.now(), moves: [], halts: 0, emits: [], updates: [], robot, halted: false, poseId: 1, covId: 1, stopped: false, minPerson: Infinity, minMover: Infinity, phase: 'idle', askSeen: null, stopAtMoves: null, onBlind: [] };
   const view = () => state.updates.reduce((acc, u) => ({ ...acc, ...u }), {});
   /** 로봇이 관측 지점에서 목표 쪽을 보면 그 칸이 채워진다(트윈이 로봇 시야를 센다). */
   const filledSet = new Set();
@@ -62,7 +66,7 @@ async function runCase(opts = {}) {
     const v = view().view;
     if (!v || opts.noRobot) return false;
     let now;
-    if (opts.look) now = opts.look(robot, p, v);
+    if (opts.look) now = opts.look(robot, p, v, state);
     else {
       const near = Math.hypot(robot.x - v.at.x, robot.y - v.at.y) < 0.45;
       const facing = Math.abs(wrapDeg(robot.yaw - v.faceYawDeg)) < 35;
@@ -73,6 +77,10 @@ async function runCase(opts = {}) {
   };
   let coverage = sceneCoverage(scene);
   const covTimer = setInterval(() => { coverage = sceneCoverage(scene, seenBy); state.covId += 1; }, 40);
+  /** 장면 물체 — `self` 는 로봇 자리를 따라다니는 이 로봇 자신(근거 「로봇 위치 (robot1)」). */
+  const objectsNow = () => (opts.objects ? opts.objects(state) : []).map((o, k) => ({
+    id: k, state: o.state, xy: o.self ? [robot.x, robot.y] : o.xy, cls: o.self ? 'robot1' : null, area_m2: o.area_m2 ?? 0.36, moved_m: 1, robot: o.self ? 'robot1' : null,
+  }));
   const twin = () => {
     if (opts.noTwin) return null;
     const p = opts.person ? opts.person(state) : null;
@@ -84,6 +92,7 @@ async function runCase(opts = {}) {
       coverage: { id: `c-${state.covId}`, atMs: now, ageMs: 0, msg: coverage },
       labels: { id: `l-${now}`, atMs: now, ageMs: 0, msg: { kind: 'labels', ts_ms: now, labels: [], tracks: p ? [{ name: 'person', source: 'cam360', track_id: 1, xyz: [p.x, p.y, 0] }] : [], views: [] } },
       hud: null,
+      ...(opts.objects ? { objects: { id: `o-${now}`, atMs: now, ageMs: 0, msg: { kind: 'objects', ts_ms: now, objects: objectsNow() } } } : {}),
       robots: opts.noRobot ? {} : { robot1: { id: `p-${state.poseId}`, atMs: now, ageMs: 0, msg: { kind: 'robot_pose', source: 'robot1', ts_ms: now, xyz: [robot.x, robot.y, 0.3], yaw_deg: robot.yaw, via: 'match', inliers: 60, trail: [] } } },
     };
   };
@@ -114,6 +123,7 @@ async function runCase(opts = {}) {
         // 걸은 자리가 그때 지도의 사각지대(모르는 칸 포함) 칸인가 — 출발 0.3 m 안은 뺀다(계획도 그 칸을 열어 둔다).
         { const g = gridOf(coverage); const i = cellOf(g, robot); if (i !== null && g.blind[i] && Math.hypot(robot.x - scene.start.x, robot.y - scene.start.y) > 0.3) state.onBlind.push({ x: robot.x, y: robot.y }); }
         if (opts.person) { const p = opts.person(state); if (p) state.minPerson = Math.min(state.minPerson, Math.hypot(robot.x - p.x, robot.y - p.y)); }
+        for (const o of objectsNow()) if (o.robot === null && o.state !== 'stay') state.minMover = Math.min(state.minMover, Math.hypot(robot.x - o.xy[0], robot.y - o.xy[1]));
       }
       state.poseId += 1;
       return { ok: true };
@@ -129,6 +139,7 @@ async function runCase(opts = {}) {
       return null;
     },
     update: (patch) => { state.updates.push(patch); if (patch.phase) state.phase = patch.phase; },
+    avoidMovers: () => opts.avoid === true,
   };
   let outcome;
   // 멈춘 판은 20초 뒤 정지로 끊고 실패로 적는다 — 검사가 영영 안 끝나는 일이 없게.
@@ -317,11 +328,12 @@ const midFirst = (() => {
 
   // ⑦ 정면에서 반만 채워지고 멈추면 왼쪽(+30°), 오른쪽(−30°) 순서로 돌며 마저 채운다.
   {
-    const look = (r, p, v) => {
+    const look = (r, p, v, st) => {
       if (!inA(p) || Math.hypot(r.x - v.at.x, r.y - v.at.y) > 0.45) return false;
       const off = offOf(r, v);
       if (Math.abs(off) < 10) return p.x < 3.75;          // 정면: 앞쪽 반
-      if (off < -20) return true;                          // 오른쪽: 나머지
+      // 오른쪽: 나머지 — 바라보기 회전(정면, 왼쪽) 뒤에만. 도착 방향이 관측 방향 −30° 라 정면으로 돌기 전에 세면 미리 채워진다(261207 경합 고침).
+      if (off < -20) return d9Turns(st) >= 2;
       return false;                                        // 왼쪽: 아무것도
     };
     const { outcome, state, last } = await runCase({ name: '각도마다 머묾', accumulate: true, look, maxMs: 8000 });
@@ -391,6 +403,33 @@ const midFirst = (() => {
   }
 }
 
+// ── 13. 이동 장애물 (261207) — 사람만이 아니라 움직이는 물체도 피한다 ──────────────
+{
+  const cart = [midFirst.x, midFirst.y];
+  // ⑪ 수레(이동 물체)가 경로 한가운데 서 있다 — 사람 판처럼 멈추고 돌아간다. 이 로봇 자신은 계속 따라다녀도 안 막는다.
+  const a = await runCase({ name: '수레 막힘', objects: () => [{ state: 'mobile', xy: cart }, { state: 'mobile', self: true }] });
+  const d6 = a.state.emits.find((e) => e.taskId === 'T-D6' && e.status === 'failed');
+  check(a.outcome.ok, `수레 판이 안 끝났다: ${JSON.stringify(a.outcome)}`);
+  check(d6?.payload.cause === 'mover', `돌발 근거가 이동 장애물이 아니다: ${d6?.payload.cause}`);
+  check(a.statusOf('T-D7').includes('done') && a.last('T-D8')?.status === 'done', `수레를 돌아가지 않았다: T-D7 ${a.statusOf('T-D7')}, T-D8 ${a.statusOf('T-D8')}`);
+  check(a.state.updates.some((u) => u.note?.key === 'bs.note.blockMover'), '막힘 알림이 「움직이는 물체」가 아니다');
+  check(a.state.minMover > 0.55, `로봇이 수레에 ${a.state.minMover.toFixed(2)} m 까지 다가갔다`);
+  const blocks = (r) => r.statusOf('T-D6').filter((x) => x === 'failed').length;
+  controls.push(`수레 막힘: 막힘 ${blocks(a)}번, 수레까지 가장 가까이 ${a.state.minMover.toFixed(2)} m`);
+
+  // ⑫ 이 로봇 자신과 머문 상자(경로 위)만 있다 — 막힘이 아니다.
+  const b = await runCase({ name: '자기 자신 · 머묾', objects: () => [{ state: 'mobile', self: true }, { state: 'stay', xy: cart }] });
+  check(b.outcome.ok && b.statusOf('T-D6').join(',') === 'not_executed' && b.state.halts === 0, `자기 자신이나 머문 물체에 멈췄다: T-D6 ${b.statusOf('T-D6')}, 정지 ${b.state.halts}`);
+
+  // ⑬ 「미리 피하기」 — 켜면 처음부터 수레를 비켜 가서 만나지 않는다(⑪ 이 같은 장면의 끈 판 = 대조군).
+  const c = await runCase({ name: '미리 피하기', avoid: true, objects: () => [{ state: 'mobile', xy: cart }, { state: 'mobile', self: true }] });
+  check(c.outcome.ok && c.statusOf('T-D6').join(',') === 'not_executed' && c.state.halts === 0, `미리 피하기를 켰는데 수레를 만나 멈췄다: T-D6 ${c.statusOf('T-D6')}, 정지 ${c.state.halts}`);
+  check(c.last('T-D4')?.payload.avoid_movers === 1, `T-D4 에 미리 피한 수 1 이 안 실렸다: ${c.last('T-D4')?.payload.avoid_movers}`);
+  check(c.state.minMover > 0.55, `미리 피했는데 수레에 ${c.state.minMover.toFixed(2)} m 까지 갔다`);
+  check(a.statusOf('T-D6').includes('failed'), '대조군: 끈 판(⑪)이 수레를 만나지 않았다 — ⑬ 이 무엇도 안 잰다');
+  controls.push(`미리 피하기: 켬 막힘 ${blocks(c)}번, 수레까지 ${c.state.minMover.toFixed(2)} m / 끔 막힘 ${blocks(a)}번`);
+}
+
 // 돌연변이 확인 (261203): 사람 판정(isPerson)을 끄면 ② 가 「사람에게 0.02 m 까지 다가갔다」로, 걷는 중 halt 를 빼면 ④ 가 실패한다.
 controls.push('사람 판 최소 거리는 ② 가 잰다 (0.55 m 넘어야 통과)');
 
@@ -401,4 +440,4 @@ if (real.length > 0) {
   for (const f of real) console.error(`  - ${f}`);
   process.exit(1);
 }
-console.log('✅ verify:blind-link — 평소 · 사람 막힘 우회 · 잠깐 막힘 재개 · 앞 카메라 멈춤 · 길 없음 묻기 · 정지 · 트윈 없음 · 수동 시작 · 사각지대 없음 · 순찰 · 순찰 끝내기 · 각도마다 머묾 · 다가가기 · 사각지대 안 걷기');
+console.log('✅ verify:blind-link — 평소 · 사람 막힘 우회 · 잠깐 막힘 재개 · 앞 카메라 멈춤 · 길 없음 묻기 · 정지 · 트윈 없음 · 수동 시작 · 사각지대 없음 · 순찰 · 순찰 끝내기 · 각도마다 머묾 · 다가가기 · 사각지대 안 걷기 · 이동 장애물 · 미리 피하기');

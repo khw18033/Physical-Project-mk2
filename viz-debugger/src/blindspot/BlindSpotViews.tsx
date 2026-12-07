@@ -20,7 +20,8 @@ import { ko, t } from '../i18n/dict.ts';
 import { useLang } from '../shared/language.ts';
 import { traceEvents } from '../data/trace.ts';
 import {
-  chooseBlind, setManualStart, setSoftOccupied, useBlindRun, useBlindTasks, useManualStart, useSoftOccupied, type BlindRun, type BlindTaskNote,
+  chooseBlind, setAvoidMovers, setManualStart, setSoftOccupied, useAvoidMovers, useBlindRun, useBlindTasks, useManualStart, useSoftOccupied,
+  type BlindRun, type BlindTaskNote,
 } from './blindStore.ts';
 import { runAt, setBlindReplayCursor, twinAt, useBlindReplay, useReplayingRecord, type BlindReplay } from './blindTrack.ts';
 import { holdTwin, setTwinZone, useTwin } from './twinStore.ts';
@@ -235,6 +236,17 @@ function SoftMapToggle() {
   </label>;
 }
 
+/** 「이동 장애물 미리 피하기」 스위치(261207) — 다음 경로 계산부터 쓴다. */
+function AvoidMoversToggle() {
+  useLang();
+  const on = useAvoidMovers();
+  return <label className="blind-soft" title={t('bs.avoid.hint')}>
+    <input type="checkbox" checked={on} onChange={(event) => setAvoidMovers(event.target.checked)} />
+    {' '}{t('bs.avoid.label')}
+    <small>{t('bs.avoid.hint')}</small>
+  </label>;
+}
+
 /** 팔레트 뷰 노드 `twin-map`. 접힘은 작게, 확대는 크게 + 구역 바꾸기. */
 export function TwinMapNode({ zoom = false }: { zoom?: boolean }) {
   useLang();
@@ -250,6 +262,7 @@ export function TwinMapNode({ zoom = false }: { zoom?: boolean }) {
       <small>{t('bs.mm.zoneHint', { redis: twin.redis ?? '-' })}</small>
     </form>}
     {zoom && !replaying && <SoftMapToggle />}
+    {zoom && !replaying && <AvoidMoversToggle />}
     {zoom && !replaying && <MapConfirmPanel />}
   </div>;
 }
@@ -367,6 +380,7 @@ export function BlindSpotFacts({ taskId }: { taskId: string }) {
     </div>}
     {taskId === 'T-D12' && <WatchPanel run={run} replaying={replaying} />}
     {SOFT_TASKS.has(taskId) && !replaying && <SoftMapToggle />}
+    {SOFT_TASKS.has(taskId) && !replaying && <AvoidMoversToggle />}
     {replaying && <NodeTimes taskId={taskId} />}
     {picking && <p className="scan-facts__bad">{t('bs.facts.pickStart', { source: run?.source ?? '-' })}{manual === null ? '' : ` ${t('bs.facts.picked', { x: manual.x.toFixed(2), y: manual.y.toFixed(2), deg: manual.yawDeg })}`}</p>}
     {(MAP_TASKS.has(taskId) || picking) && <LiveMiniMap width={420} height={380} pick={picking} />}

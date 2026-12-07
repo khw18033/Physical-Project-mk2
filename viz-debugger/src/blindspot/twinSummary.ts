@@ -5,12 +5,13 @@
  * 검사(`verify:twin-map`)는 이 함수를 본다.
  *
  * 그리는 것: 방 · 장애물 칸, 원점(360), 다른 고정 카메라와 시야, 로봇과 시야 · 지나온 길, 사각지대 · 목적지,
- * 관측 지점, 경로(버린 경로 · 우회), 사람 · 일시 막힘. 점 지도 · 복셀 · 탐지 상자는 그리지 않는다.
+ * 관측 지점, 경로(버린 경로 · 우회), 사람 · 일시 막힘, 이동 장애물(261207 — 추적 물체 · 장면 물체, 머문 물체는 따로).
+ * 점 지도 · 복셀 · 탐지 상자는 그리지 않는다.
  */
 
 import { hfovOf, poseOfT, yawOfQuat, type P2 } from './frame.ts';
 import { cellCenter, clustersOf, gridOf } from './plan.ts';
-import { isPerson } from './blockage.ts';
+import { isPerson, objectRadius, OBJECT_MAX_AGE_MS, SELF_M } from './blockage.ts';
 import type { BlindRun } from './blindStore.ts';
 import type { TwinLatest } from './twinTypes.ts';
 import { lowObstacleCells, type Backdrop } from './twinBackdrop.ts';
@@ -20,6 +21,11 @@ export type Say = { key: string; vars?: Record<string, string | number> };
 export type MiniCell = { x: number; y: number; kind: 'occ' | 'blind' | 'target' | 'floor' };
 export type MiniCamera = { name: string; x: number; y: number; yawDeg: number | null; fovDeg: number | null; pano: boolean; origin: boolean };
 export type MiniRobot = { name: string; x: number; y: number; yawDeg: number; via: string; trail: readonly P2[]; mine: boolean; fovDeg: number };
+/**
+ * 이동 장애물(261207). `kind` — track 추적 물체 · moving 이동 중 · mobile 이동 물체 · stay 머묾(피하지 않고 그리기만).
+ * 사람은 `people` 에 따로 있다. 이 로봇 자신은 뺀다.
+ */
+export type MiniMover = { x: number; y: number; r: number; kind: 'track' | 'moving' | 'mobile' | 'stay'; name: string; trail: readonly P2[] };
 
 export type TwinSummary = {
   cell: number;
@@ -29,6 +35,8 @@ export type TwinSummary = {
   cameras: readonly MiniCamera[];
   robots: readonly MiniRobot[];
   people: readonly P2[];
+  /** 261207 — 옛 검사 값에는 없을 수 있어 그림은 `?? []` 로 읽는다. */
+  movers: readonly MiniMover[];
   blindLabels: readonly { id: string; x: number; y: number; target: boolean }[];
   plan: {
     path: readonly P2[];
@@ -64,6 +72,36 @@ function hull(points: readonly P2[]): P2[] {
   return [...lower.slice(0, -1), ...upper.slice(0, -1)];
 }
 
+/**
+ * 맵에 그릴 이동 장애물 — 사람이 아닌 추적 물체(5 초 안)와 장면 물체(8 초 안, 머묾 포함).
+ * 이 로봇 자신(근거 이름 · 0.6 m 안)과 사람 · 추적과 0.5 m 안에 겹친 것은 뺀다. 기록(`blindTrack.ts`)도 이것을 남긴다.
+ */
+export function miniMovers(latest: TwinLatest, mine: { name: string; x: number; y: number } | null, people: readonly P2[]): MiniMover[] {
+  const movers: MiniMover[] = [];
+  const taken: P2[] = [...people];
+  const notSelf = (p: P2) => mine === null || Math.hypot(p.x - mine.x, p.y - mine.y) >= SELF_M;
+  const labels = latest.labels;
+  if (labels !== null && (labels.ageMs ?? 0) <= 5_000) {
+    for (const tr of labels.msg.tracks) {
+      if (isPerson(tr.name)) continue;
+      const p = { x: tr.xyz[0], y: tr.xyz[1] };
+      if (!notSelf(p)) continue;
+      movers.push({ ...p, r: 0.3, kind: 'track', name: tr.name, trail: (tr.trail ?? []).map((q) => ({ x: q[0], y: q[1] })) });
+      taken.push(p);
+    }
+  }
+  const objects = latest.objects ?? null;
+  if (objects !== null && (objects.ageMs ?? 0) <= OBJECT_MAX_AGE_MS) {
+    for (const o of objects.msg.objects) {
+      if (mine !== null && (o.robot === mine.name || o.cls === mine.name)) continue;
+      const p = { x: o.xy[0], y: o.xy[1] };
+      if (!notSelf(p) || taken.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 0.5)) continue;
+      movers.push({ ...p, r: objectRadius(o.area_m2), kind: o.state, name: o.cls ?? '', trail: [] });
+    }
+  }
+  return movers;
+}
+
 export function twinSummary(
   latest: TwinLatest | null,
   run: BlindRun | null,
@@ -71,7 +109,7 @@ export function twinSummary(
 ): TwinSummary {
   const warnings: Say[] = [];
   const out: TwinSummary = {
-    cell: 0.25, bounds: { xMin: -1, xMax: 4, yMin: -2.5, yMax: 2.5 }, cells: [], roomOutline: [], cameras: [], robots: [], people: [],
+    cell: 0.25, bounds: { xMin: -1, xMax: 4, yMin: -2.5, yMax: 2.5 }, cells: [], roomOutline: [], cameras: [], robots: [], people: [], movers: [],
     blindLabels: [], plan: null, ages: { coverage: null, robot: null, people: null }, warnings, mapId: null, lowCells: [],
   };
   if (opts.error) warnings.push({ key: 'bs.mm.relayErr', vars: { why: opts.error } });
@@ -184,6 +222,9 @@ export function twinSummary(
     }
     out.people = (labels.ageMs ?? 0) <= 5_000 ? people : [];
   }
+
+  // 이동 장애물
+  out.movers = miniMovers(latest, robots.find((r) => r.mine) ?? null, out.people);
 
   // 계획(가시화가 계산한 것)
   if (run !== null && run.path.length > 0) {
